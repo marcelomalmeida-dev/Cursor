@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { getInstance } from "@notionhq/custom-blocks"
+import { useTheme } from "@notionhq/custom-blocks/react"
 import { FilterBar } from "./components/FilterBar"
 import { TabNav } from "./components/TabNav"
 import { ResumoTab } from "./components/ResumoTab"
@@ -31,6 +32,7 @@ function storagePageKey(): string {
 }
 
 export function App() {
+  const theme = useTheme()
   const pageKey = useMemo(() => storagePageKey(), [])
   const [period, setPeriod] = useState<PeriodState>(() => {
     const saved = loadPersisted(pageKey)
@@ -56,13 +58,21 @@ export function App() {
     persistState(pageKey, period, tab)
   }, [pageKey, period, tab])
 
+  useEffect(() => {
+    const root = document.documentElement
+    root.dataset.theme = theme
+    root.style.colorScheme = theme
+  }, [theme])
+
   return (
-    <main className="app">
+    <main className="app" data-theme={theme}>
       <div className="shell">
         <aside className="rail">
           <p className="rail-kicker mono">Finanças</p>
 
           <FilterBar period={period} onChange={setPeriod} />
+
+          <div className="rail-hairline" aria-hidden />
 
           <TabNav
             tab={tab}

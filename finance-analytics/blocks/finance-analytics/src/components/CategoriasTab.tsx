@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from "react"
 import { formatCount, formatEuro, formatPercent, sum } from "../format"
+import { goalBarWidths, ledFor } from "../goalBar"
 import { resolveRange } from "../period"
 import { monthCountInRange } from "../trend"
 import type { PeriodData, PeriodState } from "../types"
@@ -9,14 +10,6 @@ import { goalForPeriod, useCategoryGoals } from "../useCategoryGoals"
 type Props = {
   data: PeriodData
   period: PeriodState
-}
-
-function barWidths(ratio: number): { fill: number; excess: number } {
-  if (!Number.isFinite(ratio) || ratio <= 0) return { fill: 0, excess: 0 }
-  return {
-    fill: Math.min(ratio, 1) * 80,
-    excess: ratio > 1 ? Math.min(ratio - 1, 1) * 20 : 0,
-  }
 }
 
 export function CategoriasTab({ data, period }: Props) {
@@ -44,6 +37,7 @@ export function CategoriasTab({ data, period }: Props) {
         count: b.count,
         goal: null as number | null,
         ratio: Number.NaN,
+        led: "none" as const,
       }))
     }
     return saidas
@@ -51,7 +45,14 @@ export function CategoriasTab({ data, period }: Props) {
         const monthly = goals.byName.get(b.name.toLocaleLowerCase("pt-PT"))
         const goal = goalForPeriod(monthly ?? null, monthCount)
         const ratio = goal && goal > 0 ? b.total / goal : Number.NaN
-        return { name: b.name, total: b.total, count: b.count, goal, ratio }
+        return {
+          name: b.name,
+          total: b.total,
+          count: b.count,
+          goal,
+          ratio,
+          led: ledFor(ratio, goal != null),
+        }
       })
       .sort((a, b) => {
         const ar = Number.isFinite(a.ratio) ? a.ratio : -1
@@ -59,6 +60,15 @@ export function CategoriasTab({ data, period }: Props) {
         return br - ar
       })
   }, [side, saidas, entradas, goals.byName, monthCount])
+
+  const maxRatio = useMemo(
+    () =>
+      rows.reduce(
+        (m, r) => (Number.isFinite(r.ratio) && r.ratio > m ? r.ratio : m),
+        1,
+      ),
+    [rows],
+  )
 
   const detail = useMemo(() => {
     if (!open) return []
@@ -70,6 +80,7 @@ export function CategoriasTab({ data, period }: Props) {
   }, [open, side, data.gastos, data.entradas])
 
   const stackTotal = side === "saidas" ? saidasTotal : entradasTotal
+  const topLegend = rows.slice(0, 3)
 
   if (data.status === "loading") {
     return <p className="status-line">A carregar categorias…</p>
@@ -77,10 +88,12 @@ export function CategoriasTab({ data, period }: Props) {
 
   return (
     <div className="categorias-rich">
-      <div className="kind-filter horizontal" role="tablist">
+      <div className="underline-tabs" role="tablist">
         <button
           type="button"
-          className={side === "saidas" ? "kind active" : "kind"}
+          role="tab"
+          aria-selected={side === "saidas"}
+          className={side === "saidas" ? "utab active" : "utab"}
           onClick={() => {
             setSide("saidas")
             setOpen(null)
@@ -93,7 +106,9 @@ export function CategoriasTab({ data, period }: Props) {
         </button>
         <button
           type="button"
-          className={side === "entradas" ? "kind active" : "kind"}
+          role="tab"
+          aria-selected={side === "entradas"}
+          className={side === "entradas" ? "utab active" : "utab"}
           onClick={() => {
             setSide("entradas")
             setOpen(null)
@@ -106,7 +121,7 @@ export function CategoriasTab({ data, period }: Props) {
         </button>
       </div>
 
-      <div className="cat-hero">
+      <div className="cat-hero stacked">
         <div>
           <span className="kpi-label">
             Total {side === "saidas" ? "saídas" : "entradas"}
@@ -119,7 +134,7 @@ export function CategoriasTab({ data, period }: Props) {
             {formatEuro(stackTotal)}
           </p>
         </div>
-        <div className="cat-stack" aria-hidden>
+        <div className="cat-stack full" aria-hidden>
           {rows.slice(0, 8).map((b) => {
             const share = stackTotal > 0 ? b.total / stackTotal : 0
             const over =
@@ -140,6 +155,16 @@ export function CategoriasTab({ data, period }: Props) {
             )
           })}
         </div>
+        {topLegend.length > 0 ? (
+          <p className="stack-legend mono">
+            {topLegend.map((b, i) => (
+              <span key={b.name}>
+                {i > 0 ? " · " : null}
+                {b.name}
+              </span>
+            ))}
+          </p>
+        ) : null}
       </div>
 
       <div className="prose-table-wrap">
@@ -147,9 +172,11 @@ export function CategoriasTab({ data, period }: Props) {
           <thead>
             <tr>
               <th>Categoria</th>
-              <th>Valor</th>
-              <th>{side === "saidas" ? "% objetivo" : "Quota"}</th>
-              <th>Mov.</th>
+              <th className="num">Valor</th>
+              <th className="num">
+                {side === "saidas" ? "% objetivo" : "Quota"}
+              </th>
+              <th className="num">Mov.</th>
               <th aria-label="Barra" />
             </tr>
           </thead>
@@ -165,8 +192,11 @@ export function CategoriasTab({ data, period }: Props) {
                 const share = stackTotal > 0 ? b.total / stackTotal : 0
                 const { fill, excess } =
                   side === "saidas" && b.goal != null
-                    ? barWidths(b.ratio)
-                    : { fill: share * 100, excess: 0 }
+                    ? goalBarWidths(b.ratio, maxRatio)
+                    : {
+                        fill: side === "entradas" ? share * 100 : share * 100,
+                        excess: 0,
+                      }
                 const over = Number.isFinite(b.ratio) && b.ratio > 1
                 const isOpen = open === b.name
                 return (
@@ -175,16 +205,31 @@ export function CategoriasTab({ data, period }: Props) {
                       className={isOpen ? "open" : undefined}
                       onClick={() => setOpen(isOpen ? null : b.name)}
                     >
-                      <td>{b.name}</td>
-                      <td className={`mono ${over ? "signal-text" : ""}`}>
-                        {formatEuro(b.total)}
+                      <td>
+                        <span className="cat-name">
+                          {side === "saidas" ? (
+                            <i className={`wp-dot led-${b.led}`} aria-hidden />
+                          ) : (
+                            <i className="wp-dot led-teal" aria-hidden />
+                          )}
+                          {b.name}
+                        </span>
                       </td>
-                      <td className={`mono ${over ? "signal-text" : ""}`}>
+                      <td className="mono num">
+                        {formatEuro(b.total)}
+                        {over && b.goal != null ? (
+                          <span className="signal-text excess-inline">
+                            {" "}
+                            +{formatEuro(b.total - b.goal)}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="mono num">
                         {side === "saidas" && b.goal != null
                           ? formatPercent(b.ratio)
                           : formatPercent(share)}
                       </td>
-                      <td className="mono">{formatCount(b.count)}</td>
+                      <td className="mono num">{formatCount(b.count)}</td>
                       <td className="bar-cell">
                         <div className="goal-track">
                           <div

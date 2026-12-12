@@ -83,19 +83,22 @@ export function FilterBar({ period, onChange }: Props) {
         </div>
       )}
 
-      <div className="kind-filter" role="tablist" aria-label="Tipo de período">
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            role="tab"
-            aria-selected={period.mode === m.id}
-            className={period.mode === m.id ? "kind active" : "kind"}
-            onClick={() => setMode(m.id)}
-          >
-            <span>{m.label}</span>
-          </button>
-        ))}
+      <div className="rail-group">
+        <p className="rail-group-kicker mono">Período</p>
+        <div className="kind-filter" role="tablist" aria-label="Tipo de período">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="tab"
+              aria-selected={period.mode === m.id}
+              className={period.mode === m.id ? "kind active" : "kind"}
+              onClick={() => setMode(m.id)}
+            >
+              <span>{m.label}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   )

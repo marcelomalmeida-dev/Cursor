@@ -3,7 +3,9 @@ import { resolveRange } from "../period"
 import { monthCountInRange } from "../trend"
 import type { PeriodData, PeriodState } from "../types"
 import { useCategoryGoals } from "../useCategoryGoals"
-import { BudgetRows } from "./BudgetRows"
+import { BudgetTiles } from "./BudgetTiles"
+import { EntradasTiles } from "./EntradasTiles"
+import { MonthSpotCard } from "./MonthSpotCard"
 import { TrendChart } from "./TrendChart"
 
 type Props = {
@@ -24,6 +26,12 @@ export function ResumoTab({ data, period }: Props) {
 
   return (
     <div className="resumo">
+      <MonthSpotCard
+        period={period}
+        gastos={data.gastos}
+        entradas={data.entradas}
+      />
+
       <section className="bsec">
         <header className="bsec-head">
           <div className="sec-index">
@@ -35,17 +43,32 @@ export function ResumoTab({ data, period }: Props) {
             <p className="bsec-note">Categorias por % do objetivo.</p>
           </div>
         </header>
-        <BudgetRows
+        <BudgetTiles
           gastos={data.gastos}
           goalsByName={goals.byName}
           monthCount={monthCount}
         />
       </section>
 
+      <section className="bsec">
+        <header className="bsec-head">
+          <div className="sec-index">
+            <span className="sec-bar" aria-hidden />
+            <span>02</span>
+          </div>
+          <div>
+            <h2>Entradas</h2>
+            <p className="bsec-note">De onde veio o dinheiro este mês.</p>
+          </div>
+        </header>
+        <EntradasTiles entradas={data.entradas} period={period} />
+      </section>
+
       <TrendChart
         period={period}
         gastos={data.gastos}
         entradas={data.entradas}
+        sectionIndex="03"
       />
 
       {data.status === "partial" || data.hasMore ? (
