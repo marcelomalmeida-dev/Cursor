@@ -66,6 +66,11 @@ body {
   --good-text: #166534;
   --bad: #dc2626;
   --bad-text: #b91c1c;
+  --chart-grid: color-mix(in srgb, var(--text) 8%, transparent);
+  --chart-axis: color-mix(in srgb, var(--text) 22%, transparent);
+  --chart-label: var(--muted);
+  --chart-guide: color-mix(in srgb, var(--text) 35%, transparent);
+  --pace-over-fill: color-mix(in srgb, var(--bad) 12%, transparent);
   width: 100%;
   max-width: 100%;
   overflow-x: clip;
@@ -91,6 +96,7 @@ body {
   --good-text: #4ade80;
   --bad: #dc2626;
   --bad-text: #f87171;
+  --pace-over-fill: color-mix(in srgb, var(--bad) 18%, transparent);
 }
 
 .shell > *,
@@ -443,7 +449,7 @@ body {
 .bsec-head {
   display: flex;
   gap: 12px;
-  align-items: flex-start;
+  align-items: baseline;
 }
 
 .bsec-head-main {
@@ -454,6 +460,7 @@ body {
 .view-toggle {
   margin-left: auto;
   flex-shrink: 0;
+  align-self: baseline;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -964,6 +971,11 @@ body {
   align-items: start;
 }
 
+.spot-main,
+.spot-avail {
+  padding-bottom: 4px;
+}
+
 .spot-kicker {
   margin: 0 0 6px;
   font-family: var(--mono);
@@ -1075,13 +1087,7 @@ body {
 
 .budget-bar {
   position: relative;
-  margin-top: 12px;
-  padding-bottom: 16px;
-}
-
-.budget-bar-caption {
-  margin: 0 0 6px;
-  font-size: 11.5px;
+  margin-top: 14px;
 }
 
 .budget-track {
@@ -1092,44 +1098,46 @@ body {
   overflow: visible;
 }
 
-.budget-fill,
-.budget-pace-over,
-.budget-over {
+.budget-fill {
   position: absolute;
   top: 0;
   bottom: 0;
-}
-
-.budget-fill {
   left: 0;
-  border-radius: 3px 0 0 3px;
+  border-radius: 3px;
   background: var(--data);
 }
 
-.budget-pace-over {
-  background: var(--bad);
-}
-
-.budget-over {
-  border-radius: 0 3px 3px 0;
+.budget-fill.is-bad {
   background: var(--bad);
 }
 
 .budget-marker {
   position: absolute;
   top: -3px;
-  width: 1px;
+  width: 2px;
   height: 12px;
-  background: var(--bright);
-  transform: translateX(-0.5px);
+  background: var(--text);
+  transform: translateX(-1px);
+  border-radius: 1px;
 }
 
-.budget-marker-label {
+.budget-bar-legend {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 11px;
+  min-height: 14px;
+}
+
+.budget-ritmo-label {
   position: absolute;
-  top: 12px;
+  top: 0;
   transform: translateX(-50%);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
+  pointer-events: none;
 }
 
 .wp-dot {
@@ -1290,9 +1298,9 @@ body {
 
 .cat-mov-list li {
   display: grid;
-  grid-template-columns: 5.8rem 1fr auto;
+  grid-template-columns: 44px 1fr auto;
   gap: 10px;
-  align-items: baseline;
+  align-items: start;
   font-size: 13.5px;
   padding: 7px 0;
   border-bottom: 1px solid var(--line);
@@ -1303,12 +1311,159 @@ body {
 }
 
 .cat-mov-date {
+  width: 44px;
   color: var(--muted);
   font-size: 11.5px;
 }
 
+.cat-mov-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.35;
+}
+
 .cat-mov-val {
   font-variant-numeric: tabular-nums;
+}
+
+.new-expense-wrap {
+  padding: 0 18px 10px;
+}
+
+.new-expense-open {
+  appearance: none;
+  width: 100%;
+  border: 1px dashed var(--wire);
+  border-radius: 8px;
+  background: transparent;
+  padding: 10px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background var(--ease),
+    border-color var(--ease);
+}
+
+.new-expense-open:hover {
+  background: var(--raise);
+  border-style: solid;
+}
+
+.new-expense-form {
+  padding: 0 18px 10px;
+}
+
+.new-expense-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.new-expense-desc {
+  flex: 1 1 120px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 8px;
+}
+
+.new-expense-valor {
+  width: 72px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12.5px;
+  padding: 7px 8px;
+}
+
+.new-expense-date {
+  width: 132px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  padding: 6px 8px;
+}
+
+.new-expense-save {
+  appearance: none;
+  border: none;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+
+.new-expense-cancel {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 7px 4px;
+  cursor: pointer;
+}
+
+.new-expense-ok,
+.new-expense-note,
+.new-expense-warn,
+.new-expense-error,
+.new-expense-denied {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.new-expense-error {
+  color: var(--bad-text);
+}
+
+.cat-goal-foot {
+  padding: 4px 18px 14px;
+}
+
+.cat-goal-compact {
+  margin: 0;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cat-goal-edit-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 2px;
+  cursor: pointer;
+  display: inline-flex;
+}
+
+.cat-goal-edit-btn:hover {
+  color: var(--text);
+}
+
+.goals-panel-summary {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  line-height: 1.35;
 }
 
 .trend-wrap {
@@ -1323,8 +1478,6 @@ body {
 .app {
   --chart-text: 11px;
   --chart-stroke: 2px;
-  --chart-grid: var(--line, #e2ded7);
-  --chart-zero: var(--wire, #d3cec6);
   --chart-hover: color-mix(in srgb, var(--bright, #141311) 4%, transparent);
 }
 
@@ -1343,7 +1496,14 @@ body {
   font-family: var(--mono);
   font-size: var(--chart-text);
   font-variant-numeric: tabular-nums;
-  fill: var(--muted, #5e5a52);
+  fill: var(--chart-label);
+}
+
+.chart text.halo {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
 .chart-legend {
@@ -1361,7 +1521,7 @@ body {
   display: inline-block;
   vertical-align: -1px;
   margin-right: 6px;
-  color: var(--data-text);
+  color: var(--text);
 }
 .leg-mark.good {
   color: var(--good);
@@ -1583,13 +1743,13 @@ body {
 }
 
 .chart-grid {
-  stroke: var(--line, #e2ded7);
+  stroke: var(--chart-grid);
   stroke-width: 1;
   fill: none;
 }
 
 .chart-zero {
-  stroke: var(--wire, #d3cec6);
+  stroke: var(--chart-axis);
   stroke-width: 1;
   fill: none;
 }
@@ -1623,12 +1783,16 @@ body {
 
 .pace-line {
   fill: none;
-  stroke: var(--muted, #5e5a52);
-  stroke-width: 1;
+  stroke: var(--muted);
+  stroke-width: 1.5;
   stroke-dasharray: 2 3;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+}
+
+.app[data-fa-theme="dark"] .pace-line {
+  opacity: 0.9;
 }
 
 .month-budget-tick {
@@ -1641,7 +1805,7 @@ body {
 }
 
 .pace-over-fill {
-  fill: color-mix(in srgb, var(--bad, #dc2626) 8%, transparent);
+  fill: var(--pace-over-fill);
   stroke: none;
 }
 
@@ -1666,29 +1830,31 @@ body {
 .saldo-dot.bad { fill: var(--bad, #dc2626); }
 
 .hover-guide {
-  stroke: var(--wire, #d3cec6);
+  stroke: var(--chart-guide);
   stroke-width: 1;
+  stroke-dasharray: 2 2;
   fill: none;
 }
 
 .today-line {
-  stroke: var(--wire, #d3cec6);
+  stroke: var(--chart-guide);
   stroke-width: 1;
+  stroke-dasharray: 2 2;
   fill: none;
 }
 
-.chart .today-label { font-size: 10px; fill: var(--muted, #5e5a52); }
+.chart .today-label { font-size: 11px; fill: var(--chart-label); }
 
 .chart .end-label {
-  fill: var(--text, #252320);
+  fill: var(--text);
   font-size: 11.5px;
   font-weight: 500;
 }
 .chart .end-label.sub { font-size: 10.5px; font-weight: 400; }
-.chart .end-label.good { fill: var(--good-text, #166534); }
-.chart .end-label.bad { fill: var(--bad-text, #b91c1c); }
-.chart .pace-label { font-size: 10.5px; fill: var(--text, #252320); }
-.chart .pace-label.muted { fill: var(--muted, #5e5a52); font-size: 10px; }
+.chart .end-label.good { fill: var(--good-text); }
+.chart .end-label.bad { fill: var(--bad-text); }
+.chart .pace-label { font-size: 11px; fill: var(--chart-label); }
+.chart .pace-label.muted { fill: var(--chart-label); font-size: 11px; }
 
 .legend-muted {
   color: var(--muted);

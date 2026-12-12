@@ -228,7 +228,13 @@ function YAxis({
               y2={y}
               shapeRendering="crispEdges"
             />
-            <text x={x1 - 8} y={y} textAnchor="end" dominantBaseline="middle">
+            <text
+              className="halo"
+              x={x1 - 8}
+              y={y}
+              textAnchor="end"
+              dominantBaseline="middle"
+            >
               {formatAxisCompact(t)}
             </text>
           </g>
@@ -356,7 +362,12 @@ function PaceChart({
               y2={baseY}
               shapeRendering="crispEdges"
             />
-            <text className="today-label" x={lastX} y={PAD.t - 4} textAnchor="middle">
+            <text
+              className="today-label halo"
+              x={lastX}
+              y={PAD.t - 4}
+              textAnchor="middle"
+            >
               hoje
             </text>
           </g>
@@ -392,14 +403,22 @@ function PaceChart({
         {!hideEnds ? (
           <>
             <circle className="line-dot" cx={lastX} cy={lastY} r={3.5} />
-            <text className="end-label" x={lastX + 10} y={lastY - 7} dominantBaseline="middle">
+            <text
+              className="end-label halo"
+              x={lastX + 10}
+              y={lastY}
+              dominantBaseline="middle"
+            >
               {formatEuro(cum[last])}
             </text>
             {budget > 0 ? (
               <text
-                className={`end-label sub ${delta > 0 ? "bad" : "good"}`}
+                className={`end-label sub halo ${delta > 0 ? "bad" : "good"}`}
                 x={lastX + 10}
-                y={lastY + 8}
+                y={
+                  // Prefer below the end value; flip above if near pace line
+                  Math.abs(lastY - paceEndY) < 18 ? lastY - 16 : lastY + 14
+                }
                 dominantBaseline="middle"
               >
                 {delta > 0 ? "+" : ""}
@@ -411,17 +430,21 @@ function PaceChart({
 
         {budget > 0 && isPartial && !hideEnds ? (
           <g transform={`translate(${xAt(N - 1) + 8}, ${paceEndY})`}>
-            <text className="pace-label muted" y={-7} dominantBaseline="middle">
+            <text
+              className="pace-label muted halo"
+              y={-7}
+              dominantBaseline="middle"
+            >
               orçamento
             </text>
-            <text className="pace-label" y={7} dominantBaseline="middle">
+            <text className="pace-label muted halo" y={7} dominantBaseline="middle">
               {formatEuro(budget)}
             </text>
           </g>
         ) : null}
 
         {ticksX.map((i) => (
-          <text key={`x-${i}`} x={xAt(i)} y={H - 8} textAnchor="middle">
+          <text key={`x-${i}`} className="halo" x={xAt(i)} y={H - 8} textAnchor="middle">
             {i + 1}
           </text>
         ))}
@@ -583,7 +606,7 @@ function MonthsChart({
 
         {!hideEnds ? (
           <text
-            className={`end-label ${saldos[last] >= 0 ? "good" : "bad"}`}
+            className={`end-label halo ${saldos[last] >= 0 ? "good" : "bad"}`}
             x={cx(last) + Math.max(barW * 2 + gap, 14) + 10}
             y={lastY}
             dominantBaseline="middle"
@@ -594,7 +617,13 @@ function MonthsChart({
 
         {points.map((p, i) =>
           i % showEvery === 0 ? (
-            <text key={`x-${p.key}`} x={cx(i)} y={H - 8} textAnchor="middle">
+            <text
+              key={`x-${p.key}`}
+              className="halo"
+              x={cx(i)}
+              y={H - 8}
+              textAnchor="middle"
+            >
               {p.label.split(" ")[0]}
             </text>
           ) : null,

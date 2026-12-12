@@ -3,13 +3,21 @@ import { formatEuroAbs, parseEuroInput } from "../format"
 
 type Props = {
   label: string
+  /** Visible label; defaults to `label`. aria-label always uses `label`. */
+  displayLabel?: string
   value: number | null
   disabled?: boolean
   onCommit: (next: number | null) => Promise<string | null>
 }
 
 /** Editable monthly goal / budget field (pt-PT decimal). */
-export function GoalField({ label, value, disabled, onCommit }: Props) {
+export function GoalField({
+  label,
+  displayLabel,
+  value,
+  disabled,
+  onCommit,
+}: Props) {
   const [draft, setDraft] = useState(
     value == null ? "" : formatEuroAbs(value).replace(" €", ""),
   )
@@ -78,7 +86,7 @@ export function GoalField({ label, value, disabled, onCommit }: Props) {
   return (
     <div className="goal-field">
       <label className="goal-field-label">
-        <span className="goal-field-name">{label}</span>
+        <span className="goal-field-name">{displayLabel ?? label}</span>
         <span className="goal-field-input-wrap">
           <input
             className="goal-field-input mono"

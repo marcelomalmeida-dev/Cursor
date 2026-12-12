@@ -234,6 +234,7 @@ export function ResumoTab({ data, period, onPeriodChange }: Props) {
             period={period}
             multiMonth={multi}
             unbudgetedAvgByName={unbudgetedAvgByName}
+            monthPagesByKey={months.rows}
           />
         ) : (
           <CategoriasTable

@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react"
+import type { NotionPage } from "@notionhq/custom-blocks/pages"
 import { crisp, roundedTopBar } from "../chartScale"
 import { formatCount, formatEuro } from "../format"
 import {
@@ -24,6 +25,7 @@ import {
 } from "../useCategoryGoals"
 import { useChartSize } from "../useChartSize"
 import { GoalField } from "./GoalField"
+import { NewExpenseForm } from "./NewExpenseForm"
 import { meterFromRatio, StageMeter } from "./StageMeter"
 
 type Props = {
@@ -40,6 +42,14 @@ type Props = {
   multiMonth?: boolean
   /** 12-month averages for categories without a goal. */
   unbudgetedAvgByName?: Map<string, number>
+  monthPagesByKey: Map<string, { page: NotionPage }>
+}
+
+function shortMovDate(date: string): string {
+  const d = Number(date.slice(8, 10))
+  const m = Number(date.slice(5, 7))
+  if (!d || !m) return date
+  return `${d} ${MONTHS_PT_SHORT[m - 1]}`
 }
 
 type Row = {
@@ -169,16 +179,22 @@ export function BudgetTiles({
   period,
   multiMonth = false,
   unbudgetedAvgByName,
+  monthPagesByKey,
 }: Props) {
   const [open, setOpen] = useState<string | null>(null)
+  const [editingGoal, setEditingGoal] = useState<string | null>(null)
+  const [canInsert, setCanInsert] = useState(true)
+  const [extra, setExtra] = useState<MoneyRow[]>([])
   const listId = useId()
   const chunks = useMemo(
     () => monthChunks(resolveRange(period)),
     [period],
   )
 
+  const allGastos = useMemo(() => [...gastos, ...extra], [gastos, extra])
+
   const rows = useMemo(() => {
-    const buckets = aggregateByLabel(gastos)
+    const buckets = aggregateByLabel(allGastos)
     const mapped: Row[] = buckets.map((b) => {
       const monthly =
         goalsByName.get(b.name.toLocaleLowerCase("pt-PT")) ?? null
@@ -186,7 +202,7 @@ export function BudgetTiles({
       const ratio = goal && goal > 0 ? b.total / goal : Number.NaN
       const byMonth = chunks.map((c) => {
         const key = c.start.slice(0, 7)
-        const total = gastos
+        const total = allGastos
           .filter((r) => r.label === b.name && r.date.startsWith(key))
           .reduce((s, r) => s + r.valor, 0)
         const over = monthly != null && monthly > 0 && total > monthly
@@ -229,7 +245,14 @@ export function BudgetTiles({
       return br - ar
     })
     return mapped
-  }, [gastos, goalsByName, monthCount, chunks, multiMonth, unbudgetedAvgByName])
+  }, [
+    allGastos,
+    goalsByName,
+    monthCount,
+    chunks,
+    multiMonth,
+    unbudgetedAvgByName,
+  ])
 
   const maxRatio = useMemo(
     () =>
@@ -242,13 +265,13 @@ export function BudgetTiles({
 
   const detailRows = useMemo(() => {
     if (!open) return []
-    return gastos
+    return allGastos
       .filter((r) => r.label === open)
       .slice()
       .sort((a, b) =>
         a.date < b.date ? 1 : a.date > b.date ? -1 : b.valor - a.valor,
       )
-  }, [gastos, open])
+  }, [allGastos, open])
 
   if (rows.length === 0) {
     return <p className="empty">Sem categorias neste período.</p>
@@ -378,35 +401,99 @@ export function BudgetTiles({
                       g.name.toLocaleLowerCase("pt-PT") ===
                       r.name.toLocaleLowerCase("pt-PT"),
                   )
-                  return goalRow ? (
-                    <div className="cat-goal-edit" onClick={(e) => e.stopPropagation()}>
-                      <GoalField
-                        label={`Objetivo mensal de ${r.name}`}
-                        value={goalRow.objectivoMensal}
-                        disabled={!canEditGoals}
-                        onCommit={(next) => onGoalCommit(goalRow, next)}
+                  const editing = editingGoal === r.name
+                  return (
+                    <>
+                      <NewExpenseForm
+                        categoryName={r.name}
+                        categoryPage={goalRow?.page ?? null}
+                        period={period}
+                        disabled={!canInsert}
+                        monthPageForDate={(date) =>
+                          monthPagesByKey.get(date.slice(0, 7))?.page ?? null
+                        }
+                        onPermissionDenied={() => setCanInsert(false)}
+                        onCreated={(row) =>
+                          setExtra((prev) => [
+                            {
+                              id: row.id,
+                              date: row.date,
+                              valor: row.valor,
+                              label: row.label,
+                              descricao: row.descricao,
+                            },
+                            ...prev,
+                          ])
+                        }
                       />
-                      {!canEditGoals ? (
-                        <p className="goals-panel-note muted">
-                          Sem permissão para editar
-                        </p>
+                      <ul className="cat-mov-list cat-mov-all">
+                        {detailRows.map((m) => (
+                          <li key={m.id}>
+                            <span className="cat-mov-date mono">
+                              {shortMovDate(m.date)}
+                            </span>
+                            <span className="cat-mov-desc">
+                              {m.descricao || m.label}
+                            </span>
+                            <span className="cat-mov-val mono">
+                              {formatEuro(m.valor)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {goalRow ? (
+                        <div
+                          className="cat-goal-foot"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {editing ? (
+                            <GoalField
+                              label={`Objetivo mensal de ${r.name}`}
+                              displayLabel="Objetivo mensal"
+                              value={goalRow.objectivoMensal}
+                              disabled={!canEditGoals}
+                              onCommit={async (next) => {
+                                const err = await onGoalCommit(goalRow, next)
+                                if (!err) setEditingGoal(null)
+                                return err
+                              }}
+                            />
+                          ) : (
+                            <p className="cat-goal-compact muted">
+                              objetivo mensal{" "}
+                              {goalRow.objectivoMensal != null
+                                ? formatEuro(goalRow.objectivoMensal)
+                                : "—"}
+                              {canEditGoals ? (
+                                <button
+                                  type="button"
+                                  className="cat-goal-edit-btn"
+                                  aria-label={`Editar objetivo mensal de ${r.name}`}
+                                  onClick={() => setEditingGoal(r.name)}
+                                >
+                                  <svg
+                                    width="11"
+                                    height="11"
+                                    viewBox="0 0 12 12"
+                                    aria-hidden
+                                  >
+                                    <path
+                                      d="M8.5 1.5l2 2L4 10H2V8L8.5 1.5z"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="1.2"
+                                      strokeLinejoin="round"
+                                    />
+                                  </svg>
+                                </button>
+                              ) : null}
+                            </p>
+                          )}
+                        </div>
                       ) : null}
-                    </div>
-                  ) : null
+                    </>
+                  )
                 })()}
-                <ul className="cat-mov-list cat-mov-all">
-                  {detailRows.map((m) => (
-                    <li key={m.id}>
-                      <span className="cat-mov-date mono">{m.date}</span>
-                      <span className="cat-mov-desc">
-                        {m.descricao || m.label}
-                      </span>
-                      <span className="cat-mov-val mono">
-                        {formatEuro(m.valor)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
               </div>
             ) : null}
           </article>

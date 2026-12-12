@@ -13,6 +13,8 @@ type Props = {
     next: number | null,
   ) => Promise<string | null>
   unbudgetedCats?: UnbudgetedCatAvg[]
+  /** Spot-card budget tooltip line (orçamento · mode · inclui…). */
+  budgetSummary?: string
   /** Month view only */
   monthBudget?: {
     key: string
@@ -30,6 +32,7 @@ export function GoalsEditPanel({
   canEditGoals,
   onGoalCommit,
   unbudgetedCats = [],
+  budgetSummary,
   monthBudget,
 }: Props) {
   const goalsTotal = sum(
@@ -51,6 +54,10 @@ export function GoalsEditPanel({
     <div className="goals-panel">
       {!canEditGoals ? (
         <p className="goals-panel-note muted">Sem permissão para editar</p>
+      ) : null}
+
+      {budgetSummary ? (
+        <p className="goals-panel-summary mono muted">{budgetSummary}</p>
       ) : null}
 
       {monthBudget ? (

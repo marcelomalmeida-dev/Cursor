@@ -170,17 +170,22 @@ export function MonthSpotCard({
     return budget * elapsed
   }, [inProgress, budget, profile, dayNow, elapsed])
 
-  const track = Math.max(budget, outTotal, 1)
-  const fillPct = (Math.min(outTotal, budget) / track) * 100
-  const overPct = (Math.max(0, outTotal - budget) / track) * 100
-  const markerPct = inProgress ? (paceTarget / track) * 100 : null
   const abovePace =
     inProgress && outTotal > paceTarget ? outTotal - paceTarget : 0
   const onPace = abovePace <= 0
-
-  const dataPct = markerPct != null ? Math.min(fillPct, markerPct) : fillPct
-  const paceOverPct =
-    markerPct != null ? Math.max(0, fillPct - markerPct) : 0
+  const overBudget = budget > 0 && outTotal > budget
+  const fillPct =
+    budget > 0
+      ? overBudget
+        ? 100
+        : Math.min(100, (outTotal / budget) * 100)
+      : 0
+  const markerPct =
+    inProgress && budget > 0
+      ? Math.min(100, (paceTarget / budget) * 100)
+      : null
+  const showRitmoLabel =
+    markerPct != null && markerPct >= 8 && markerPct <= 92
 
   const headLeft = multi
     ? `${label} · ${chunks.length} meses`
@@ -203,9 +208,6 @@ export function MonthSpotCard({
         ? "Disponível até ao fim do período"
         : "Disponível até ao fim do mês"
     : "Resultado do orçamento"
-
-  const barLabel =
-    abovePace > 0 ? `${formatEuroAbs(abovePace)} acima do ritmo` : undefined
 
   const spentByName = useMemo(() => {
     const map = new Map<string, number>()
@@ -314,51 +316,42 @@ export function MonthSpotCard({
               className={`spot-avail-value ${
                 available < 0 ? "bad-text" : onPace ? "good-text" : ""
               }`}
+              title={metaBudgetLine}
             >
               {available < 0 && inProgress
                 ? formatEuroAbs(available)
                 : formatEuro(available)}
             </p>
-            {abovePace > 0 && inProgress ? (
-              <p className="spot-meta-1 bad-text mono">
-                {formatEuroAbs(abovePace)} acima do ritmo
-              </p>
+            {inProgress ? (
+              abovePace > 0 ? (
+                <p className="spot-meta-1 bad-text mono">
+                  {Math.round(abovePace)} € acima do ritmo
+                </p>
+              ) : available > 0 ? (
+                <p className="spot-meta-1 mono muted">
+                  ≈ {Math.round(perDay)} €/dia · {daysLeft}{" "}
+                  {daysLeft === 1 ? "dia" : "dias"}
+                </p>
+              ) : (
+                <p className="spot-meta-1 mono muted">
+                  {formatEuro(outTotal)} de {formatEuro(budget)}
+                </p>
+              )
             ) : (
               <p className="spot-meta-1 mono muted">
-                {inProgress && available > 0
-                  ? `≈ ${formatEuro(perDay)} por dia · ${daysLeft} ${daysLeft === 1 ? "dia" : "dias"}`
-                  : `${formatEuro(outTotal)} de ${formatEuro(budget)}`}
-              </p>
-            )}
-            <p className="spot-meta-2 mono muted">{metaBudgetLine}</p>
-            <div
-              className="budget-bar"
-              title={barLabel}
-              aria-label={barLabel}
-            >
-              <p className="budget-bar-caption mono muted">
                 {formatEuro(outTotal)} de {formatEuro(budget)}
               </p>
+            )}
+            <div className="budget-bar">
               <div className="budget-track">
-                {dataPct > 0 ? (
+                {fillPct > 0 ? (
                   <span
-                    className="budget-fill"
-                    style={{ width: `${dataPct}%` }}
-                  />
-                ) : null}
-                {paceOverPct > 0 ? (
-                  <span
-                    className="budget-pace-over"
-                    style={{ left: `${dataPct}%`, width: `${paceOverPct}%` }}
-                  />
-                ) : null}
-                {overPct > 0 ? (
-                  <span
-                    className="budget-over"
-                    style={{
-                      left: `${dataPct + paceOverPct}%`,
-                      width: `${overPct}%`,
-                    }}
+                    className={
+                      abovePace > 0 || overBudget
+                        ? "budget-fill is-bad"
+                        : "budget-fill"
+                    }
+                    style={{ width: `${fillPct}%` }}
                   />
                 ) : null}
                 {markerPct != null ? (
@@ -368,14 +361,18 @@ export function MonthSpotCard({
                   />
                 ) : null}
               </div>
-              {markerPct != null ? (
-                <span
-                  className="budget-marker-label mono"
-                  style={{ left: `${markerPct}%` }}
-                >
-                  hoje
-                </span>
-              ) : null}
+              <div className="budget-bar-legend mono muted">
+                <span>{formatEuro(outTotal)} gastos</span>
+                {showRitmoLabel && markerPct != null ? (
+                  <span
+                    className="budget-ritmo-label"
+                    style={{ left: `${markerPct}%` }}
+                  >
+                    ritmo
+                  </span>
+                ) : null}
+                <span>{formatEuro(budget)} orçamento</span>
+              </div>
             </div>
           </div>
         ) : null}
@@ -388,6 +385,7 @@ export function MonthSpotCard({
           canEditGoals={canEditGoals}
           onGoalCommit={onGoalCommit}
           unbudgetedCats={budgetInfo.cats}
+          budgetSummary={metaBudgetLine}
           monthBudget={
             monthKeyStr && monthResolved
               ? {
