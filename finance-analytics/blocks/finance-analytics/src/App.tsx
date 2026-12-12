@@ -9,6 +9,7 @@ import {
   defaultPeriod,
   loadPersisted,
   persistState,
+  rangeLabel,
   resolveRange,
 } from "./period"
 import type { PeriodState, TabId } from "./types"
@@ -49,6 +50,7 @@ export function App() {
 
   const data = usePeriodData(period)
   const range = resolveRange(period)
+  const label = rangeLabel(period, range)
 
   useEffect(() => {
     persistState(pageKey, period, tab)
@@ -64,9 +66,7 @@ export function App() {
         <h1>
           Analytics<span className="signal-dot">.</span>
         </h1>
-        <p className="lede mono">
-          {range.start} → {range.endExclusive}
-        </p>
+        <p className="lede">{label}</p>
       </header>
 
       <FilterBar period={period} onChange={setPeriod} />
