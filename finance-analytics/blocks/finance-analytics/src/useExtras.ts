@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import type { NotionPage } from "@notionhq/custom-blocks/pages"
+import { GASTOS, MAX_IN_FLIGHT, mergeRows, onceQuery, runPool } from "./gastosQuery"
+import { monthChunks } from "./period"
+import type { DateRange, MoneyRow } from "./types"
 import type { NotionRichTextItem } from "@notionhq/custom-blocks"
 import {
   NotionDataSource,
@@ -103,10 +107,10 @@ export type Loaded<T> = {
   hasMore: boolean
 }
 
-function useSource<T>(
+function useSource<T extends { id: string }>(
   key: string,
   parse: (item: Item) => T | null,
-  filter: Filter = {},
+  filters: Filter[] = [{}],
   dep = "",
 ): Loaded<T> {
   const [state, setState] = useState<Loaded<T>>({ rows: [], status: "loading", hasMore: false })
@@ -121,19 +125,25 @@ function useSource<T>(
       setState({ rows: [], status: "error", hasMore: false })
       return
     }
-    once(source, filter)
-      .then((snap) => {
+    Promise.all(filters.map((f) => once(source, f)))
+      .then((snaps) => {
         if (gen.current !== my) return
-        if (snap.error) {
+        if (snaps.some((snap) => snap.error)) {
           setState({ rows: [], status: "error", hasMore: false })
           return
         }
-        const rows: T[] = []
-        for (const item of snap.items) {
-          const r = parse(item)
-          if (r) rows.push(r)
+        const byId = new Map<string, T>()
+        for (const snap of snaps) {
+          for (const item of snap.items) {
+            const r = parse(item)
+            if (r) byId.set(r.id, r)
+          }
         }
-        setState({ rows, status: "ready", hasMore: Boolean(snap.hasMore) })
+        setState({
+          rows: [...byId.values()],
+          status: "ready",
+          hasMore: snaps.some((snap) => snap.hasMore),
+        })
       })
       .catch(() => {
         if (gen.current === my) setState({ rows: [], status: "error", hasMore: false })
@@ -144,8 +154,30 @@ function useSource<T>(
   return state
 }
 
-function sinceFilter(since: string): Filter {
-  return { filter: { key: "data", date: { onOrAfter: since } } } as Filter
+/**
+ * Six-month date windows from `since` to the far future, one query each, so
+ * a growing table never hits the 999-row cap of a single query.
+ */
+function windows(since: string): Filter[] {
+  const out: Filter[] = []
+  let [y, m] = since.split("-").map(Number)
+  const now = new Date()
+  const stopIdx = now.getFullYear() * 12 + now.getMonth()
+  for (let i = 0; i < 40; i++) {
+    const start = `${y}-${String(m).padStart(2, "0")}-01`
+    const idx = y * 12 + (m - 1) + 6
+    y = Math.floor(idx / 12)
+    m = (idx % 12) + 1
+    const last = idx > stopIdx
+    const end = `${y}-${String(m).padStart(2, "0")}-01`
+    out.push({
+      filter: last
+        ? { key: "data", date: { onOrAfter: start } }
+        : { and: [{ key: "data", date: { onOrAfter: start } }, { key: "data", date: { before: end } }] },
+    } as Filter)
+    if (last) break
+  }
+  return out
 }
 
 export function useContas(): Loaded<Conta> {
@@ -185,7 +217,7 @@ export function useAvaliacoes(since: string): Loaded<Avaliacao> {
         contaId: rels(item, "conta")[0] ?? null,
       }
     },
-    sinceFilter(since),
+    windows(since),
     since,
   )
 }
@@ -205,7 +237,7 @@ export function useSaldos(since: string): Loaded<Saldo> {
         contaId: rels(item, "conta")[0] ?? null,
       }
     },
-    sinceFilter(since),
+    windows(since),
     since,
   )
 }
@@ -244,12 +276,58 @@ export function useSubscricoes(): Loaded<Subscricao> {
   }))
 }
 
-export type MesObjetivo = { key: string; objetivo: number | null }
+export type MesObjetivo = { id: string; key: string; objetivo: number | null; page: NotionPage }
 
-export function useMesesObjetivos(): Loaded<MesObjetivo> {
-  return useSource("meses", (item) => {
+export function useMesesObjetivos(): Loaded<MesObjetivo> & {
+  setLocal: (key: string, value: number | null) => void
+} {
+  const loaded = useSource<MesObjetivo>("meses", (item) => {
     const date = day(item, "data")
     if (!date) return null
-    return { key: date.slice(0, 7), objetivo: num(item, "objetivoInvestimento") }
+    return {
+      id: pageId(item),
+      key: date.slice(0, 7),
+      objetivo: num(item, "objetivoInvestimento"),
+      page: item.page,
+    }
   })
+  const [overrides, setOverrides] = useState<Map<string, number | null>>(() => new Map())
+  const setLocal = useCallback((key: string, value: number | null) => {
+    setOverrides((prev) => new Map(prev).set(key, value))
+  }, [])
+  const rows = useMemo(
+    () =>
+      loaded.rows.map((r) => (overrides.has(r.key) ? { ...r, objetivo: overrides.get(r.key) ?? null } : r)),
+    [loaded.rows, overrides],
+  )
+  return { ...loaded, rows, setLocal }
+}
+
+/** Gastos of an arbitrary range, one query per month (for period comparisons). */
+export function useRangeGastos(range: DateRange): Loaded<MoneyRow> {
+  const [state, setState] = useState<Loaded<MoneyRow>>({ rows: [], status: "loading", hasMore: false })
+  const gen = useRef(0)
+  useEffect(() => {
+    const my = ++gen.current
+    setState((s) => ({ ...s, status: "loading" }))
+    const chunks = monthChunks(range)
+    runPool(
+      chunks.map((c) => () => onceQuery(GASTOS, c)),
+      MAX_IN_FLIGHT,
+      () => {},
+    )
+      .then((snaps) => {
+        if (gen.current !== my) return
+        const merged = mergeRows(snaps, "categoria")
+        setState({
+          rows: merged.rows,
+          status: merged.errors.length ? "error" : "ready",
+          hasMore: merged.hasMore,
+        })
+      })
+      .catch(() => {
+        if (gen.current === my) setState({ rows: [], status: "error", hasMore: false })
+      })
+  }, [range.start, range.endExclusive])
+  return state
 }

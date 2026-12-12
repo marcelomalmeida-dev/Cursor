@@ -1,43 +1,121 @@
 import { useMemo } from "react"
 import {
+  asOf,
+  jurosByConta,
+  jurosLiquidos,
   lastMonthKeys,
   latestSnapshots,
   monthKeyOf,
   normId,
-  patrimonioByMonth,
+  previousRange,
+  RUBRICA_SLOT,
   RUBRICAS,
+  rubricaByMonth,
   rubricaTotals,
+  slotOf,
+  sumMap,
+  type Alert,
+  type ContaSnapshot,
 } from "../extrasCalc"
-import { formatEuro, formatEuroWhole, sum } from "../format"
-import type { MoneyRow } from "../types"
-import { useContas, useSaldos } from "../useExtras"
-import { dateShort, LoadState, MonthBars, monthShort, SectionHead, ShareBar, signedEuro, toneOf } from "./tabParts"
+import { formatEuro, formatEuroWhole, formatPercent, sum } from "../format"
+import type { DateRange, MoneyRow } from "../types"
+import { useContas, useJuros, useSaldos } from "../useExtras"
+import {
+  AlertStrip,
+  dateShort,
+  Delta,
+  Kpi,
+  Legend,
+  LoadState,
+  MonthBars,
+  SectionHead,
+  signedEuro,
+  StackedMonthBars,
+  Swatch,
+  toneOf,
+} from "./tabParts"
 
-type Props = { gastos: MoneyRow[]; todayKey: string; periodLabel: string }
+type Props = {
+  range: DateRange
+  today: string
+  periodLabel: string
+  prevLabel: string
+  gastos: MoneyRow[]
+}
 
+const POUPANCA = ["Poupança", "Férias"]
 const fold = (s: string) => s.toLocaleLowerCase("pt-PT").normalize("NFD").replace(/\p{M}/gu, "")
 
-export function ContasTab({ gastos, todayKey, periodLabel }: Props) {
-  const contas = useContas()
-  const since = `${lastMonthKeys(todayKey, 24)[0]}-01`
-  const saldos = useSaldos(since)
-  // End the chart at the last month with a snapshot, so a month not yet
-  // recorded does not show up as a flat copy of the previous one.
-  const lastKey = useMemo(() => {
-    let k = ""
-    for (const s of saldos.rows) if (monthKeyOf(s.date) > k) k = monthKeyOf(s.date)
-    return k && k < todayKey ? k : todayKey
-  }, [saldos.rows, todayKey])
-  const keys = useMemo(() => lastMonthKeys(lastKey, 12), [lastKey])
+function prevDay(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number)
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10)
+}
 
-  const snaps = useMemo(() => latestSnapshots(saldos.rows), [saldos.rows])
-  const byRubrica = useMemo(() => rubricaTotals(snaps), [snaps])
-  const total = sum([...byRubrica.values()])
-  const evol = useMemo(() => patrimonioByMonth(saldos.rows, keys), [saldos.rows, keys])
-  const firstNonZero = evol.findIndex((v) => v !== 0)
-  const evolKeys = firstNonZero > 0 ? keys.slice(firstNonZero) : keys
-  const evolVals = firstNonZero > 0 ? evol.slice(firstNonZero) : evol
-  const prev = evolVals.length > 1 ? evolVals[evolVals.length - 2] : null
+function orderedRubricas(keys: Iterable<string>): string[] {
+  const extra = [...keys].filter((r) => !(RUBRICAS as readonly string[]).includes(r))
+  return [...RUBRICAS, ...extra]
+}
+
+function CompositionBar({ snap }: { snap: ContaSnapshot }) {
+  const parts = orderedRubricas(snap.byRubrica.keys())
+    .map((r) => ({ r, v: snap.byRubrica.get(r) ?? 0 }))
+    .filter((p) => p.v > 0)
+  const total = sum(parts.map((p) => p.v))
+  if (!total) return <span className="comp-bar" aria-hidden />
+  return (
+    <span className="comp-bar" aria-hidden>
+      {parts.map((p) => (
+        <span key={p.r} className={`comp-seg id-${slotOf(RUBRICA_SLOT, p.r)}`} style={{ flexGrow: p.v / total }} />
+      ))}
+    </span>
+  )
+}
+
+export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Props) {
+  const prev = useMemo(() => previousRange(range), [range])
+  const cut = asOf(range, today)
+  const refDay = prevDay(cut)
+  const endKey = monthKeyOf(refDay)
+  const sinceKey = [lastMonthKeys(endKey, 15)[0], lastMonthKeys(prev.start.slice(0, 7), 4)[0]].sort()[0]
+  const contas = useContas()
+  const saldos = useSaldos(`${sinceKey}-01`)
+  const juros = useJuros()
+
+  const snapsNow = useMemo(() => latestSnapshots(saldos.rows, cut), [saldos.rows, cut])
+  const snapsPrev = useMemo(() => latestSnapshots(saldos.rows, prev.endExclusive), [saldos.rows, prev.endExclusive])
+  const rubNow = useMemo(() => rubricaTotals(snapsNow), [snapsNow])
+  const rubPrev = useMemo(() => rubricaTotals(snapsPrev), [snapsPrev])
+  const total = sumMap(rubNow)
+  const totalPrev = snapsPrev.size ? sumMap(rubPrev) : null
+  const poup = sum(POUPANCA.map((r) => rubNow.get(r) ?? 0))
+  const poupPrev = snapsPrev.size ? sum(POUPANCA.map((r) => rubPrev.get(r) ?? 0)) : null
+
+  const jurosIn = (start: string, end: string) =>
+    juros.rows.filter((j) => j.date >= start && j.date < end)
+  const jurosNow = sum(jurosIn(range.start, cut).map(jurosLiquidos))
+  const jurosPrev = sum(jurosIn(prev.start, prev.endExclusive).map(jurosLiquidos))
+
+  const contaNome = useMemo(() => new Map(contas.rows.map((c) => [normId(c.id), c.nome])), [contas.rows])
+
+  const chartKeys = useMemo(() => {
+    let last = ""
+    for (const s of saldos.rows) {
+      const k = monthKeyOf(s.date)
+      if (k > last && k <= endKey) last = k
+    }
+    return lastMonthKeys(last || endKey, 12)
+  }, [saldos.rows, endKey])
+  const stacks = useMemo(() => {
+    const per = rubricaByMonth(saldos.rows, chartKeys)
+    const first = per.findIndex((m) => m.size > 0)
+    return chartKeys
+      .map((key, i) => ({
+        key,
+        parts: orderedRubricas(per[i].keys()).map((r) => ({ name: r, slot: slotOf(RUBRICA_SLOT, r), value: per[i].get(r) ?? 0 })),
+      }))
+      .slice(Math.max(0, first))
+  }, [saldos.rows, chartKeys])
+  const rubricas = orderedRubricas([...rubNow.keys(), ...rubPrev.keys()]).filter((r) => rubNow.has(r) || rubPrev.has(r))
 
   const movByConta = useMemo(() => {
     const m = new Map<string, { total: number; count: number }>()
@@ -56,12 +134,49 @@ export function ContasTab({ gastos, todayKey, periodLabel }: Props) {
     () =>
       contas.rows
         .filter((c) => c.ativa)
-        .map((c) => ({ conta: c, snap: snaps.get(normId(c.id)) ?? null, mov: movByConta.get(fold(c.nome)) ?? null }))
-        .sort((a, b) => (b.snap?.total ?? -Infinity) - (a.snap?.total ?? -Infinity)),
-    [contas.rows, snaps, movByConta],
+        .map((c) => {
+          const now = snapsNow.get(normId(c.id)) ?? null
+          const before = snapsPrev.get(normId(c.id)) ?? null
+          const delta = now && before ? now.total - before.total : null
+          const mov = movByConta.get(fold(c.nome)) ?? null
+          const idle = (delta == null || Math.abs(delta) < 0.5) && !mov
+          return { conta: c, now, delta, mov, idle }
+        })
+        .sort((a, b) => (b.now?.total ?? -Infinity) - (a.now?.total ?? -Infinity)),
+    [contas.rows, snapsNow, snapsPrev, movByConta],
   )
-  const rubricas = [...RUBRICAS, ...[...byRubrica.keys()].filter((r) => !(RUBRICAS as readonly string[]).includes(r))]
-    .filter((r) => byRubrica.has(r))
+  const busy = cards.filter((c) => !c.idle)
+  const idle = cards.filter((c) => c.idle)
+
+  const alerts = useMemo(() => {
+    const out: Alert[] = []
+    for (const c of cards) {
+      const saldo = c.now?.byRubrica.get("Saldo")
+      if (c.now && (c.now.total < 0 || (saldo != null && saldo < 0))) {
+        out.push({
+          tone: "bad",
+          text: `${c.conta.nome} com saldo negativo: ${formatEuro(saldo != null && saldo < 0 ? saldo : c.now.total)} a ${dateShort(c.now.date)}.`,
+        })
+      }
+    }
+    return out
+  }, [cards])
+
+  const jurosMonthly = useMemo(() => {
+    const keys = lastMonthKeys(endKey, 12)
+    const m = new Map<string, number>()
+    for (const j of juros.rows) m.set(monthKeyOf(j.date), (m.get(monthKeyOf(j.date)) ?? 0) + jurosLiquidos(j))
+    const vals = keys.map((k) => m.get(k) ?? 0)
+    const first = vals.findIndex((v) => v > 0)
+    return first > 0 ? { keys: keys.slice(first), vals: vals.slice(first) } : { keys, vals }
+  }, [juros.rows, endKey])
+  const porConta = useMemo(() => {
+    const inPeriod = jurosByConta(jurosIn(range.start, cut))
+    const all = jurosByConta(juros.rows)
+    return all.map((c) => ({ ...c, periodo: inPeriod.find((p) => p.contaId === c.contaId)?.liquido ?? 0 }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [juros.rows, range.start, cut])
+  const yieldEst = poup > 0 ? sum(jurosMonthly.vals.slice(-12)) / poup : Number.NaN
 
   const status =
     contas.status === "error" || saldos.status === "error"
@@ -75,75 +190,144 @@ export function ContasTab({ gastos, todayKey, periodLabel }: Props) {
       <LoadState status={status} empty={!contas.rows.length} what="contas" />
       {status === "ready" && contas.rows.length ? (
         <>
-          <div className="spot-card patrimonio">
-            <div className="spot-body">
-              <div className="spot-main">
-                <p className="spot-kicker mono">Património</p>
-                <p className="spot-saldo mono">{formatEuro(total)}</p>
-                {prev != null ? (
-                  <p className="spot-meta-1 muted">
-                    <span className={toneOf(evolVals[evolVals.length - 1] - prev) ? `${toneOf(evolVals[evolVals.length - 1] - prev)}-text` : undefined}>
-                      {signedEuro(evolVals[evolVals.length - 1] - prev, formatEuroWhole)}
-                    </span>{" "}
-                    vs {monthShort(evolKeys[evolKeys.length - 2], true)}
-                  </p>
-                ) : null}
-                <dl className="rubrica-list">
-                  {rubricas.map((r) => {
-                    const v = byRubrica.get(r) ?? 0
-                    return (
-                      <div key={r}>
-                        <dt>{r}</dt>
-                        <dd>
-                          <ShareBar ratio={total > 0 ? v / total : 0} />
-                          <span className="mono">{formatEuroWhole(v)}</span>
-                        </dd>
-                      </div>
-                    )
-                  })}
-                </dl>
-              </div>
-              <div className="spot-avail">
-                <MonthBars keys={evolKeys} values={evolVals.map((v) => Math.max(0, v))} label="Património por mês" height={190} />
-              </div>
-            </div>
+          <AlertStrip alerts={alerts} />
+
+          <div className="tile-grid kpi-grid">
+            <Kpi
+              label="Património"
+              value={formatEuro(total)}
+              meta={<Delta value={totalPrev != null ? total - totalPrev : null} vs={prevLabel} fmt={formatEuroWhole} />}
+            />
+            <Kpi
+              label="Poupança e férias"
+              value={formatEuro(poup)}
+              meta={<Delta value={poupPrev != null ? poup - poupPrev : null} vs={prevLabel} fmt={formatEuroWhole} />}
+            />
+            <Kpi
+              label={`Juros · ${periodLabel}`}
+              value={formatEuro(jurosNow)}
+              tone={jurosNow > 0 ? "good" : null}
+              meta={<Delta value={juros.status === "ready" ? jurosNow - jurosPrev : null} vs={prevLabel} fmt={formatEuroWhole} />}
+            />
           </div>
 
           <section className="bsec">
-            <SectionHead index="01" title="Contas ativas" note={`Último saldo registado e gastos em ${periodLabel}.`} />
+            <SectionHead index="01" title="Património" note={`Por rubrica, a ${dateShort(refDay)}.`} />
+            <div className="patri-grid">
+              <div>
+                <Legend items={rubricas.map((r) => ({ name: r, slot: slotOf(RUBRICA_SLOT, r) }))} />
+                <StackedMonthBars stacks={stacks} label="Património por mês e rubrica" />
+              </div>
+              <dl className="rubrica-list">
+                {rubricas.map((r) => {
+                  const v = rubNow.get(r) ?? 0
+                  const d = snapsPrev.size ? v - (rubPrev.get(r) ?? 0) : null
+                  const t = toneOf(d)
+                  return (
+                    <div key={r}>
+                      <dt>
+                        <Swatch slot={slotOf(RUBRICA_SLOT, r)} />
+                        {r}
+                      </dt>
+                      <dd>
+                        <span className="mono">{formatEuroWhole(v)}</span>
+                        <span className={`mono rub-delta ${t ? `${t}-text` : "muted"}`}>
+                          {d != null ? signedEuro(d, formatEuroWhole) : "—"}
+                        </span>
+                      </dd>
+                    </div>
+                  )
+                })}
+                <div className="rubrica-total">
+                  <dt>Total</dt>
+                  <dd>
+                    <span className="mono">{formatEuroWhole(total)}</span>
+                    <span className="mono rub-delta muted">vs {prevLabel}</span>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </section>
+
+          <section className="bsec">
+            <SectionHead index="02" title="Contas" note={`Saldo a ${dateShort(refDay)}, variação face a ${prevLabel} e gastos em ${periodLabel}.`} />
             <div className="tile-grid conta-grid">
-              {cards.map(({ conta, snap, mov }) => (
+              {busy.map(({ conta, now, delta, mov }) => (
                 <article key={conta.id} className="ledger-card conta-card">
                   <header className="conta-head">
                     <h3 className="ledger-title">{conta.nome}</h3>
-                    <span className="muted conta-meta">
-                      {[conta.tipo, conta.titular].filter(Boolean).join(" · ")}
-                    </span>
+                    <span className="muted conta-meta">{[conta.tipo, conta.titular].filter(Boolean).join(" · ")}</span>
                   </header>
-                  <p className={`conta-total mono ${snap && snap.total < 0 ? "bad-text" : ""}`}>
-                    {snap ? formatEuro(snap.total) : "—"}
-                  </p>
-                  {snap && snap.byRubrica.size > 1 ? (
-                    <ul className="conta-rubricas">
-                      {[...snap.byRubrica.entries()]
-                        .sort((a, b) => b[1] - a[1])
-                        .map(([r, v]) => (
-                          <li key={r}>
-                            <span>{r}</span>
-                            <span className="mono">{formatEuroWhole(v)}</span>
-                          </li>
-                        ))}
-                    </ul>
-                  ) : null}
+                  <div className="conta-value">
+                    <p className={`conta-total mono ${now && now.total < 0 ? "bad-text" : ""}`}>
+                      {now ? formatEuro(now.total) : "—"}
+                    </p>
+                    {delta != null && Math.abs(delta) >= 0.5 ? (
+                      <span className={`mono conta-delta ${toneOf(delta)}-text`}>{signedEuro(delta, formatEuroWhole)}</span>
+                    ) : null}
+                  </div>
+                  {now ? <CompositionBar snap={now} /> : null}
                   <footer className="conta-foot muted">
-                    <span>{snap ? `saldo a ${dateShort(snap.date)}` : "sem saldo registado"}</span>
-                    <span className="mono">
-                      {mov ? `${mov.count} mov. · ${formatEuroWhole(mov.total)}` : "sem gastos"}
-                    </span>
+                    <span>{now ? `registo de ${dateShort(now.date)}` : "sem saldo registado"}</span>
+                    <span className="mono">{mov ? `${mov.count} mov. · ${formatEuroWhole(mov.total)}` : "sem gastos"}</span>
                   </footer>
                 </article>
               ))}
             </div>
+            {idle.length ? (
+              <div className="idle-row">
+                <span className="muted">Sem movimento no período:</span>
+                {idle.map(({ conta, now }) => (
+                  <span key={conta.id} className="idle-chip">
+                    {conta.nome} <span className="mono">{now ? formatEuroWhole(now.total) : "—"}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </section>
+
+          <section className="bsec">
+            <SectionHead
+              index="03"
+              title="Poupança e juros"
+              note={
+                Number.isFinite(yieldEst)
+                  ? `Os últimos 12 meses de juros rendem ~${formatPercent(yieldEst)} ao ano sobre ${formatEuroWhole(poup)}.`
+                  : "Juros líquidos recebidos por mês."
+              }
+            />
+            <LoadState status={juros.status} empty={!juros.rows.length} what="juros" />
+            {juros.status === "ready" && juros.rows.length ? (
+              <>
+                <MonthBars keys={jurosMonthly.keys} values={jurosMonthly.vals} label="Juros líquidos por mês" tone="good" height={150} />
+                <div className="xtable-wrap">
+                  <table className="xtable">
+                    <thead>
+                      <tr>
+                        <th>Conta</th>
+                        <th className="num">Taxa atual</th>
+                        <th className="num">{periodLabel}</th>
+                        <th className="num hide-sm">Impostos</th>
+                        <th className="num">Desde o início</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {porConta.map((c) => (
+                        <tr key={c.contaId}>
+                          <td>
+                            <span className="xname">{contaNome.get(c.contaId) ?? "Sem conta"}</span>
+                          </td>
+                          <td className="num mono">{c.taxa != null ? formatPercent(c.taxa) : "—"}</td>
+                          <td className={`num mono ${c.periodo > 0 ? "good-text" : "muted"}`}>{formatEuro(c.periodo)}</td>
+                          <td className="num mono hide-sm">{formatEuro(c.imposto)}</td>
+                          <td className="num mono">{formatEuro(c.liquido)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : null}
           </section>
           {saldos.hasMore ? (
             <p className="tab-state muted">Há mais saldos do que os lidos. Os valores podem estar incompletos.</p>

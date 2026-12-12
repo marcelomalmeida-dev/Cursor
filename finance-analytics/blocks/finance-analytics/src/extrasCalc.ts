@@ -103,9 +103,10 @@ export type Position = {
 }
 
 /** Latest avaliação per investment (by date, then insertion order). */
-export function latestByInvestment(avals: Avaliacao[]): Map<string, Avaliacao> {
+export function latestByInvestment(avals: Avaliacao[], before?: string): Map<string, Avaliacao> {
   const out = new Map<string, Avaliacao>()
   for (const a of avals) {
+    if (before && a.date >= before) continue
     const key = normId(a.investimentoId)
     if (!key) continue
     const cur = out.get(key)
@@ -114,8 +115,9 @@ export function latestByInvestment(avals: Avaliacao[]): Map<string, Avaliacao> {
   return out
 }
 
-export function positions(invs: Investimento[], avals: Avaliacao[]): Position[] {
-  const latest = latestByInvestment(avals)
+/** Positions as they stood just before `before` (exclusive), or now. */
+export function positions(invs: Investimento[], avals: Avaliacao[], before?: string): Position[] {
+  const latest = latestByInvestment(avals, before)
   return invs.map((inv) => {
     const a = latest.get(normId(inv.id))
     const valor = a ? a.valor : null
@@ -235,9 +237,10 @@ export type ContaSnapshot = {
 }
 
 /** Latest snapshot per conta: all rows sharing that conta's most recent date. */
-export function latestSnapshots(saldos: Saldo[]): Map<string, ContaSnapshot> {
+export function latestSnapshots(saldos: Saldo[], before?: string): Map<string, ContaSnapshot> {
   const lastDate = new Map<string, string>()
   for (const s of saldos) {
+    if (before && s.date >= before) continue
     const k = normId(s.contaId)
     if (!k) continue
     const cur = lastDate.get(k)
@@ -247,6 +250,7 @@ export function latestSnapshots(saldos: Saldo[]): Map<string, ContaSnapshot> {
   for (const s of saldos) {
     const k = normId(s.contaId)
     if (!k || lastDate.get(k) !== s.date) continue
+    if (before && s.date >= before) continue
     const snap = out.get(k) ?? { contaId: k, date: s.date, total: 0, byRubrica: new Map() }
     const r = s.rubrica ?? "Saldo"
     snap.total += s.valor
@@ -401,4 +405,198 @@ export function subsByTipo(subs: Subscricao[]): TipoTotal[] {
     map.set(t, cur)
   }
   return [...map.values()].sort((a, b) => b.mensal - a.mensal)
+}
+
+/* ── Períodos ────────────────────────────────────────────────── */
+
+export type Range = { start: string; endExclusive: string }
+
+function addMonthsYmd(ymd: string, n: number): string {
+  const [y, m, d] = ymd.split("-").map(Number)
+  const idx = y * 12 + (m - 1) + n
+  const yy = Math.floor(idx / 12)
+  const mm = (idx % 12) + 1
+  const dim = new Date(Date.UTC(yy, mm, 0)).getUTCDate()
+  return `${yy}-${String(mm).padStart(2, "0")}-${String(Math.min(d, dim)).padStart(2, "0")}`
+}
+
+/**
+ * The equivalent period just before: whole months shift by their month count
+ * (month → previous month, quarter → previous quarter, year → previous year);
+ * any other range shifts back by its own number of days.
+ */
+export function previousRange(r: Range): Range {
+  if (r.start.endsWith("-01") && r.endExclusive.endsWith("-01")) {
+    const [ys, ms] = r.start.split("-").map(Number)
+    const [ye, me] = r.endExclusive.split("-").map(Number)
+    const n = ye * 12 + me - (ys * 12 + ms)
+    return { start: addMonthsYmd(r.start, -n), endExclusive: r.start }
+  }
+  const days = daysBetween(r.start, r.endExclusive)
+  return { start: addDays(r.start, -days), endExclusive: r.start }
+}
+
+/** "End of period" cut-off: the range end, but never past tomorrow. */
+export function asOf(r: Range, today: string): string {
+  const tomorrow = addDays(today, 1)
+  return r.endExclusive < tomorrow ? r.endExclusive : tomorrow
+}
+
+/* ── Identidade (cor fixa por entidade) ─────────────────────── */
+
+/** Fixed slot per rubrica / classe. 0 = neutral data gray. */
+export const RUBRICA_SLOT: Record<string, number> = {
+  Poupança: 1,
+  Investimentos: 3,
+  Férias: 2,
+  "IRS / SS": 4,
+  Saldo: 0,
+}
+
+export const CLASSE_SLOT: Record<string, number> = {
+  ETF: 1,
+  Ação: 3,
+  PPR: 2,
+  Cripto: 4,
+}
+
+export function slotOf(map: Record<string, number>, key: string): number {
+  return map[key] ?? 0
+}
+
+/** Value per rubrica per month (carry-forward of each conta's last snapshot). */
+export function rubricaByMonth(saldos: Saldo[], keys: string[]): Map<string, number>[] {
+  return keys.map((key) => {
+    const [y, m] = key.split("-").map(Number)
+    const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`
+    return rubricaTotals(latestSnapshots(saldos, next))
+  })
+}
+
+/** Portfolio value per classe per month, positions as of each month end. */
+export function classeByMonth(invs: Investimento[], avals: Avaliacao[], keys: string[]): Map<string, number>[] {
+  const classe = new Map(invs.map((i) => [normId(i.id), i.classe ?? "Outro"]))
+  return keys.map((key) => {
+    const [y, m] = key.split("-").map(Number)
+    const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`
+    const out = new Map<string, number>()
+    for (const [inv, a] of latestByInvestment(avals, next)) {
+      if (a.tipo === "Venda") continue
+      const c = classe.get(inv) ?? "Outro"
+      out.set(c, (out.get(c) ?? 0) + a.valor)
+    }
+    return out
+  })
+}
+
+export function sumMap(m: Map<string, number>): number {
+  let t = 0
+  for (const v of m.values()) t += v
+  return t
+}
+
+/* ── Subscrições: previstos vs debitados ────────────────────── */
+
+export type Debito = { date: string; valor: number; subscricaoId: string }
+
+const CYCLE_MONTHS: Record<string, number> = { Mensal: 1, Semestral: 6, Anual: 12, Variável: 1 }
+
+/** Expected charge dates of one subscription inside [start, endExclusive). */
+export function expectedDates(s: Subscricao, r: Range): string[] {
+  const step = CYCLE_MONTHS[s.ciclo ?? ""] ?? 0
+  const anchor = s.proxima ?? s.ultimo
+  if (!step || !anchor) return []
+  const out: string[] = []
+  // anchor + k·step for every k that lands inside the range (no drift on day 31).
+  const [ay, am] = anchor.split("-").map(Number)
+  const [sy, sm] = r.start.split("-").map(Number)
+  const kStart = Math.floor((sy * 12 + sm - (ay * 12 + am)) / step) - 1
+  for (let k = kStart; k < kStart + 400; k++) {
+    const d = addMonthsYmd(anchor, k * step)
+    if (d >= r.endExclusive) break
+    if (d >= r.start) out.push(d)
+  }
+  return out
+}
+
+export type SubStatus = "pago" | "mais-caro" | "em-falta" | "a-renovar" | "sem-previsto"
+
+export type SubPeriod = {
+  sub: Subscricao
+  expected: string[]
+  previsto: number | null
+  debitos: Debito[]
+  pago: number
+  status: SubStatus
+  missing: string[]
+  upcoming: string[]
+}
+
+/**
+ * Per live subscription: what the period expected and what was charged.
+ * A charge is missing when its date is more than `graceDays` in the past and
+ * fewer debits than expected dates have arrived by then.
+ */
+export function subsInPeriod(
+  subs: Subscricao[],
+  debitos: Debito[],
+  r: Range,
+  today: string,
+  graceDays = 5,
+): SubPeriod[] {
+  const bySub = new Map<string, Debito[]>()
+  for (const d of debitos) {
+    if (d.date < r.start || d.date >= r.endExclusive) continue
+    const k = normId(d.subscricaoId)
+    const list = bySub.get(k) ?? []
+    list.push(d)
+    bySub.set(k, list)
+  }
+  const cutoff = addDays(today, -graceDays)
+  const out: SubPeriod[] = []
+  for (const s of subs) {
+    const deb = (bySub.get(normId(s.id)) ?? []).sort((a, b) => (a.date < b.date ? -1 : 1))
+    if (!isLive(s) && !deb.length) continue
+    const expected = isLive(s) ? expectedDates(s, r) : []
+    const due = expected.filter((d) => d <= cutoff)
+    const missing = due.slice(deb.length)
+    const upcoming = expected.filter((d) => d > today)
+    const pago = deb.reduce((t, d) => t + d.valor, 0)
+    const fixed = s.ciclo !== "Variável" && s.valor != null
+    const previsto = fixed ? (s.valor as number) * expected.length : null
+    const dearer = fixed && deb.some((d) => d.valor > (s.valor as number) + 0.01)
+    let status: SubStatus
+    if (missing.length) status = "em-falta"
+    else if (dearer) status = "mais-caro"
+    else if (deb.length) status = "pago"
+    else if (upcoming.length) status = "a-renovar"
+    else status = "sem-previsto"
+    if (status === "sem-previsto" && !expected.length) continue
+    out.push({ sub: s, expected, previsto, debitos: deb, pago, status, missing, upcoming })
+  }
+  const order: Record<SubStatus, number> = { "em-falta": 0, "mais-caro": 1, "a-renovar": 2, pago: 3, "sem-previsto": 4 }
+  return out.sort((a, b) => order[a.status] - order[b.status] || b.pago - a.pago)
+}
+
+/* ── A controlar ─────────────────────────────────────────────── */
+
+export type Alert = { tone: "bad" | "note"; text: string }
+
+/** Below the objective's straight-line pace, from day 16 of the month on. */
+export function investPaceAlert(
+  investido: number,
+  objetivo: number | null,
+  today: string,
+  monthKey: string,
+): boolean {
+  if (!objetivo || objetivo <= 0) return false
+  if (today.slice(0, 7) !== monthKey) return false
+  const [y, m, d] = today.split("-").map(Number)
+  if (d <= 15) return false
+  const dim = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return investido < (objetivo * d) / dim
+}
+
+export function staleDays(date: string | null, ref: string): number {
+  return date ? daysBetween(date, ref) : Number.POSITIVE_INFINITY
 }

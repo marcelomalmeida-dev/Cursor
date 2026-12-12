@@ -5,11 +5,10 @@ import {
   useTheme,
 } from "@notionhq/custom-blocks/react"
 import { FilterBar } from "./components/FilterBar"
+import { shiftPeriod } from "./components/PeriodPicker"
 import { ResumoTab } from "./components/ResumoTab"
 import { ContasTab } from "./components/ContasTab"
 import { InvestimentosTab } from "./components/InvestimentosTab"
-import { JurosTab } from "./components/JurosTab"
-import { ObjetivosTab } from "./components/ObjetivosTab"
 import { SubscricoesTab } from "./components/SubscricoesTab"
 import { VIEWS, type ViewId } from "./components/tabParts"
 import { todayYmd } from "./expense"
@@ -17,6 +16,7 @@ import { saldoClass, taxaClass } from "./colors"
 import {
   defaultPeriod,
   loadPersisted,
+  MONTHS_PT_SHORT,
   monthChunks,
   persistState,
   rangeLabel,
@@ -58,8 +58,12 @@ export function App() {
     [range],
   )
   const today = todayYmd()
-  const todayKey = today.slice(0, 7)
-  const usesPeriod = VIEWS.find((v) => v.id === view)?.usesPeriod ?? true
+  const prevLabel = useMemo(() => {
+    if (period.mode === "custom") return "o período anterior"
+    const p = shiftPeriod(period, -1)
+    if (p.mode === "month") return `${MONTHS_PT_SHORT[p.month - 1]} ${String(p.year).slice(2)}`
+    return rangeLabel(p, resolveRange(p))
+  }, [period])
 
   const entradas = sum(data.entradas.map((r) => r.valor))
   const saidas = sum(data.gastos.map((r) => r.valor))
@@ -102,11 +106,8 @@ export function App() {
             </div>
           </nav>
 
-          <div className={usesPeriod ? "rail-period" : "rail-period is-idle"}>
+          <div className="rail-period">
             <FilterBar period={period} onChange={setPeriod} />
-            {!usesPeriod ? (
-              <p className="rail-hint muted">Esta vista não depende do período.</p>
-            ) : null}
           </div>
 
           <div className="rail-kpis">
@@ -135,22 +136,34 @@ export function App() {
 
         <div className="main">
           {view === "resumo" ? <ResumoTab data={data} period={period} /> : null}
-          {view === "investimentos" ? <InvestimentosTab todayKey={todayKey} /> : null}
-          {view === "juros" ? (
-            <JurosTab range={range} todayKey={todayKey} periodLabel={periodLabel} />
-          ) : null}
-          {view === "contas" ? (
-            <ContasTab gastos={data.gastos} todayKey={todayKey} periodLabel={periodLabel} />
-          ) : null}
-          {view === "objetivos" ? (
-            <ObjetivosTab
+          {view === "investimentos" ? (
+            <InvestimentosTab
+              range={range}
               monthKeys={monthKeys}
-              gastos={data.gastos}
-              entradas={data.entradas}
+              today={today}
               periodLabel={periodLabel}
+              prevLabel={prevLabel}
             />
           ) : null}
-          {view === "subscricoes" ? <SubscricoesTab today={today} /> : null}
+          {view === "contas" ? (
+            <ContasTab
+              range={range}
+              today={today}
+              periodLabel={periodLabel}
+              prevLabel={prevLabel}
+              gastos={data.gastos}
+            />
+          ) : null}
+          {view === "subscricoes" ? (
+            <SubscricoesTab
+              range={range}
+              today={today}
+              periodLabel={periodLabel}
+              prevLabel={prevLabel}
+              gastos={data.gastos}
+              gastosReady={data.status !== "loading"}
+            />
+          ) : null}
         </div>
       </div>
 

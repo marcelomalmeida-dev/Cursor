@@ -24,6 +24,7 @@ worker.customBlock("financeAnalytics", {
         conta: { name: "Conta (seleção)", type: "select" },
         categoriaRel: { name: "Categorias", type: "relation" },
         mes: { name: "Mês", type: "relation" },
+        subscricao: { name: "Subscrição", type: "relation" },
       },
     },
     entradas: {

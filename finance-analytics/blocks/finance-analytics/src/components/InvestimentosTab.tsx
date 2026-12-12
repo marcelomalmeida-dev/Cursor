@@ -1,71 +1,177 @@
-import { Fragment, useMemo, useState } from "react"
+import { Fragment, useCallback, useMemo, useState } from "react"
 import {
-  comprasByMonth,
+  asOf,
+  CLASSE_SLOT,
+  classeByMonth,
   groupByClasse,
+  investPaceAlert,
   lastMonthKeys,
   monthKeyOf,
-  normId,
-  portfolioByMonth,
   portfolioTotals,
   positions,
+  previousRange,
+  slotOf,
+  staleDays,
+  type Alert,
+  type Position,
 } from "../extrasCalc"
-import { formatEuro, formatEuroWhole, formatPercent } from "../format"
-import { useAvaliacoes, useContas, useInvestimentos } from "../useExtras"
+import { formatEuro, formatEuroWhole, formatPercent, sum } from "../format"
+import type { DateRange } from "../types"
+import { useAvaliacoes, useInvestimentos, useMesesObjetivos } from "../useExtras"
+import { GoalField } from "./GoalField"
 import {
+  AlertStrip,
   dateShort,
+  Delta,
   Kpi,
+  Legend,
   LoadState,
-  MonthBars,
-  monthShort,
   SectionHead,
   signedEuro,
+  StackedMonthBars,
+  Swatch,
   toneOf,
 } from "./tabParts"
 
-type Props = { todayKey: string }
+type Props = {
+  range: DateRange
+  monthKeys: string[]
+  today: string
+  periodLabel: string
+  prevLabel: string
+}
 
-export function InvestimentosTab({ todayKey }: Props) {
-  // Avaliações are monthly; 24 months back covers the carry-forward of the oldest bar.
-  const since = `${lastMonthKeys(todayKey, 24)[0]}-01`
+const CLASS_ORDER = ["ETF", "Ação", "PPR", "Cripto", "Fundo", "Obrigação", "Outro"]
+const STALE_DAYS = 40
+
+function monthsBefore(key: string, n: number): string {
+  return lastMonthKeys(key, n + 1)[0]
+}
+
+function prevDay(ymd: string): string {
+  const [y, m, d] = ymd.split("-").map(Number)
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10)
+}
+
+export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLabel }: Props) {
+  const prev = useMemo(() => previousRange(range), [range])
+  const cut = asOf(range, today)
+  const refDay = prevDay(cut)
+  const endKey = monthKeyOf(refDay)
+  // Enough history for the 12-month chart and the previous period's carry-forward.
+  const sinceKey = [monthsBefore(endKey, 14), monthsBefore(prev.start.slice(0, 7), 3)].sort()[0]
   const invs = useInvestimentos()
-  const avals = useAvaliacoes(since)
-  const contas = useContas()
+  const avals = useAvaliacoes(`${sinceKey}-01`)
+  const meses = useMesesObjetivos()
+  const [classe, setClasse] = useState<string>("Todas")
+  const [query, setQuery] = useState("")
   const [showWatch, setShowWatch] = useState(false)
 
-  const lastKey = useMemo(() => {
-    let k = ""
-    for (const a of avals.rows) if (monthKeyOf(a.date) > k) k = monthKeyOf(a.date)
-    return k && k < todayKey ? k : todayKey
-  }, [avals.rows, todayKey])
-  const keys = useMemo(() => lastMonthKeys(lastKey, 12), [lastKey])
-  const pos = useMemo(() => positions(invs.rows, avals.rows), [invs.rows, avals.rows])
-  const totals = useMemo(() => portfolioTotals(pos), [pos])
-  const groups = useMemo(() => groupByClasse(pos), [pos])
-  const watch = useMemo(() => pos.filter((p) => !p.emCarteira), [pos])
-  const evol = useMemo(() => portfolioByMonth(avals.rows, keys), [avals.rows, keys])
-  const compras = useMemo(() => comprasByMonth(avals.rows), [avals.rows])
-  const contaNome = useMemo(
-    () => new Map(contas.rows.map((c) => [normId(c.id), c.nome])),
-    [contas.rows],
+  const posNow = useMemo(() => positions(invs.rows, avals.rows, cut), [invs.rows, avals.rows, cut])
+  const posPrev = useMemo(
+    () => positions(invs.rows, avals.rows, prev.endExclusive),
+    [invs.rows, avals.rows, prev.endExclusive],
   )
-  const byConta = useMemo(() => {
-    const latest = new Map<string, number>()
-    const seen = new Map<string, string>()
-    for (const a of avals.rows) {
-      const inv = normId(a.investimentoId)
-      if (!inv) continue
-      if ((seen.get(inv) ?? "") <= a.date) seen.set(inv, a.date)
+  const totals = useMemo(() => portfolioTotals(posNow), [posNow])
+  const prevValor = useMemo(
+    () => sum(posPrev.filter((p) => p.emCarteira && p.valor != null).map((p) => p.valor as number)),
+    [posPrev],
+  )
+
+  const flows = useCallback(
+    (start: string, end: string) => {
+      let compras = 0
+      let vendas = 0
+      for (const a of avals.rows) {
+        if (a.date < start || a.date >= end) continue
+        if (a.tipo === "Compra") compras += a.valor
+        if (a.tipo === "Venda") vendas += a.valor
+      }
+      return { compras, vendas }
+    },
+    [avals.rows],
+  )
+  const now = flows(range.start, cut)
+  const before = flows(prev.start, prev.endExclusive)
+  const hasPrev = prevValor > 0
+  // Market result: change in value not explained by money put in or taken out.
+  const rendimento = hasPrev ? totals.valor - prevValor - now.compras + now.vendas : null
+
+  const objetivoByKey = useMemo(() => new Map(meses.rows.map((m) => [m.key, m])), [meses.rows])
+  const objetivo = sum(monthKeys.map((k) => objetivoByKey.get(k)?.objetivo ?? 0))
+  const single = monthKeys.length === 1 ? (objetivoByKey.get(monthKeys[0]) ?? null) : null
+
+  const onObjetivoCommit = useCallback(
+    async (next: number | null) => {
+      if (!single) return "Sem linha deste mês na base Meses"
+      const prevVal = single.objetivo
+      meses.setLocal(single.key, next)
+      const res = await single.page.updateByKey({
+        properties: { objetivoInvestimento: { type: "number", number: next } },
+      })
+      if (res.status === "error") {
+        meses.setLocal(single.key, prevVal)
+        return res.error.code === "permission_denied"
+          ? "Sem permissão para editar"
+          : res.error.message || "Erro ao gravar"
+      }
+      return null
+    },
+    [single, meses],
+  )
+
+  const alerts = useMemo(() => {
+    const out: Alert[] = []
+    const todayKey = today.slice(0, 7)
+    if (monthKeys.includes(todayKey)) {
+      const inv = flows(`${todayKey}-01`, cut).compras
+      const obj = objetivoByKey.get(todayKey)?.objetivo ?? null
+      if (investPaceAlert(inv, obj, today, todayKey)) {
+        out.push({
+          tone: "bad",
+          text: `Investimento do mês abaixo do ritmo: ${formatEuroWhole(inv)} de ${formatEuroWhole(obj ?? 0)}.`,
+        })
+      }
     }
-    for (const a of avals.rows) {
-      const inv = normId(a.investimentoId)
-      if (!inv || seen.get(inv) !== a.date || a.tipo === "Venda") continue
-      const c = normId(a.contaId)
-      latest.set(c, (latest.get(c) ?? 0) + a.valor)
+    const stale = posNow.filter((p) => p.emCarteira && staleDays(p.valorDate, refDay) > STALE_DAYS)
+    if (stale.length) {
+      const names = stale.slice(0, 3).map((p) => p.nome).join(", ")
+      out.push({
+        tone: "note",
+        text: `${stale.length === 1 ? "Avaliação" : `${stale.length} avaliações`} com mais de ${STALE_DAYS} dias: ${names}${stale.length > 3 ? "…" : ""}.`,
+      })
     }
-    return [...latest.entries()]
-      .map(([id, v]) => ({ nome: contaNome.get(id) ?? "Sem conta", valor: v }))
-      .sort((a, b) => b.valor - a.valor)
-  }, [avals.rows, contaNome])
+    return out
+  }, [monthKeys, today, flows, cut, objetivoByKey, posNow, refDay])
+
+  const chartKeys = useMemo(() => {
+    let last = ""
+    for (const a of avals.rows) if (monthKeyOf(a.date) > last && monthKeyOf(a.date) <= endKey) last = monthKeyOf(a.date)
+    return lastMonthKeys(last || endKey, 12)
+  }, [avals.rows, endKey])
+  const stacks = useMemo(() => {
+    const per = classeByMonth(invs.rows, avals.rows, chartKeys)
+    const firstIdx = per.findIndex((m) => m.size > 0)
+    return chartKeys
+      .map((key, i) => ({
+        key,
+        parts: CLASS_ORDER.map((c) => ({ name: c, slot: slotOf(CLASSE_SLOT, c), value: per[i].get(c) ?? 0 })),
+      }))
+      .slice(Math.max(0, firstIdx))
+  }, [invs.rows, avals.rows, chartKeys])
+  const legend = CLASS_ORDER.filter((c) =>
+    stacks.some((s) => s.parts.some((p) => p.name === c && p.value > 0)),
+  ).map((c) => ({ name: c, slot: slotOf(CLASSE_SLOT, c) }))
+
+  const groups = useMemo(() => groupByClasse(posNow), [posNow])
+  const classes = groups.map((g) => g.classe)
+  const fold = (t: string) => t.toLocaleLowerCase("pt-PT").normalize("NFD").replace(/\p{M}/gu, "")
+  const q = fold(query.trim())
+  const shown = groups
+    .filter((g) => classe === "Todas" || g.classe === classe)
+    .map((g) => ({ ...g, items: q ? g.items.filter((p) => fold(p.nome).includes(q)) : g.items }))
+    .filter((g) => g.items.length)
+  const watch = posNow.filter((p) => !p.emCarteira)
 
   const status =
     invs.status === "error" || avals.status === "error"
@@ -73,150 +179,212 @@ export function InvestimentosTab({ todayKey }: Props) {
       : invs.status === "loading" || avals.status === "loading"
         ? "loading"
         : "ready"
-  const comprasMes = compras.get(todayKey) ?? 0
-  const firstNonZero = evol.findIndex((v) => v > 0)
-  const evolKeys = firstNonZero > 0 ? keys.slice(firstNonZero) : keys
-  const evolVals = firstNonZero > 0 ? evol.slice(firstNonZero) : evol
-  const prev = evolVals.length > 1 ? evolVals[evolVals.length - 2] : null
-  const delta = prev != null ? evolVals[evolVals.length - 1] - prev : null
+  const progress = objetivo > 0 ? now.compras / objetivo : Number.NaN
+
+  const row = (p: Position) => {
+    const stale = staleDays(p.valorDate, refDay) > STALE_DAYS
+    return (
+      <tr key={p.id}>
+        <td>
+          <span className="xname">
+            <Swatch slot={slotOf(CLASSE_SLOT, p.classe)} />
+            {p.nome}
+          </span>
+          {stale ? <span className="xsub bad-text">avaliado a {dateShort(p.valorDate)}</span> : null}
+        </td>
+        <td className="num mono">{p.compra != null ? formatEuro(p.compra) : "—"}</td>
+        <td className="num mono">{p.valor != null ? formatEuro(p.valor) : "—"}</td>
+        <td className={`num mono ${toneOf(p.ganho) ? `${toneOf(p.ganho)}-text` : ""}`}>
+          {p.ganho != null ? (
+            <>
+              {signedEuro(p.ganho, formatEuro)}
+              <span className="xsub">{formatPercent(p.ganhoPct ?? Number.NaN)}</span>
+            </>
+          ) : (
+            "—"
+          )}
+        </td>
+        <td className="num mono hide-sm">
+          {formatPercent(totals.valor > 0 && p.valor != null ? p.valor / totals.valor : Number.NaN)}
+        </td>
+      </tr>
+    )
+  }
 
   return (
     <div className="resumo tab-view">
       <LoadState status={status} empty={!invs.rows.length} what="investimentos" />
       {status === "ready" && invs.rows.length ? (
         <>
+          <AlertStrip alerts={alerts} />
+
           <div className="tile-grid kpi-grid">
             <Kpi
-              label="Valor atual"
+              label="Valor da carteira"
               value={formatEuro(totals.valor)}
+              meta={<Delta value={hasPrev ? totals.valor - prevValor : null} vs={prevLabel} fmt={formatEuroWhole} />}
+            />
+            <Kpi
+              label={`Rendimento · ${periodLabel}`}
+              value={rendimento != null ? signedEuro(rendimento, formatEuro) : "—"}
+              tone={toneOf(rendimento)}
               meta={
-                delta != null ? (
-                  <span className={toneOf(delta) ? `${toneOf(delta)}-text` : undefined}>
-                    {signedEuro(delta, formatEuroWhole)} vs {monthShort(evolKeys[evolKeys.length - 2], true)}
-                  </span>
-                ) : (
-                  `${totals.count} ativos em carteira`
-                )
+                rendimento != null
+                  ? `${formatPercent(rendimento / prevValor)} sem contar compras`
+                  : `sem avaliações antes de ${periodLabel}`
               }
             />
-            <Kpi label="Investido" value={formatEuro(totals.investido)} meta={`${totals.count} ativos em carteira`} />
             <Kpi
-              label="Crescimento"
-              value={signedEuro(totals.ganho, formatEuro)}
-              tone={toneOf(totals.ganho)}
-              meta={<span className={toneOf(totals.ganho) ? `${toneOf(totals.ganho)}-text` : undefined}>{formatPercent(totals.ganhoPct)}</span>}
-            />
-            <Kpi
-              label="Compras este mês"
-              value={formatEuro(comprasMes)}
-              meta="registos do tipo Compra"
+              label={`Compras · ${periodLabel}`}
+              value={formatEuro(now.compras)}
+              tone={objetivo > 0 && now.compras >= objetivo ? "good" : null}
+              meta={<Delta value={now.compras - before.compras} vs={prevLabel} fmt={formatEuroWhole} />}
             />
           </div>
 
           <section className="bsec">
-            <SectionHead index="01" title="Evolução" note="Valor da carteira no fim de cada mês." />
-            <MonthBars keys={evolKeys} values={evolVals} label="Valor da carteira por mês" />
-          </section>
-
-          <section className="bsec">
-            <SectionHead index="02" title="Carteira" note="Por classe, do maior para o menor." />
-            <div className="xtable-wrap">
-              <table className="xtable">
-                <thead>
-                  <tr>
-                    <th>Ativo</th>
-                    <th className="num">Investido</th>
-                    <th className="num">Valor</th>
-                    <th className="num">Crescimento</th>
-                    <th className="num hide-sm">Peso</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {groups.map((g) => (
-                    <Fragment key={g.classe}>
-                      <tr className="xgroup">
-                        <th scope="rowgroup">
-                          {g.classe} <span className="muted">· {g.items.length}</span>
-                        </th>
-                        <td />
-                        <td className="num mono">{formatEuroWhole(g.valor)}</td>
-                        <td className={`num mono ${toneOf(g.ganho) ? `${toneOf(g.ganho)}-text` : ""}`}>
-                          {signedEuro(g.ganho, formatEuroWhole)}
-                        </td>
-                        <td className="num mono hide-sm">
-                          {formatPercent(totals.valor > 0 ? g.valor / totals.valor : Number.NaN)}
-                        </td>
-                      </tr>
-                      {g.items.map((p) => (
-                        <tr key={p.id}>
-                          <td>
-                            <span className="xname">{p.nome}</span>
-                            {p.valorDate ? <span className="xsub">avaliado a {dateShort(p.valorDate)}</span> : null}
-                          </td>
-                          <td className="num mono">{p.compra != null ? formatEuro(p.compra) : "—"}</td>
-                          <td className="num mono">{p.valor != null ? formatEuro(p.valor) : "—"}</td>
-                          <td className={`num mono ${toneOf(p.ganho) ? `${toneOf(p.ganho)}-text` : ""}`}>
-                            {p.ganho != null ? (
-                              <>
-                                {signedEuro(p.ganho, formatEuro)}
-                                <span className="xsub">{formatPercent(p.ganhoPct ?? Number.NaN)}</span>
-                              </>
-                            ) : (
-                              "—"
-                            )}
-                          </td>
-                          <td className="num mono hide-sm">
-                            {formatPercent(totals.valor > 0 && p.valor != null ? p.valor / totals.valor : Number.NaN)}
-                          </td>
-                        </tr>
-                      ))}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
+            <SectionHead
+              index="01"
+              title="Plano"
+              note={
+                monthKeys.length > 1
+                  ? `Compras face à soma dos objetivos de ${monthKeys.length} meses.`
+                  : "Compras do mês face ao objetivo de investimento."
+              }
+            />
+            <div className="plan-row">
+              <div className="plan-bar">
+                <div className="budget-track">
+                  <div
+                    className={`budget-fill${progress >= 1 ? " is-good" : ""}`}
+                    style={{ width: `${Number.isFinite(progress) ? Math.min(1, progress) * 100 : 0}%` }}
+                  />
+                </div>
+                <p className="plan-legend mono">
+                  <span>
+                    {formatEuroWhole(now.compras)} de {objetivo > 0 ? formatEuroWhole(objetivo) : "—"}
+                  </span>
+                  <span className={progress >= 1 ? "good-text" : "muted"}>
+                    {objetivo > 0
+                      ? progress >= 1
+                        ? "objetivo cumprido"
+                        : `faltam ${formatEuroWhole(objetivo - now.compras)}`
+                      : "sem objetivo"}
+                  </span>
+                </p>
+              </div>
+              {monthKeys.length === 1 ? (
+                <div className="plan-edit">
+                  <GoalField
+                    label="Objetivo de investimento"
+                    displayLabel="Objetivo"
+                    value={single?.objetivo ?? null}
+                    disabled={!single}
+                    onCommit={onObjetivoCommit}
+                  />
+                </div>
+              ) : null}
             </div>
           </section>
 
-          {byConta.length ? (
-            <section className="bsec">
-              <SectionHead index="03" title="Por conta" note="Onde está o dinheiro investido." />
-              <ul className="xbars">
-                {byConta.map((c) => (
-                  <li key={c.nome}>
-                    <span className="xbars-name">{c.nome}</span>
-                    <span className="share-track" aria-hidden>
-                      <span className="share-fill" style={{ width: `${(c.valor / byConta[0].valor) * 100}%` }} />
-                    </span>
-                    <span className="mono xbars-val">{formatEuroWhole(c.valor)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+          <section className="bsec">
+            <SectionHead index="02" title="Evolução" note="Valor da carteira no fim de cada mês, por classe." />
+            <Legend items={legend} />
+            <StackedMonthBars stacks={stacks} label="Valor da carteira por mês e classe" />
+          </section>
 
-          {watch.length ? (
-            <section className="bsec">
-              <SectionHead
-                index={byConta.length ? "04" : "03"}
-                title="Watchlist"
-                note={`${watch.length} ativos fora da carteira.`}
-                aside={
-                  <button type="button" className="text-btn" onClick={() => setShowWatch((v) => !v)} aria-expanded={showWatch}>
-                    {showWatch ? "Esconder" : "Mostrar"}
+          <section className="bsec">
+            <SectionHead index="03" title="Carteira" note={`Posições a ${dateShort(refDay)}.`} />
+            <div className="cart-tools">
+              <div className="seg-switch cart-filter" role="radiogroup" aria-label="Classe">
+                {["Todas", ...classes].map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={classe === c}
+                    className={classe === c ? "seg-opt active" : "seg-opt"}
+                    onClick={() => setClasse(c)}
+                  >
+                    {c !== "Todas" ? <Swatch slot={slotOf(CLASSE_SLOT, c)} /> : null}
+                    {c}
+                    <span className="kind-count">
+                      {c === "Todas" ? totals.count : groups.find((g) => g.classe === c)?.items.length}
+                    </span>
                   </button>
-                }
+                ))}
+              </div>
+              <input
+                type="search"
+                className="cart-search"
+                placeholder="Procurar ativo"
+                aria-label="Procurar ativo"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
               />
-              {showWatch ? (
-                <ul className="chip-list">
-                  {watch.map((p) => (
-                    <li key={p.id}>
-                      {p.nome} <span className="muted">· {p.classe}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </section>
-          ) : null}
+            </div>
+            {shown.length ? (
+              <div className="xtable-wrap">
+                <table className="xtable">
+                  <thead>
+                    <tr>
+                      <th>Ativo</th>
+                      <th className="num">Investido</th>
+                      <th className="num">Valor</th>
+                      <th className="num">Crescimento</th>
+                      <th className="num hide-sm">Peso</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((g) => (
+                      <Fragment key={g.classe}>
+                        {classe === "Todas" && !q ? (
+                          <tr className="xgroup">
+                            <th scope="rowgroup">
+                              <Swatch slot={slotOf(CLASSE_SLOT, g.classe)} />
+                              {g.classe} <span className="muted">· {g.items.length}</span>
+                            </th>
+                            <td />
+                            <td className="num mono">{formatEuroWhole(g.valor)}</td>
+                            <td className={`num mono ${toneOf(g.ganho) ? `${toneOf(g.ganho)}-text` : ""}`}>
+                              {signedEuro(g.ganho, formatEuroWhole)}
+                            </td>
+                            <td className="num mono hide-sm">
+                              {formatPercent(totals.valor > 0 ? g.valor / totals.valor : Number.NaN)}
+                            </td>
+                          </tr>
+                        ) : null}
+                        {g.items.map(row)}
+                      </Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="tab-state muted">Nenhum ativo corresponde à pesquisa.</p>
+            )}
+            {watch.length ? (
+              <div className="watch-line">
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() => setShowWatch((v) => !v)}
+                  aria-expanded={showWatch}
+                >
+                  {showWatch ? "Esconder watchlist" : `Watchlist · ${watch.length} ativos fora da carteira`}
+                </button>
+                {showWatch ? (
+                  <ul className="chip-list">
+                    {watch.map((p) => (
+                      <li key={p.id}>
+                        {p.nome} <span className="muted">· {p.classe}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
           {avals.hasMore ? (
             <p className="tab-state muted">Há mais avaliações do que as lidas. Os valores podem estar incompletos.</p>
           ) : null}

@@ -56,9 +56,14 @@ function parseMoneyRow(
   }
 
   let conta: string | undefined
+  let subscricaoId: string | undefined
   if (labelKey === "categoria") {
     const c = data.getPropertyByKey("conta")
     if (c?.type === "select" && c.select?.name) conta = c.select.name
+    const sub = data.getPropertyByKey("subscricao")
+    if (sub?.type === "relation" && !sub.restricted && sub.relation[0]) {
+      subscricaoId = sub.relation[0].id
+    }
   }
 
   const title = data.getPropertyByKey("descricao")
@@ -74,6 +79,7 @@ function parseMoneyRow(
     label: label || descricao || "Sem etiqueta",
     descricao: descricao || undefined,
     conta,
+    subscricaoId,
   }
 }
 

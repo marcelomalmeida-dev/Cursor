@@ -86,3 +86,50 @@ test("subscription costs by cycle, excluding cancelled", () => {
   assert.equal(t.variaveis, 1)
   assert.deepEqual(upcomingRenewals(subs, "2026-12-12", 30).map((s) => s.id), ["1"])
 })
+
+import {
+  asOf,
+  expectedDates,
+  investPaceAlert,
+  previousRange,
+  subsInPeriod,
+} from "../blocks/finance-analytics/src/extrasCalc.ts"
+
+test("previousRange: month, quarter, year and custom", () => {
+  assert.deepEqual(previousRange({ start: "2026-12-01", endExclusive: "2027-01-01" }), { start: "2026-11-01", endExclusive: "2026-12-01" })
+  assert.deepEqual(previousRange({ start: "2026-10-01", endExclusive: "2027-01-01" }), { start: "2026-07-01", endExclusive: "2026-10-01" })
+  assert.deepEqual(previousRange({ start: "2026-01-01", endExclusive: "2027-01-01" }), { start: "2025-01-01", endExclusive: "2026-01-01" })
+  assert.deepEqual(previousRange({ start: "2026-12-05", endExclusive: "2026-12-15" }), { start: "2026-11-25", endExclusive: "2026-12-05" })
+  assert.equal(asOf({ start: "2026-12-01", endExclusive: "2027-01-01" }, "2026-12-12"), "2026-12-13")
+})
+
+test("expectedDates follow the cycle without drifting on day 31", () => {
+  const base = { id: "s", nome: "x", estado: "Ativa", tipo: null, ultimo: null, precoAnterior: null, contaId: null }
+  const q4 = { start: "2026-10-01", endExclusive: "2027-01-01" }
+  assert.deepEqual(expectedDates({ ...base, valor: 10, ciclo: "Mensal", proxima: "2027-01-31" }, q4), ["2026-10-31", "2026-11-30", "2026-12-31"])
+  assert.deepEqual(expectedDates({ ...base, valor: 120, ciclo: "Anual", proxima: "2027-03-01" }, q4), [])
+  assert.deepEqual(expectedDates({ ...base, valor: 60, ciclo: "Semestral", proxima: "2027-05-10" }, q4), ["2026-11-10"])
+})
+
+test("subsInPeriod flags missing, dearer and upcoming", () => {
+  const base = { estado: "Ativa", tipo: null, ultimo: null, precoAnterior: null, contaId: null }
+  const subs = [
+    { ...base, id: "a", nome: "Netflix", valor: 13.99, ciclo: "Mensal", proxima: "2027-01-02" },
+    { ...base, id: "b", nome: "MEO", valor: 50, ciclo: "Mensal", proxima: "2027-01-01" },
+    { ...base, id: "c", nome: "Seguro", valor: 96, ciclo: "Semestral", proxima: "2026-12-20" },
+  ]
+  const deb = [{ date: "2026-12-02", valor: 15.99, subscricaoId: "a" }]
+  const dec = { start: "2026-12-01", endExclusive: "2027-01-01" }
+  const rows = subsInPeriod(subs, deb, dec, "2026-12-12")
+  const by = new Map(rows.map((r) => [r.sub.id, r.status]))
+  assert.equal(by.get("a"), "mais-caro")
+  assert.equal(by.get("b"), "em-falta")
+  assert.equal(by.get("c"), "a-renovar")
+})
+
+test("investPaceAlert only after day 15 and below straight-line pace", () => {
+  assert.equal(investPaceAlert(100, 400, "2026-12-12", "2026-12"), false)
+  assert.equal(investPaceAlert(100, 400, "2026-12-20", "2026-12"), true)
+  assert.equal(investPaceAlert(300, 400, "2026-12-20", "2026-12"), false)
+  assert.equal(investPaceAlert(100, null, "2026-12-20", "2026-12"), false)
+})

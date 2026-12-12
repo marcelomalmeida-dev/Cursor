@@ -49,6 +49,8 @@ export type MoneyRow = {
   descricao?: string
   /** "Conta (seleção)" — gastos only */
   conta?: string
+  /** First "Subscrição" relation id — gastos only */
+  subscricaoId?: string
 }
 
 export type Bucket = {
