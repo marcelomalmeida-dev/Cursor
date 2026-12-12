@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { formatEuro } from "../format"
 import { rangeLabel, resolveRange } from "../period"
 import { buildTrendSeries } from "../trend"
@@ -8,199 +8,172 @@ type Props = {
   period: PeriodState
   gastos: MoneyRow[]
   entradas: MoneyRow[]
-  loading?: boolean
 }
 
 const W = 720
-const H = 220
-const PAD = { t: 18, r: 20, b: 32, l: 20 }
+const H = 240
+const PAD = { t: 16, r: 16, b: 36, l: 52 }
 
-function coords(
-  values: number[],
-  minY: number,
-  maxY: number,
-  n: number,
-): Array<{ x: number; y: number }> {
-  const innerW = W - PAD.l - PAD.r
-  const innerH = H - PAD.t - PAD.b
-  const span = Math.max(1e-6, maxY - minY)
-  return values.map((v, i) => ({
-    x: PAD.l + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW),
-    y: PAD.t + innerH - ((v - minY) / span) * innerH,
-  }))
+function niceTicks(min: number, max: number, count = 4): number[] {
+  const span = Math.max(1, max - min)
+  const raw = span / (count - 1)
+  const pow = 10 ** Math.floor(Math.log10(raw))
+  const step = Math.ceil(raw / pow) * pow
+  const start = Math.floor(min / step) * step
+  const ticks: number[] = []
+  for (let v = start; v <= max + step * 0.01; v += step) ticks.push(v)
+  return ticks.slice(0, 5)
 }
 
-function linePath(pts: Array<{ x: number; y: number }>): string {
-  if (!pts.length) return ""
-  return pts
-    .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-    .join(" ")
-}
-
-function areaPath(
-  pts: Array<{ x: number; y: number }>,
-  baselineY: number,
-): string {
-  if (!pts.length) return ""
-  const line = linePath(pts)
-  const last = pts[pts.length - 1]
-  const first = pts[0]
-  return `${line} L${last.x.toFixed(1)} ${baselineY.toFixed(1)} L${first.x.toFixed(1)} ${baselineY.toFixed(1)} Z`
-}
-
-export function TrendChart({ period, gastos, entradas, loading }: Props) {
-  const { points, grain, months } = useMemo(
+export function TrendChart({ period, gastos, entradas }: Props) {
+  const { points, grain } = useMemo(
     () => buildTrendSeries(period, gastos, entradas),
     [period, gastos, entradas],
   )
   const range = resolveRange(period)
   const label = rangeLabel(period, range)
+  const [hover, setHover] = useState<number | null>(null)
 
-  const series = useMemo(() => {
-    const entradasY = points.map((p) => p.entradas)
-    const saidasY = points.map((p) => p.saidas)
-    const saldoY = points.map((p) => p.saldo)
-    const all = [...entradasY, ...saidasY, ...saldoY]
-    const minY = Math.min(0, ...all)
-    const maxY = Math.max(1, ...all) * 1.08
+  const geometry = useMemo(() => {
     const n = points.length
-    const entrPts = coords(entradasY, minY, maxY, n)
-    const saidPts = coords(saidasY, minY, maxY, n)
-    const saldPts = coords(saldoY, minY, maxY, n)
-    const baseY =
-      PAD.t +
-      (H - PAD.t - PAD.b) *
-        (1 - (0 - minY) / Math.max(1e-6, maxY - minY))
-    return {
-      entrPts,
-      saidPts,
-      saldPts,
-      entradas: linePath(entrPts),
-      saidas: linePath(saidPts),
-      saldo: linePath(saldPts),
-      areaIn: areaPath(entrPts, baseY),
-      areaOut: areaPath(saidPts, baseY),
-      minY,
-      maxY,
-      baseY,
-    }
+    if (!n) return null
+    const flows = points.flatMap((p) => [p.entradas, p.saidas])
+    const maxFlow = Math.max(1, ...flows)
+    const saldos = points.map((p) => p.saldo)
+    const minS = Math.min(0, ...saldos)
+    const maxS = Math.max(1, ...saldos)
+    const minY = Math.min(minS, 0)
+    const maxY = Math.max(maxS, maxFlow) * 1.05
+    const ticks = niceTicks(minY, maxY, 4)
+    const innerW = W - PAD.l - PAD.r
+    const innerH = H - PAD.t - PAD.b
+    const yAt = (v: number) =>
+      PAD.t + innerH - ((v - minY) / Math.max(1e-6, maxY - minY)) * innerH
+    const xAt = (i: number) =>
+      PAD.l + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW)
+    const barW = Math.max(2, Math.min(10, (innerW / n) * 0.28))
+    const line = points
+      .map((p, i) => {
+        const x = xAt(i)
+        const y = yAt(p.saldo)
+        return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`
+      })
+      .join(" ")
+    return { maxY, minY, ticks, yAt, xAt, barW, line, n, innerW }
   }, [points])
 
-  const labelEvery = grain === "day" ? Math.ceil(points.length / 7) : 1
-  const gridYs = [0.25, 0.5, 0.75].map(
-    (t) => PAD.t + (H - PAD.t - PAD.b) * t,
-  )
+  const labelEvery = grain === "day" ? Math.ceil(points.length / 8) : 1
+  const tip = hover != null ? points[hover] : null
 
   return (
-    <section className="horizon-section">
-      <div className="horizon-head">
+    <section className="bsec">
+      <header className="bsec-head">
         <div className="sec-index">
           <span className="sec-bar" aria-hidden />
-          <span>03 · Tendência</span>
+          <span>02</span>
         </div>
-        <p className="trend-caption">
-          {grain === "day" ? "Por dia" : "Por mês"} · {label}
-        </p>
-      </div>
+        <div>
+          <h2>Tendência</h2>
+          <p className="bsec-note">Saldo acumulado até hoje. · {label}</p>
+        </div>
+      </header>
 
-      {loading ? (
-        <p className="status-line">A carregar tendência…</p>
-      ) : points.length === 0 ? (
+      {points.length === 0 || !geometry ? (
         <p className="empty">Sem dados neste período.</p>
       ) : (
-        <>
+        <div className="trend-wrap">
           <div className="chart-legend">
             <span>
-              <i className="swatch in" /> Entradas
+              <i className="swatch teal" /> Entradas
             </span>
             <span>
-              <i className="swatch out" /> Saídas
+              <i className="swatch ink" /> Saídas
             </span>
             <span>
-              <i className="swatch net" /> Saldo
+              <i className="swatch slate" /> Saldo acumulado
             </span>
           </div>
 
-          <div className="line-chart-wrap">
+          <div
+            className="trend-chart"
+            onMouseLeave={() => setHover(null)}
+          >
             <svg
-              className="line-chart"
               viewBox={`0 0 ${W} ${H}`}
               role="img"
-              aria-label="Tendência de entradas, saídas e saldo"
+              aria-label="Tendência"
             >
-              {gridYs.map((y) => (
-                <line
-                  key={y}
-                  className="chart-grid"
-                  x1={PAD.l}
-                  x2={W - PAD.r}
-                  y1={y}
-                  y2={y}
-                />
+              {geometry.ticks.map((t) => (
+                <g key={t}>
+                  <line
+                    className="chart-grid"
+                    x1={PAD.l}
+                    x2={W - PAD.r}
+                    y1={geometry.yAt(t)}
+                    y2={geometry.yAt(t)}
+                  />
+                  <text
+                    className="chart-y mono"
+                    x={PAD.l - 8}
+                    y={geometry.yAt(t) + 3}
+                    textAnchor="end"
+                  >
+                    {Math.round(t).toLocaleString("pt-PT")}
+                  </text>
+                </g>
               ))}
-              <line
-                className="chart-axis"
-                x1={PAD.l}
-                x2={W - PAD.r}
-                y1={H - PAD.b}
-                y2={H - PAD.b}
-              />
-              {series.minY < 0 ? (
-                <line
-                  className="chart-zero"
-                  x1={PAD.l}
-                  x2={W - PAD.r}
-                  y1={series.baseY}
-                  y2={series.baseY}
-                />
-              ) : null}
 
-              <path className="area in" d={series.areaIn} />
-              <path className="area out" d={series.areaOut} />
-              <path className="line in" d={series.entradas} />
-              <path className="line out" d={series.saidas} />
-              <path className="line net" d={series.saldo} />
+              {points.map((p, i) => {
+                const x = geometry.xAt(i)
+                const ye = geometry.yAt(p.entradas)
+                const ys = geometry.yAt(p.saidas)
+                const base = geometry.yAt(0)
+                return (
+                  <g key={p.key}>
+                    <rect
+                      className="day-bar in"
+                      x={x - geometry.barW - 1}
+                      y={Math.min(ye, base)}
+                      width={geometry.barW}
+                      height={Math.max(1, Math.abs(base - ye))}
+                    />
+                    <rect
+                      className="day-bar out"
+                      x={x + 1}
+                      y={Math.min(ys, base)}
+                      width={geometry.barW}
+                      height={Math.max(1, Math.abs(base - ys))}
+                    />
+                    <rect
+                      className="hit"
+                      x={x - geometry.innerW / geometry.n / 2}
+                      y={PAD.t}
+                      width={geometry.innerW / geometry.n}
+                      height={H - PAD.t - PAD.b}
+                      onMouseEnter={() => setHover(i)}
+                    />
+                  </g>
+                )
+              })}
 
-              {series.entrPts.map((p, i) => (
+              <path className="saldo-line" d={geometry.line} />
+              {points.map((p, i) => (
                 <circle
-                  key={`e-${points[i].key}`}
-                  className="dot in"
-                  cx={p.x}
-                  cy={p.y}
-                  r={grain === "month" ? 3.2 : 2.2}
-                />
-              ))}
-              {series.saidPts.map((p, i) => (
-                <circle
-                  key={`s-${points[i].key}`}
-                  className="dot out"
-                  cx={p.x}
-                  cy={p.y}
-                  r={grain === "month" ? 3.2 : 2.2}
-                />
-              ))}
-              {series.saldPts.map((p, i) => (
-                <circle
-                  key={`n-${points[i].key}`}
-                  className="dot net"
-                  cx={p.x}
-                  cy={p.y}
-                  r={grain === "month" ? 2.8 : 2}
+                  key={`d-${p.key}`}
+                  className="saldo-dot"
+                  cx={geometry.xAt(i)}
+                  cy={geometry.yAt(p.saldo)}
+                  r={hover === i ? 3.5 : 2.5}
                 />
               ))}
 
               {points.map((p, i) =>
                 i % labelEvery === 0 || i === points.length - 1 ? (
                   <text
-                    key={p.key}
+                    key={`t-${p.key}`}
                     className="chart-tick"
-                    x={
-                      PAD.l +
-                      (points.length === 1
-                        ? (W - PAD.l - PAD.r) / 2
-                        : (i / (points.length - 1)) * (W - PAD.l - PAD.r))
-                    }
-                    y={H - 10}
+                    x={geometry.xAt(i)}
+                    y={H - 12}
                     textAnchor="middle"
                   >
                     {p.label}
@@ -208,37 +181,22 @@ export function TrendChart({ period, gastos, entradas, loading }: Props) {
                 ) : null,
               )}
             </svg>
-          </div>
 
-          {months.length > 1 ? (
-            <div className="month-summary">
-              {months.map((m) => (
-                <article key={m.key} className="month-card">
-                  <header>{m.label}</header>
-                  <dl>
-                    <div>
-                      <dt>Entradas</dt>
-                      <dd className="in">{formatEuro(m.entradas)}</dd>
-                    </div>
-                    <div>
-                      <dt>Saídas</dt>
-                      <dd className="out">{formatEuro(m.saidas)}</dd>
-                    </div>
-                    <div>
-                      <dt>Saldo</dt>
-                      <dd className={m.saldo >= 0 ? "in" : "out"}>
-                        {formatEuro(m.saldo)}
-                      </dd>
-                    </div>
-                  </dl>
-                  <p className="month-counts">
-                    {m.entradaCount} ent. · {m.saidaCount} saí.
-                  </p>
-                </article>
-              ))}
-            </div>
-          ) : null}
-        </>
+            {tip && hover != null ? (
+              <div
+                className="trend-tip mono"
+                style={{
+                  left: `${((geometry.xAt(hover) / W) * 100).toFixed(1)}%`,
+                }}
+              >
+                <div>{tip.key}</div>
+                <div>Entradas {formatEuro(tip.entradas)}</div>
+                <div>Saídas {formatEuro(tip.saidas)}</div>
+                <div>Saldo {formatEuro(tip.saldo)}</div>
+              </div>
+            ) : null}
+          </div>
+        </div>
       )}
     </section>
   )

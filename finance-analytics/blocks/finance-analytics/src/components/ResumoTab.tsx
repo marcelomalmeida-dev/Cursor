@@ -1,10 +1,9 @@
 import { useMemo } from "react"
-import { formatEuro, formatPercent, sum } from "../format"
 import { resolveRange } from "../period"
 import { monthCountInRange } from "../trend"
 import type { PeriodData, PeriodState } from "../types"
 import { useCategoryGoals } from "../useCategoryGoals"
-import { CategoryTiles } from "./CategoryTiles"
+import { BudgetRows } from "./BudgetRows"
 import { TrendChart } from "./TrendChart"
 
 type Props = {
@@ -19,52 +18,29 @@ export function ResumoTab({ data, period }: Props) {
     [period],
   )
 
-  const entradas = sum(data.entradas.map((r) => r.valor))
-  const saidas = sum(data.gastos.map((r) => r.valor))
-  const saldo = entradas - saidas
-  const taxa = entradas > 0 ? saldo / entradas : Number.NaN
-
   if (data.status === "loading") {
     return <p className="status-line">A carregar resumo…</p>
   }
 
   return (
     <div className="resumo">
-      <div className="sec-index">
-        <span className="sec-bar" aria-hidden />
-        <span>01 · Período</span>
-      </div>
-
-      <div className="kpi-grid">
-        <div className="kpi kpi-lg">
-          <span className="kpi-label">Entradas</span>
-          <span className="kpi-value in">{formatEuro(entradas)}</span>
-          <span className="kpi-sub">{data.entradas.length} movimentos</span>
-        </div>
-        <div className="kpi kpi-lg">
-          <span className="kpi-label">Saídas</span>
-          <span className="kpi-value out">{formatEuro(saidas)}</span>
-          <span className="kpi-sub">{data.gastos.length} movimentos</span>
-        </div>
-        <div className="kpi kpi-lg">
-          <span className="kpi-label">Saldo do período</span>
-          <span className={`kpi-value ${saldo >= 0 ? "in" : "out"}`}>
-            {formatEuro(saldo)}
-          </span>
-          <span className="kpi-sub">entradas − saídas</span>
-        </div>
-        <div className="kpi kpi-lg">
-          <span className="kpi-label">Taxa de poupança</span>
-          <span className="kpi-value">{formatPercent(taxa)}</span>
-          <span className="kpi-sub">saldo / entradas</span>
-        </div>
-      </div>
-
-      <CategoryTiles
-        gastos={data.gastos}
-        goalsByName={goals.byName}
-        monthCount={monthCount}
-      />
+      <section className="bsec">
+        <header className="bsec-head">
+          <div className="sec-index">
+            <span className="sec-bar" aria-hidden />
+            <span>01</span>
+          </div>
+          <div>
+            <h2>Orçamento</h2>
+            <p className="bsec-note">Categorias por % do objetivo.</p>
+          </div>
+        </header>
+        <BudgetRows
+          gastos={data.gastos}
+          goalsByName={goals.byName}
+          monthCount={monthCount}
+        />
+      </section>
 
       <TrendChart
         period={period}

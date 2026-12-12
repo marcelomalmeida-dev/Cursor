@@ -37,36 +37,21 @@ export function FilterBar({ period, onChange }: Props) {
   }
 
   return (
-    <div className="filter-bar">
-      <div className="mode-row" role="tablist" aria-label="Tipo de período">
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            role="tab"
-            aria-selected={period.mode === m.id}
-            className={period.mode === m.id ? "mode active" : "mode"}
-            onClick={() => setMode(m.id)}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-
+    <div className="filter-stack">
       {period.mode !== "custom" ? (
-        <div className="nav-row">
+        <div className="pager mono">
           <button
             type="button"
-            className="nav-btn"
+            className="pager-btn"
             aria-label="Período anterior"
             onClick={() => shift(-1)}
           >
             ‹
           </button>
-          <span className="range-label">{label}</span>
+          <span className="pager-label">{label}</span>
           <button
             type="button"
-            className="nav-btn"
+            className="pager-btn"
             aria-label="Período seguinte"
             onClick={() => shift(1)}
           >
@@ -97,6 +82,21 @@ export function FilterBar({ period, onChange }: Props) {
           </label>
         </div>
       )}
+
+      <div className="kind-filter" role="tablist" aria-label="Tipo de período">
+        {MODES.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            role="tab"
+            aria-selected={period.mode === m.id}
+            className={period.mode === m.id ? "kind active" : "kind"}
+            onClick={() => setMode(m.id)}
+          >
+            <span>{m.label}</span>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

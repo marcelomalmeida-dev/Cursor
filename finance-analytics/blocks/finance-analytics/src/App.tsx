@@ -4,24 +4,17 @@ import { FilterBar } from "./components/FilterBar"
 import { TabNav } from "./components/TabNav"
 import { ResumoTab } from "./components/ResumoTab"
 import { CategoriasTab } from "./components/CategoriasTab"
-import { StubTab } from "./components/StubTab"
 import {
   defaultPeriod,
   loadPersisted,
   persistState,
-  rangeLabel,
-  resolveRange,
 } from "./period"
+import { formatEuro, formatPercent, sum } from "./format"
 import type { PeriodState, TabId } from "./types"
 import { usePeriodData } from "./usePeriodData"
+import { aggregateByLabel } from "./usePeriodData"
 
-const TABS: TabId[] = [
-  "resumo",
-  "categorias",
-  "investimentos",
-  "contas",
-  "objectivos",
-]
+const TABS: TabId[] = ["resumo", "categorias"]
 
 function isTab(value: string): value is TabId {
   return (TABS as string[]).includes(value)
@@ -49,8 +42,15 @@ export function App() {
   })
 
   const data = usePeriodData(period)
-  const range = resolveRange(period)
-  const label = rangeLabel(period, range)
+  const categoryCount = useMemo(
+    () => aggregateByLabel(data.gastos).length,
+    [data.gastos],
+  )
+
+  const entradas = sum(data.entradas.map((r) => r.valor))
+  const saidas = sum(data.gastos.map((r) => r.valor))
+  const saldo = entradas - saidas
+  const taxa = entradas > 0 ? saldo / entradas : Number.NaN
 
   useEffect(() => {
     persistState(pageKey, period, tab)
@@ -58,31 +58,45 @@ export function App() {
 
   return (
     <main className="app">
-      <header className="app-header">
-        <p className="sec-index header-kicker">
-          <span className="sec-bar" aria-hidden />
-          <span>Finanças</span>
-        </p>
-        <h1>
-          Analytics<span className="signal-dot">.</span>
-        </h1>
-        <p className="lede">{label}</p>
-      </header>
+      <div className="shell">
+        <aside className="rail">
+          <p className="rail-kicker mono">Finanças</p>
 
-      <FilterBar period={period} onChange={setPeriod} />
+          <FilterBar period={period} onChange={setPeriod} />
 
-      <div className="folder-shell">
-        <TabNav tab={tab} onChange={setTab} />
-        <div className="folder-panel">
+          <TabNav
+            tab={tab}
+            onChange={setTab}
+            categoryCount={categoryCount}
+          />
+
+          <div className="rail-kpis mono">
+            <div>
+              <span>Entradas</span>
+              <span className="teal">{formatEuro(entradas)}</span>
+            </div>
+            <div>
+              <span>Saídas</span>
+              <span>{formatEuro(saidas)}</span>
+            </div>
+            <div>
+              <span>Saldo</span>
+              <span>{formatEuro(saldo)}</span>
+            </div>
+            <div>
+              <span>Poupança</span>
+              <span>{formatPercent(taxa)}</span>
+            </div>
+          </div>
+        </aside>
+
+        <div className="main">
           {tab === "resumo" ? (
             <ResumoTab data={data} period={period} />
           ) : null}
           {tab === "categorias" ? (
             <CategoriasTab data={data} period={period} />
           ) : null}
-          {tab === "investimentos" ? <StubTab title="Investimentos" /> : null}
-          {tab === "contas" ? <StubTab title="Contas" /> : null}
-          {tab === "objectivos" ? <StubTab title="Objectivos" /> : null}
         </div>
       </div>
 

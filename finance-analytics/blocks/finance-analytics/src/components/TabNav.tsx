@@ -1,39 +1,40 @@
+import { formatCount } from "../format"
 import type { TabId } from "../types"
 
-const TABS: { id: TabId; label: string; stub?: boolean }[] = [
+const TABS: { id: TabId; label: string }[] = [
   { id: "resumo", label: "Resumo" },
   { id: "categorias", label: "Categorias" },
-  { id: "investimentos", label: "Investimentos", stub: true },
-  { id: "contas", label: "Contas", stub: true },
-  { id: "objectivos", label: "Objectivos", stub: true },
 ]
 
 type Props = {
   tab: TabId
   onChange: (tab: TabId) => void
+  categoryCount?: number
 }
 
-export function TabNav({ tab, onChange }: Props) {
+export function TabNav({ tab, onChange, categoryCount }: Props) {
   return (
-    <nav className="folder-tabs" aria-label="Secções">
-      {TABS.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          className={
-            tab === t.id
-              ? "folder-tab active"
-              : t.stub
-                ? "folder-tab stub"
-                : "folder-tab"
-          }
-          aria-current={tab === t.id ? "page" : undefined}
-          onClick={() => onChange(t.id)}
-        >
-          <span className="folder-tab-label">{t.label}</span>
-          {t.stub ? <span className="folder-soon">em breve</span> : null}
-        </button>
-      ))}
+    <nav className="kind-filter" aria-label="Secções">
+      {TABS.map((t) => {
+        const count =
+          t.id === "categorias" && categoryCount != null
+            ? formatCount(categoryCount)
+            : null
+        return (
+          <button
+            key={t.id}
+            type="button"
+            className={tab === t.id ? "kind active" : "kind"}
+            aria-current={tab === t.id ? "page" : undefined}
+            onClick={() => onChange(t.id)}
+          >
+            <span>{t.label}</span>
+            {count != null ? (
+              <span className="kind-count mono">{count}</span>
+            ) : null}
+          </button>
+        )
+      })}
     </nav>
   )
 }

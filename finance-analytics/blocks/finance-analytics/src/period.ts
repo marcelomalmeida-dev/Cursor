@@ -182,6 +182,25 @@ export function monthKey(year: number, month: number): string {
   return `${year}-${pad2(month)}`
 }
 
+/** Clip exclusive end to tomorrow when "today" sits inside the range. */
+export function clipRangeToToday(
+  range: DateRange,
+  now = new Date(),
+): DateRange {
+  const { year, month, day } = todayParts(now)
+  const today = ymd(year, month, day)
+  if (today < range.start || today >= range.endExclusive) return range
+  const next = new Date(year, month - 1, day + 1)
+  return {
+    start: range.start,
+    endExclusive: ymd(
+      next.getFullYear(),
+      next.getMonth() + 1,
+      next.getDate(),
+    ),
+  }
+}
+
 export function monthLabel(year: number, month: number): string {
   return `${MONTHS_PT[month - 1]} ${year}`
 }

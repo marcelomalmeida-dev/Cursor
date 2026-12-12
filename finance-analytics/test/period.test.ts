@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
+  clipRangeToToday,
   horizonAnchor,
   monthChunks,
   resolveRange,
@@ -110,5 +111,29 @@ describe("horizonAnchor", () => {
       customEnd: "2026-11-30",
     }
     assert.deepEqual(horizonAnchor(period), { year: 2026, month: 12 })
+  })
+})
+
+describe("clipRangeToToday", () => {
+  it("cuts the current month at tomorrow", () => {
+    const now = new Date(2026, 11, 12) // Dec 12 2026 local
+    assert.deepEqual(
+      clipRangeToToday(
+        { start: "2026-12-01", endExclusive: "2027-01-01" },
+        now,
+      ),
+      { start: "2026-12-01", endExclusive: "2026-12-13" },
+    )
+  })
+
+  it("leaves a past month alone", () => {
+    const now = new Date(2026, 11, 12)
+    assert.deepEqual(
+      clipRangeToToday(
+        { start: "2026-11-01", endExclusive: "2026-12-01" },
+        now,
+      ),
+      { start: "2026-11-01", endExclusive: "2026-12-01" },
+    )
   })
 })
