@@ -5,7 +5,8 @@ import type {
   PeriodState,
 } from "./types"
 
-export const MONTHS_PT = [
+/** Three-letter pt-PT month abbreviations (no dot, lowercase). */
+export const MONTHS_PT_SHORT = [
   "jan",
   "fev",
   "mar",
@@ -18,6 +19,24 @@ export const MONTHS_PT = [
   "out",
   "nov",
   "dez",
+] as const
+
+/** @deprecated Prefer MONTHS_PT_SHORT — kept as alias for existing call sites. */
+export const MONTHS_PT = MONTHS_PT_SHORT
+
+export const MONTHS_PT_LONG = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
 ] as const
 
 function pad2(n: number): string {

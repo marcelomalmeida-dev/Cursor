@@ -16,18 +16,44 @@ export function goalBarWidths(
 
 export type GoalLed = "off" | "mid" | "over" | "none"
 
+/** Perto threshold: ≥ 85% of goal (matches StageMeter NEAR). */
+export const NEAR_RATIO = 0.85
+
 export function ledFor(ratio: number, hasGoal: boolean): GoalLed {
   if (!hasGoal) return "none"
+  if (!Number.isFinite(ratio)) return "none"
   if (ratio > 1) return "over"
-  if (ratio >= 0.8) return "mid"
+  if (ratio >= NEAR_RATIO) return "mid"
   return "off"
 }
 
-export function statusLabel(led: GoalLed, overMonths?: string): string {
-  if (led === "over") return overMonths ? `PASSOU ${overMonths}` : "PASSOU"
-  if (led === "mid") return "PERTO"
-  if (led === "off") return "DENTRO"
-  return "SEM OBJETIVO"
+export type StatusTone = "data" | "near" | "bad" | "muted"
+
+export type StatusInfo = {
+  text: string
+  tone: StatusTone
+  led: GoalLed
+}
+
+/** Sentence-case status for budget tiles (Passou / Perto / Dentro / Sem objetivo). */
+export function statusLabel(
+  spent: number,
+  goal: number | null | undefined,
+): StatusInfo {
+  if (goal == null || !(goal > 0)) {
+    return { text: "Sem objetivo", tone: "muted", led: "none" }
+  }
+  const ratio = spent / goal
+  const led = ledFor(ratio, true)
+  const pct = Math.round(ratio * 100)
+  if (led === "over") {
+    const over = Math.round(((spent - goal) / goal) * 100)
+    return { text: `Passou · +${over}%`, tone: "bad", led }
+  }
+  if (led === "mid") {
+    return { text: `Perto · ${pct}%`, tone: "near", led }
+  }
+  return { text: `Dentro · ${pct}%`, tone: "data", led }
 }
 
 export function statusRank(led: GoalLed): number {
@@ -35,4 +61,12 @@ export function statusRank(led: GoalLed): number {
   if (led === "mid") return 1
   if (led === "off") return 2
   return 3
+}
+
+/** Dot class for status tone. */
+export function statusDotClass(tone: StatusTone): string {
+  if (tone === "bad") return "led-over"
+  if (tone === "near") return "led-mid"
+  if (tone === "data") return "led-data"
+  return "led-none"
 }

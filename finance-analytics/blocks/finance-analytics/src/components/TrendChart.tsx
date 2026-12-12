@@ -10,10 +10,16 @@ import { formatEuro } from "../format"
 import {
   daysInMonth,
   MONTHS_PT,
+  monthChunks,
   rangeLabel,
   resolveRange,
 } from "../period"
-import { buildTrendSeries, type TrendPoint } from "../trend"
+import {
+  buildTrendSeries,
+  splitByGoal,
+  sumValor,
+  type TrendPoint,
+} from "../trend"
 import type { MoneyRow, PeriodState } from "../types"
 import { useChartSize } from "../useChartSize"
 
@@ -22,6 +28,7 @@ type Props = {
   gastos: MoneyRow[]
   entradas: MoneyRow[]
   budgetMonthly: number
+  goalsByName: Map<string, number | null>
   sectionIndex?: string
 }
 
@@ -48,12 +55,23 @@ export function TrendChart({
   gastos,
   entradas,
   budgetMonthly,
+  goalsByName,
   sectionIndex = "03",
 }: Props) {
-  const { points, grain } = useMemo(
-    () => buildTrendSeries(period, gastos, entradas),
-    [period, gastos, entradas],
+  const { budgeted, unbudgeted } = useMemo(
+    () => splitByGoal(gastos, goalsByName),
+    [gastos, goalsByName],
   )
+  const unbudgetedTotal = useMemo(() => sumValor(unbudgeted), [unbudgeted])
+
+  // Pace chart uses only budgeted saídas; multi-month bars keep all saídas.
+  const { points, grain } = useMemo(() => {
+    const chunks = monthChunks(resolveRange(period))
+    const seriesGastos =
+      period.mode === "month" || chunks.length <= 1 ? budgeted : gastos
+    return buildTrendSeries(period, seriesGastos, entradas)
+  }, [period, budgeted, gastos, entradas])
+
   const range = resolveRange(period)
   const label = rangeLabel(period, range)
   const isDaily = grain === "day"
@@ -61,7 +79,7 @@ export function TrendChart({
   const [hover, setHover] = useState<number | null>(null)
 
   const note = isDaily
-    ? "Saídas acumuladas vs ritmo do orçamento."
+    ? "Saídas com objetivo vs ritmo do orçamento."
     : `Entradas, saídas e saldo por mês · ${label}`
 
   return (
@@ -85,7 +103,7 @@ export function TrendChart({
             {isDaily ? (
               <>
                 <span>
-                  <i className="swatch line data" /> Saídas acum.
+                  <i className="swatch line data" /> Saídas com objetivo
                 </span>
                 <span>
                   <i className="swatch dash" /> Ritmo do orçamento
@@ -93,6 +111,11 @@ export function TrendChart({
                 <span>
                   <i className="swatch tri good" /> Entradas
                 </span>
+                {unbudgetedTotal > 0 ? (
+                  <span className="legend-muted">
+                    fora do orçamento: {formatEuro(unbudgetedTotal)}
+                  </span>
+                ) : null}
               </>
             ) : (
               <>
@@ -321,7 +344,7 @@ function PaceChart({
             <path
               key={`in-${p.key}`}
               className="entrada-tri"
-              d={`M${xs[i] - 3.5} ${baseY} L${xs[i] + 3.5} ${baseY} L${xs[i]} ${baseY - 6} Z`}
+              d={`M${xs[i] - 4.5} ${baseY} L${xs[i] + 4.5} ${baseY} L${xs[i]} ${baseY - 8} Z`}
             />
           ) : null,
         )}
@@ -358,9 +381,14 @@ function PaceChart({
         ) : null}
 
         {budget > 0 && isPartial ? (
-          <text className="pace-label" x={xAt(N - 1) + 8} y={paceLabelY} dominantBaseline="middle">
-            {formatEuro(budget)}
-          </text>
+          <g className="pace-end-label" transform={`translate(${xAt(N - 1) + 8}, ${paceLabelY})`}>
+            <text className="pace-label muted" y={-7} dominantBaseline="middle">
+              orçamento
+            </text>
+            <text className="pace-label" y={7} dominantBaseline="middle">
+              {formatEuro(budget)}
+            </text>
+          </g>
         ) : null}
 
         {ticksX.map((i) => (
@@ -385,7 +413,7 @@ function PaceChart({
           <div className="tip-row">
             <span>
               <i className="swatch line data" />
-              Saídas acum.
+              Saídas com objetivo
             </span>
             <span>{formatEuro(tip.saidasCum)}</span>
           </div>

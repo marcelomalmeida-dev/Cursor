@@ -35,6 +35,7 @@ export function ResumoTab({ data, period }: Props) {
         gastos={data.gastos}
         entradas={data.entradas}
         budgetMonthly={budgetMonthly}
+        goalsByName={goals.byName}
       />
 
       {multi ? (
@@ -105,6 +106,7 @@ export function ResumoTab({ data, period }: Props) {
         gastos={data.gastos}
         entradas={data.entradas}
         budgetMonthly={budgetMonthly}
+        goalsByName={goals.byName}
         sectionIndex={multi ? "04" : "03"}
       />
 

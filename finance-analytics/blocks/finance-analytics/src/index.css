@@ -507,12 +507,13 @@ body {
 .tile-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
-  gap: 18px 24px;
+  gap: 16px 20px;
   width: 100%;
+  align-items: stretch;
 }
 
 .tile-grid.compact {
-  gap: 14px 18px;
+  gap: 16px 20px;
 }
 
 .tile-grid.single {
@@ -540,8 +541,201 @@ body {
   border-color: var(--bad);
 }
 
+.ledger-card.is-near {
+  border-color: color-mix(in srgb, var(--bright) 55%, transparent);
+}
+
 .ledger-card.muted-card {
   background: color-mix(in srgb, var(--raise) 40%, transparent);
+}
+
+.ledger-card.tile-slots,
+.flip-tile {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.ledger-card .ledger-hit {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.ledger-card .ledger-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.tile-slot-head {
+  min-height: 42px;
+  box-sizing: border-box;
+}
+
+.tile-slot-progress {
+  min-height: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tile-slot-foot,
+.tile-secondary {
+  margin-top: auto;
+}
+
+.tile-secondary {
+  margin-bottom: 0;
+  font-size: 11px;
+}
+
+.tile-no-goal {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.ledger-value-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+
+.ledger-mov {
+  flex-shrink: 0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.status-bad {
+  color: var(--bad-text);
+}
+.status-near {
+  color: var(--bright);
+}
+.status-data {
+  color: var(--muted);
+}
+.status-muted {
+  color: var(--muted);
+}
+
+.wp-dot.led-data {
+  background: var(--data);
+}
+
+.tile-chevron {
+  display: inline-flex;
+  color: var(--muted);
+  transition:
+    transform 150ms ease,
+    color 150ms ease;
+  transform: rotate(0deg);
+}
+
+.tile-chevron.open {
+  transform: rotate(180deg);
+}
+
+.ledger-hit:hover .tile-chevron,
+.ledger-hit:focus-visible .tile-chevron {
+  color: var(--bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-chevron {
+    transition: none;
+  }
+}
+
+/* Flip tiles (month / Outras fontes) */
+.flip-tile {
+  perspective: 900px;
+  cursor: pointer;
+  outline: none;
+}
+
+.flip-tile:focus-visible {
+  border-color: color-mix(in srgb, var(--bright) 40%, transparent);
+}
+
+.flip-inner {
+  position: relative;
+  width: 100%;
+  min-height: 168px;
+  transform-style: preserve-3d;
+  transition: transform 400ms ease;
+}
+
+.flip-tile.flipped .flip-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-front {
+  position: relative;
+}
+
+.flip-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  overflow: auto;
+  background: color-mix(in srgb, var(--raise) 62%, transparent);
+  border-radius: 10px;
+}
+
+.flip-back-body {
+  padding: 12px 18px 16px;
+}
+
+.flip-cat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.flip-cat-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.flip-cat-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flip-cat-vals {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.flip-cat-list li.bad-text .flip-cat-vals {
+  color: var(--bad-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner {
+    transition: none;
+  }
 }
 
 .ledger-hit {
@@ -584,6 +778,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.muted {
+  color: var(--muted);
 }
 
 .ledger-title {
@@ -681,6 +879,12 @@ body {
   color: var(--muted);
 }
 
+.spot-avail-extra {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 .budget-bar {
   position: relative;
   margin-top: 16px;
@@ -696,6 +900,7 @@ body {
 }
 
 .budget-fill,
+.budget-pace-over,
 .budget-over {
   position: absolute;
   top: 0;
@@ -706,6 +911,10 @@ body {
   left: 0;
   border-radius: 3px 0 0 3px;
   background: var(--data);
+}
+
+.budget-pace-over {
+  background: var(--bad);
 }
 
 .budget-over {
@@ -774,6 +983,15 @@ body {
 }
 
 .stage-meter .seg.on {
+  background: var(--data);
+}
+
+.stage-meter.tone-data .seg.on,
+.stage-meter.tone-normal .seg.on {
+  background: var(--data);
+}
+
+.stage-meter.tone-near .seg.on {
   background: var(--bright);
 }
 
@@ -1001,7 +1219,12 @@ body {
   stroke: none;
 }
 
-.entrada-tri { fill: var(--good); }
+.entrada-tri {
+  fill: var(--good);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  paint-order: stroke fill;
+}
 
 .line-dot {
   fill: var(--data-text);
@@ -1036,7 +1259,26 @@ body {
 .chart .end-label.sub { font-size: 10.5px; font-weight: 400; }
 .chart .end-label.good { fill: var(--good-text); }
 .chart .end-label.bad { fill: var(--bad-text); }
-.chart .pace-label { font-size: 10.5px; }
+.chart .pace-label { font-size: 10.5px; fill: var(--data-text); }
+.chart .pace-label.muted { fill: var(--muted); font-size: 10px; }
+
+.legend-muted {
+  color: var(--muted);
+}
+
+.chart .mini-month,
+.chart text.mini-month {
+  font-family: var(--mono);
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+.chart .mini-month-now,
+.chart text.mini-month-now {
+  font-family: var(--mono);
+  font-size: 11px;
+  fill: var(--bright);
+}
 
 .trend-tip {
   position: absolute;

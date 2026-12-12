@@ -155,3 +155,5 @@ export function sumMonthlyGoals(
   }
   return t
 }
+
+export { splitByGoal, sumValor } from "./budgetSplit"

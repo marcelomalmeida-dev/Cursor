@@ -1,14 +1,21 @@
-import { useMemo, useState } from "react"
+import { useId, useMemo, useState } from "react"
 import { crisp, roundedTopBar } from "../chartScale"
 import { formatCount, formatEuro } from "../format"
 import {
   goalBarWidths,
-  ledFor,
+  statusDotClass,
   statusLabel,
   statusRank,
   type GoalLed,
+  type StatusInfo,
 } from "../goalBar"
-import { MONTHS_PT, monthChunks, monthLabel, resolveRange } from "../period"
+import {
+  MONTHS_PT_SHORT,
+  monthChunks,
+  monthLabel,
+  resolveRange,
+  todayParts,
+} from "../period"
 import type { MoneyRow, PeriodState } from "../types"
 import { aggregateByLabel } from "../usePeriodData"
 import { goalForPeriod } from "../useCategoryGoals"
@@ -30,9 +37,11 @@ type Row = {
   goal: number | null
   ratio: number
   led: GoalLed
+  status: StatusInfo
   monthly: number | null
   byMonth: { key: string; total: number; over: boolean }[]
   monthsOver: number
+  secondary: string | null
 }
 
 function MiniCols({
@@ -43,17 +52,20 @@ function MiniCols({
   monthlyGoal: number | null
 }) {
   const { ref, width } = useChartSize<HTMLDivElement>()
+  const today = todayParts()
   const H = 52
-  const LABEL_H = 14
+  const LABEL_H = 16
   const RIGHT = monthlyGoal != null && monthlyGoal > 0 ? 44 : 0
   const plotH = H - LABEL_H - 4
   const max = Math.max(monthlyGoal ?? 0, ...byMonth.map((m) => m.total), 1)
   const innerW = Math.max(0, width - RIGHT)
   const band = byMonth.length ? innerW / byMonth.length : 0
   const barW = Math.max(3, Math.min(8, band * 0.5))
+  const skipLabels = band > 0 && band < 22
   const yAt = (v: number) => 2 + plotH - (v / max) * plotH
   const baseY = crisp(yAt(0))
-  const goalY = monthlyGoal != null && monthlyGoal > 0 ? crisp(yAt(monthlyGoal)) : null
+  const goalY =
+    monthlyGoal != null && monthlyGoal > 0 ? crisp(yAt(monthlyGoal)) : null
 
   return (
     <div className="chart mini-cols" ref={ref} style={{ height: H }} aria-hidden>
@@ -71,6 +83,9 @@ function MiniCols({
             const h = Math.max(0, baseY - 0.5 - yAt(m.total))
             const x = band * (i + 0.5) - barW / 2
             const [y, mm] = m.key.split("-").map(Number)
+            const isCurrent =
+              y === today.year && mm === today.month
+            const showLabel = !skipLabels || i % 2 === 0
             return (
               <g key={m.key}>
                 {h >= 0.5 ? (
@@ -81,9 +96,16 @@ function MiniCols({
                     <title>{`${monthLabel(y, mm)} · ${formatEuro(m.total)}`}</title>
                   </path>
                 ) : null}
-                <text x={band * (i + 0.5)} y={H - 2} textAnchor="middle">
-                  {MONTHS_PT[mm - 1].charAt(0)}
-                </text>
+                {showLabel ? (
+                  <text
+                    className={isCurrent ? "mini-month-now" : "mini-month"}
+                    x={band * (i + 0.5)}
+                    y={H - 2}
+                    textAnchor="middle"
+                  >
+                    {MONTHS_PT_SHORT[mm - 1]}
+                  </text>
+                ) : null}
               </g>
             )
           })}
@@ -108,6 +130,22 @@ function MiniCols({
   )
 }
 
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <span className={`tile-chevron${open ? " open" : ""}`} aria-hidden>
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+        <path
+          d="M2.5 4.25 L6 7.75 L9.5 4.25"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  )
+}
+
 export function BudgetTiles({
   gastos,
   goalsByName,
@@ -116,6 +154,7 @@ export function BudgetTiles({
   multiMonth = false,
 }: Props) {
   const [open, setOpen] = useState<string | null>(null)
+  const listId = useId()
   const chunks = useMemo(
     () => monthChunks(resolveRange(period)),
     [period],
@@ -124,7 +163,8 @@ export function BudgetTiles({
   const rows = useMemo(() => {
     const buckets = aggregateByLabel(gastos)
     const mapped: Row[] = buckets.map((b) => {
-      const monthly = goalsByName.get(b.name.toLocaleLowerCase("pt-PT")) ?? null
+      const monthly =
+        goalsByName.get(b.name.toLocaleLowerCase("pt-PT")) ?? null
       const goal = goalForPeriod(monthly, monthCount)
       const ratio = goal && goal > 0 ? b.total / goal : Number.NaN
       const byMonth = chunks.map((c) => {
@@ -136,16 +176,25 @@ export function BudgetTiles({
         return { key, total, over }
       })
       const monthsOver = byMonth.filter((m) => m.over).length
+      // Global state from period total vs goal×months — not from monthsOver
+      const status = statusLabel(b.total, goal)
+      const led = status.led
+      const secondary =
+        multiMonth && monthsOver > 0
+          ? `passou em ${monthsOver} de ${chunks.length} meses`
+          : null
       return {
         name: b.name,
         total: b.total,
         count: b.count,
         goal,
         ratio,
-        led: ledFor(ratio, goal != null),
+        led,
+        status,
         monthly,
         byMonth,
         monthsOver,
+        secondary,
       }
     })
     mapped.sort((a, b) => {
@@ -156,7 +205,7 @@ export function BudgetTiles({
       return br - ar
     })
     return mapped
-  }, [gastos, goalsByName, monthCount, chunks])
+  }, [gastos, goalsByName, monthCount, chunks, multiMonth])
 
   const maxRatio = useMemo(
     () =>
@@ -190,88 +239,102 @@ export function BudgetTiles({
             ? goalBarWidths(r.ratio, maxRatio)
             : { fill: 0, excess: 0 }
         const meter =
-          hasGoal && Number.isFinite(r.ratio)
-            ? meterFromRatio(r.ratio)
-            : null
+          hasGoal && Number.isFinite(r.ratio) ? meterFromRatio(r.ratio) : null
         const over = r.led === "over"
+        const near = r.led === "mid"
         const isOpen = open === r.name
-        const head = multiMonth && r.monthsOver > 0
-          ? statusLabel("over", `${r.monthsOver}/${chunks.length}`)
-          : statusLabel(r.led)
+        const panelId = `${listId}-${r.name.replace(/\s+/g, "-")}`
+        const borderClass = over
+          ? "is-matched"
+          : near
+            ? "is-near"
+            : ""
         return (
           <article
             key={r.name}
-            className={
-              over
-                ? `ledger-card is-matched${isOpen ? " open" : ""}`
-                : `ledger-card${isOpen ? " open" : ""}`
-            }
+            className={`ledger-card tile-slots${borderClass ? ` ${borderClass}` : ""}${isOpen ? " open" : ""}`}
           >
             <button
               type="button"
               className="ledger-hit"
               aria-expanded={isOpen}
+              aria-controls={panelId}
               onClick={() => setOpen(isOpen ? null : r.name)}
             >
-              <header className="ledger-spec">
-                <span className="spec-left mono">
-                  <i className={`wp-dot led-${r.led}`} aria-hidden />
-                  {head}
+              <header className="ledger-spec tile-slot-head">
+                <span className={`spec-left mono status-${r.status.tone}`}>
+                  {r.status.tone !== "muted" ? (
+                    <i
+                      className={`wp-dot ${statusDotClass(r.status.tone)}`}
+                      aria-hidden
+                    />
+                  ) : null}
+                  {r.status.text}
                 </span>
-                {meter && !multiMonth ? (
-                  <span className="spec-right mono">
+                <span className="spec-right mono">
+                  {meter && !multiMonth ? (
                     <StageMeter filled={meter.filled} tone={meter.tone} />
-                  </span>
-                ) : null}
+                  ) : null}
+                  <Chevron open={isOpen} />
+                </span>
               </header>
 
               <div className="ledger-body">
                 <h3 className="ledger-title">{r.name}</h3>
-                {hasGoal ? (
-                  <>
-                    <p className="ledger-amounts mono">
-                      <span>{formatEuro(r.total)}</span>
-                      <span className="muted"> / {formatEuro(r.goal!)}</span>
-                      {over ? (
-                        <span className="bad-text">
-                          {" "}
-                          +{formatEuro(r.total - r.goal!)}
-                        </span>
-                      ) : null}
-                    </p>
-                    {multiMonth ? (
-                      <MiniCols
-                        byMonth={r.byMonth}
-                        monthlyGoal={r.monthly}
-                      />
-                    ) : (
-                      <div className="goal-track" aria-hidden>
-                        <div
-                          className="goal-fill"
-                          style={{ width: `${fill}%` }}
-                        />
-                        {excess > 0 ? (
-                          <div
-                            className="goal-excess"
-                            style={{ left: "80%", width: `${excess}%` }}
-                          />
+                <p className="ledger-value-row mono">
+                  <span className="ledger-amounts">
+                    {hasGoal ? (
+                      <>
+                        <span>{formatEuro(r.total)}</span>
+                        <span className="muted"> / {formatEuro(r.goal!)}</span>
+                        {over ? (
+                          <span className="bad-text">
+                            {" "}
+                            +{formatEuro(r.total - r.goal!)}
+                          </span>
                         ) : null}
-                        <span className="goal-marker" />
-                      </div>
+                      </>
+                    ) : (
+                      <span>{formatEuro(r.total)}</span>
                     )}
-                  </>
+                  </span>
+                  <span className="ledger-mov muted">
+                    {formatCount(r.count)} mov.
+                  </span>
+                </p>
+
+                <div className="tile-slot-progress">
+                  {multiMonth && hasGoal ? (
+                    <MiniCols byMonth={r.byMonth} monthlyGoal={r.monthly} />
+                  ) : hasGoal ? (
+                    <div className="goal-track" aria-hidden>
+                      <div
+                        className="goal-fill"
+                        style={{ width: `${fill}%` }}
+                      />
+                      {excess > 0 ? (
+                        <div
+                          className="goal-excess"
+                          style={{ left: "80%", width: `${excess}%` }}
+                        />
+                      ) : null}
+                      <span className="goal-marker" />
+                    </div>
+                  ) : (
+                    <p className="tile-no-goal mono">sem objetivo</p>
+                  )}
+                </div>
+
+                {r.secondary ? (
+                  <p className="tile-secondary mono muted">{r.secondary}</p>
                 ) : (
-                  <p className="ledger-amounts mono">{formatEuro(r.total)}</p>
+                  <div className="tile-slot-foot" />
                 )}
               </div>
-
-              <footer className="ledger-foot mono">
-                {formatCount(r.count)} mov.
-              </footer>
             </button>
 
             {isOpen ? (
-              <ul className="cat-mov-list cat-mov-all">
+              <ul className="cat-mov-list cat-mov-all" id={panelId}>
                 {detailRows.map((m) => (
                   <li key={m.id}>
                     <span className="cat-mov-date mono">{m.date}</span>
