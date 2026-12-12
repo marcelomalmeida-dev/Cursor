@@ -1,11 +1,4 @@
-import {
-  addMonths,
-  quarterOf,
-  rangeLabel,
-  resolveRange,
-  ymd,
-  daysInMonth,
-} from "../period"
+import { addMonths, rangeLabel, resolveRange } from "../period"
 import type { PeriodMode, PeriodState } from "../types"
 
 const MODES: { id: PeriodMode; label: string }[] = [
@@ -62,12 +55,22 @@ export function FilterBar({ period, onChange }: Props) {
 
       {period.mode !== "custom" ? (
         <div className="nav-row">
-          <button type="button" className="nav-btn" onClick={() => shift(-1)}>
-            Anterior
+          <button
+            type="button"
+            className="nav-btn"
+            aria-label="Período anterior"
+            onClick={() => shift(-1)}
+          >
+            ‹
           </button>
           <span className="range-label">{label}</span>
-          <button type="button" className="nav-btn" onClick={() => shift(1)}>
-            Seguinte
+          <button
+            type="button"
+            className="nav-btn"
+            aria-label="Período seguinte"
+            onClick={() => shift(1)}
+          >
+            ›
           </button>
         </div>
       ) : (
@@ -92,21 +95,8 @@ export function FilterBar({ period, onChange }: Props) {
               }
             />
           </label>
-          <span className="range-label muted">{label}</span>
         </div>
       )}
-
-      {period.mode === "quarter" ? (
-        <p className="hint">
-          T{quarterOf(period.month)} · âncora {ymd(period.year, period.month, 1).slice(0, 7)}
-        </p>
-      ) : null}
-
-      {period.mode === "month" ? (
-        <p className="hint">
-          {daysInMonth(period.year, period.month)} dias no mês
-        </p>
-      ) : null}
     </div>
   )
 }

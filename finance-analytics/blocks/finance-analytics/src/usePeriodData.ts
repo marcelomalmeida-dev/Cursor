@@ -77,6 +77,7 @@ function parseMoneyRow(
     date,
     valor,
     label: label || descricao || "Sem etiqueta",
+    descricao: descricao || undefined,
   }
 }
 

@@ -1,11 +1,26 @@
 export type PeriodMode = "month" | "quarter" | "year" | "custom"
 
+export type HorizonMonths = 3 | 6 | 12
+
 export type TabId =
   | "resumo"
   | "categorias"
   | "investimentos"
   | "contas"
   | "objectivos"
+
+export type MonthBucket = {
+  /** YYYY-MM */
+  key: string
+  year: number
+  month: number
+  label: string
+  entradas: number
+  saidas: number
+  saldo: number
+  entradaCount: number
+  saidaCount: number
+}
 
 export type DateRange = {
   /** Inclusive start YYYY-MM-DD */
@@ -31,6 +46,7 @@ export type MoneyRow = {
   date: string
   valor: number
   label: string
+  descricao?: string
 }
 
 export type Bucket = {

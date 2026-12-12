@@ -15,17 +15,23 @@ type Props = {
 
 export function TabNav({ tab, onChange }: Props) {
   return (
-    <nav className="tab-nav" aria-label="Secções">
+    <nav className="folder-tabs" aria-label="Secções">
       {TABS.map((t) => (
         <button
           key={t.id}
           type="button"
-          className={tab === t.id ? "tab active" : "tab"}
+          className={
+            tab === t.id
+              ? "folder-tab active"
+              : t.stub
+                ? "folder-tab stub"
+                : "folder-tab"
+          }
           aria-current={tab === t.id ? "page" : undefined}
           onClick={() => onChange(t.id)}
         >
-          {t.label}
-          {t.stub ? <span className="stub-dot" title="Em breve" /> : null}
+          <span className="folder-tab-label">{t.label}</span>
+          {t.stub ? <span className="folder-soon">em breve</span> : null}
         </button>
       ))}
     </nav>

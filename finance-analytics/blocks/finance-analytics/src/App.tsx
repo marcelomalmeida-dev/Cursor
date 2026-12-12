@@ -57,25 +57,35 @@ export function App() {
   return (
     <main className="app">
       <header className="app-header">
-        <h1>Finanças</h1>
-        <p className="lede">
-          Filtro de período partilhado · {range.start} → {range.endExclusive}
+        <p className="sec-index header-kicker">
+          <span className="sec-bar" aria-hidden />
+          <span>Finanças</span>
+        </p>
+        <h1>
+          Analytics<span className="signal-dot">.</span>
+        </h1>
+        <p className="lede mono">
+          {range.start} → {range.endExclusive}
         </p>
       </header>
 
       <FilterBar period={period} onChange={setPeriod} />
-      <TabNav tab={tab} onChange={setTab} />
 
-      <div className="tab-body">
-        {tab === "resumo" ? <ResumoTab data={data} /> : null}
-        {tab === "categorias" ? <CategoriasTab data={data} /> : null}
-        {tab === "investimentos" ? <StubTab title="Investimentos" /> : null}
-        {tab === "contas" ? <StubTab title="Contas" /> : null}
-        {tab === "objectivos" ? <StubTab title="Objectivos" /> : null}
+      <div className="folder-shell">
+        <TabNav tab={tab} onChange={setTab} />
+        <div className="folder-panel">
+          {tab === "resumo" ? (
+            <ResumoTab data={data} period={period} />
+          ) : null}
+          {tab === "categorias" ? <CategoriasTab data={data} /> : null}
+          {tab === "investimentos" ? <StubTab title="Investimentos" /> : null}
+          {tab === "contas" ? <StubTab title="Contas" /> : null}
+          {tab === "objectivos" ? <StubTab title="Objectivos" /> : null}
+        </div>
       </div>
 
       {data.status === "loading" && data.chunkCount > 0 ? (
-        <p className="progress muted">
+        <p className="progress muted mono">
           Consultas {data.chunksDone}/{data.chunkCount}
         </p>
       ) : null}

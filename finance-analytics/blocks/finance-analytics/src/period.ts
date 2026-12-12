@@ -1,4 +1,24 @@
-import type { DateRange, PeriodMode, PeriodState } from "./types"
+import type {
+  DateRange,
+  HorizonMonths,
+  PeriodMode,
+  PeriodState,
+} from "./types"
+
+export const MONTHS_PT = [
+  "jan",
+  "fev",
+  "mar",
+  "abr",
+  "mai",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "out",
+  "nov",
+  "dez",
+] as const
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0")
@@ -113,22 +133,8 @@ export function shouldChunkGastos(mode: PeriodMode, range: DateRange): boolean {
 }
 
 export function rangeLabel(period: PeriodState, range: DateRange): string {
-  const months = [
-    "jan",
-    "fev",
-    "mar",
-    "abr",
-    "mai",
-    "jun",
-    "jul",
-    "ago",
-    "set",
-    "out",
-    "nov",
-    "dez",
-  ]
   if (period.mode === "month") {
-    return `${months[period.month - 1]} ${period.year}`
+    return `${MONTHS_PT[period.month - 1]} ${period.year}`
   }
   if (period.mode === "quarter") {
     return `T${quarterOf(period.month)} ${period.year}`
@@ -137,6 +143,47 @@ export function rangeLabel(period: PeriodState, range: DateRange): string {
     return String(period.year)
   }
   return `${range.start} → ${period.customEnd}`
+}
+
+/** Anchor month for trailing 3/6/12 charts (model A). */
+export function horizonAnchor(period: PeriodState): {
+  year: number
+  month: number
+} {
+  if (period.mode === "custom") {
+    const end = period.customEnd || period.customStart
+    const [y, m] = end.split("-").map(Number)
+    return { year: y, month: m }
+  }
+  if (period.mode === "quarter") {
+    return { year: period.year, month: quarterOf(period.month) * 3 }
+  }
+  if (period.mode === "year") {
+    return { year: period.year, month: 12 }
+  }
+  return { year: period.year, month: period.month }
+}
+
+/** Trailing N calendar months ending at anchor (inclusive). */
+export function trailingHorizonRange(
+  year: number,
+  month: number,
+  months: HorizonMonths,
+): DateRange {
+  const start = addMonths(year, month, -(months - 1))
+  const endNext = addMonths(year, month, 1)
+  return {
+    start: ymd(start.year, start.month, 1),
+    endExclusive: ymd(endNext.year, endNext.month, 1),
+  }
+}
+
+export function monthKey(year: number, month: number): string {
+  return `${year}-${pad2(month)}`
+}
+
+export function monthLabel(year: number, month: number): string {
+  return `${MONTHS_PT[month - 1]} ${year}`
 }
 
 const STORAGE_KEY = "finance-analytics:v1"
