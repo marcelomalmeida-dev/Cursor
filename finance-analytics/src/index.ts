@@ -1,0 +1,44 @@
+import { Worker } from "@notionhq/workers"
+
+const worker = new Worker()
+export default worker
+
+worker.customBlock("financeAnalytics", {
+  path: "./blocks/finance-analytics",
+  command: "npx vite build",
+  output: "dist",
+  name: "Finance analytics",
+  description:
+    "Resumo e categorias de entradas/saídas com filtro de período (mês, trimestre, ano, intervalo).",
+  slashCommand: "finance-analytics",
+  version: 1,
+  dataSources: {
+    gastos: {
+      name: "Gastos",
+      description: "Despesas (saídas) com Data, Valor e Categoria.",
+      properties: {
+        descricao: { name: "Descrição", type: "title" },
+        valor: { name: "Valor", type: "number" },
+        data: { name: "Data", type: "date" },
+        categoria: { name: "Categoria", type: "select" },
+      },
+    },
+    entradas: {
+      name: "Entradas",
+      description: "Receitas com Data, Valor e Fonte.",
+      properties: {
+        descricao: { name: "Descrição", type: "title" },
+        valor: { name: "Valor", type: "number" },
+        data: { name: "Data", type: "date" },
+        fonte: { name: "Fonte", type: "select" },
+      },
+    },
+  },
+  pages: {},
+  grants: [
+    {
+      action: "page.read",
+      resource: ["data_source:gastos", "data_source:entradas"],
+    },
+  ],
+})
