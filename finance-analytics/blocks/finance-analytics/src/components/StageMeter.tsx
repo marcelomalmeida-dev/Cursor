@@ -5,18 +5,22 @@ type Props = {
   total?: number
   tone?: "data" | "near" | "bad" | "normal"
   ratio?: number | null
+  /** Continuous thin bar instead of segments (year / long ranges). */
+  continuous?: boolean
   className?: string
 }
 
 /**
- * Four-segment progress meter.
+ * Progress meter.
  * DENTRO: --data · PERTO (≥85%): --bright · PASSOU: --bad
+ * Month: 4 segs · Quarter: N months · Year/long: continuous bar
  */
 export function StageMeter({
   filled,
   total = 4,
   tone,
   ratio,
+  continuous = false,
   className = "",
 }: Props) {
   const fromRatio =
@@ -26,6 +30,20 @@ export function StageMeter({
     Math.min(total, Math.round(filled ?? fromRatio?.filled ?? 0)),
   )
   const resolvedTone = tone ?? fromRatio?.tone ?? "data"
+  const pct = continuous
+    ? Math.min(100, Math.max(0, ((filled ?? 0) / Math.max(total, 1)) * 100))
+    : 0
+
+  if (continuous) {
+    return (
+      <span
+        className={`stage-bar tone-${resolvedTone}${className ? ` ${className}` : ""}`}
+        aria-hidden
+      >
+        <i className="stage-bar-fill" style={{ width: `${pct}%` }} />
+      </span>
+    )
+  }
 
   return (
     <span
@@ -54,5 +72,5 @@ export function meterFromRatio(
 
 export function meterFromProgress(current: number, total: number): number {
   if (total <= 0 || current <= 0) return 0
-  return Math.min(4, Math.max(0, Math.ceil((current / total) * 4)))
+  return Math.min(total, Math.max(0, Math.ceil((current / total) * total)))
 }

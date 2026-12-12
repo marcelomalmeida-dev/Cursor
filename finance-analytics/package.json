@@ -9,7 +9,7 @@
     "test:period": "node --experimental-strip-types --test test/period.test.ts",
     "dev:block": "ntn workers customblocks dev",
     "test:charts": "node --experimental-strip-types --test test/chartScale.test.ts",
-    "test:goal": "node --experimental-strip-types --test test/goalBar.test.ts test/trend.test.ts"
+    "test:goal": "node --experimental-strip-types --test test/goalBar.test.ts test/trend.test.ts test/format.test.ts test/autoBudget.test.ts"
   },
   "engines": {
     "node": ">=22.23.4",

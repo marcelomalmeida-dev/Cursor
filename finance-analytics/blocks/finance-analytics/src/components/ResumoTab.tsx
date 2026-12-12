@@ -1,9 +1,18 @@
-import { useMemo } from "react"
+import { useCallback, useMemo, useState } from "react"
+import type { NotionPage } from "@notionhq/custom-blocks/pages"
+import { resolveMonthBudget } from "../autoBudget"
+import { formatEuro } from "../format"
 import { monthChunks, resolveRange } from "../period"
-import { monthCountInRange, sumMonthlyGoals } from "../trend"
+import { monthCountInRange } from "../trend"
 import type { PeriodData, PeriodState } from "../types"
-import { useCategoryGoals } from "../useCategoryGoals"
+import {
+  useCategoryGoals,
+  type CategoryGoalRow,
+} from "../useCategoryGoals"
+import { useLookbackGastos } from "../useLookbackGastos"
+import { useMonthBudgets } from "../useMonthBudgets"
 import { BudgetTiles } from "./BudgetTiles"
+import { CategoriasTable } from "./CategoriasTable"
 import { EntradasTiles } from "./EntradasTiles"
 import { MonthSpotCard } from "./MonthSpotCard"
 import { MonthTiles } from "./MonthTiles"
@@ -14,19 +23,111 @@ type Props = {
   period: PeriodState
 }
 
+type CatView = "tiles" | "table"
+
+function loadCatView(): CatView {
+  try {
+    const v = localStorage.getItem("fa:cat-view")
+    return v === "table" ? "table" : "tiles"
+  } catch {
+    return "tiles"
+  }
+}
+
 export function ResumoTab({ data, period }: Props) {
   const goals = useCategoryGoals()
+  const months = useMonthBudgets()
+  const lookback = useLookbackGastos(period)
   const range = resolveRange(period)
+  const chunks = useMemo(() => monthChunks(range), [range])
   const monthCount = useMemo(() => monthCountInRange(range), [range])
-  const multi = period.mode !== "month" && monthChunks(range).length > 1
-  const budgetMonthly = useMemo(
-    () => sumMonthlyGoals(goals.byName),
-    [goals.byName],
+  const multi = period.mode !== "month" && chunks.length > 1
+  const [catView, setCatView] = useState<CatView>(loadCatView)
+
+  const gastosForBudget = useMemo(
+    () => [...lookback, ...data.gastos],
+    [lookback, data.gastos],
+  )
+
+  const budgetInfo = useMemo(() => {
+    let budget = 0
+    let unbudgetedIncl = 0
+    for (const c of chunks) {
+      const key = c.start.slice(0, 7)
+      const resolved = resolveMonthBudget(
+        key,
+        goals.byName,
+        gastosForBudget,
+        months.byKey.get(key),
+      )
+      budget += resolved.budget
+      unbudgetedIncl += resolved.unbudgetedAvg
+    }
+    return { budget, unbudgetedIncl }
+  }, [chunks, goals.byName, gastosForBudget, months.byKey])
+
+  const setView = (v: CatView) => {
+    setCatView(v)
+    try {
+      localStorage.setItem("fa:cat-view", v)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const onGoalCommit = useCallback(
+    async (row: CategoryGoalRow, next: number | null) => {
+      const prev = row.objectivoMensal
+      goals.updateLocal(row.name, next)
+      const update = await row.page.updateByKey({
+        properties: {
+          objectivoMensal: { type: "number", number: next },
+        },
+      })
+      if (update.status === "error") {
+        goals.updateLocal(row.name, prev)
+        if (update.error.code === "permission_denied") {
+          goals.setCanEdit(false)
+          return "Sem permissão para editar"
+        }
+        return update.error.message || "Erro ao gravar"
+      }
+      return null
+    },
+    [goals],
+  )
+
+  const onMonthBudgetCommit = useCallback(
+    async (key: string, page: NotionPage | null, next: number | null) => {
+      if (!page) return "Sem linha deste mês na DB Meses"
+      const prev = months.byKey.get(key) ?? null
+      months.updateLocal(key, next)
+      const update = await page.updateByKey({
+        properties: {
+          orcamento: { type: "number", number: next },
+        },
+      })
+      if (update.status === "error") {
+        months.updateLocal(key, prev)
+        if (update.error.code === "permission_denied") {
+          months.setCanEdit(false)
+          return "Sem permissão para editar"
+        }
+        return update.error.message || "Erro ao gravar"
+      }
+      return null
+    },
+    [months],
   )
 
   if (data.status === "loading") {
     return <p className="status-line">A carregar resumo…</p>
   }
+
+  const footnote =
+    budgetInfo.unbudgetedIncl > 0
+      ? `inclui ${formatEuro(budgetInfo.unbudgetedIncl)} para categorias sem objetivo (média de 6 meses)`
+      : null
 
   return (
     <div className="resumo">
@@ -34,8 +135,15 @@ export function ResumoTab({ data, period }: Props) {
         period={period}
         gastos={data.gastos}
         entradas={data.entradas}
-        budgetMonthly={budgetMonthly}
         goalsByName={goals.byName}
+        goalRows={goals.rows}
+        canEditGoals={goals.canEdit}
+        onGoalCommit={onGoalCommit}
+        monthBudgetsByKey={months.byKey}
+        monthBudgetRows={months.rows}
+        canEditMonthBudget={months.canEdit}
+        onMonthBudgetCommit={onMonthBudgetCommit}
+        gastosForBudget={gastosForBudget}
       />
 
       {multi ? (
@@ -55,6 +163,8 @@ export function ResumoTab({ data, period }: Props) {
             gastos={data.gastos}
             entradas={data.entradas}
             goalsByName={goals.byName}
+            monthBudgetsByKey={months.byKey}
+            gastosForBudget={gastosForBudget}
           />
         </section>
       ) : null}
@@ -65,7 +175,7 @@ export function ResumoTab({ data, period }: Props) {
             <span className="sec-bar" aria-hidden />
             <span>{multi ? "02" : "01"}</span>
           </div>
-          <div>
+          <div className="bsec-head-main">
             <h2>{multi ? "Orçamento por categoria" : "Orçamento"}</h2>
             <p className="bsec-note">
               {multi
@@ -73,14 +183,43 @@ export function ResumoTab({ data, period }: Props) {
                 : "Categorias por % do objetivo."}
             </p>
           </div>
+          <div className="kind-filter cat-view" role="tablist" aria-label="Vista">
+            <button
+              type="button"
+              className={catView === "tiles" ? "kind active" : "kind"}
+              aria-selected={catView === "tiles"}
+              onClick={() => setView("tiles")}
+            >
+              Tiles
+            </button>
+            <button
+              type="button"
+              className={catView === "table" ? "kind active" : "kind"}
+              aria-selected={catView === "table"}
+              onClick={() => setView("table")}
+            >
+              Tabela
+            </button>
+          </div>
         </header>
-        <BudgetTiles
-          gastos={data.gastos}
-          goalsByName={goals.byName}
-          monthCount={monthCount}
-          period={period}
-          multiMonth={multi}
-        />
+        {catView === "tiles" ? (
+          <BudgetTiles
+            gastos={data.gastos}
+            goalsByName={goals.byName}
+            goalRows={goals.rows}
+            canEditGoals={goals.canEdit}
+            onGoalCommit={onGoalCommit}
+            monthCount={monthCount}
+            period={period}
+            multiMonth={multi}
+          />
+        ) : (
+          <CategoriasTable
+            data={data}
+            goalsByName={goals.byName}
+            monthCount={monthCount}
+          />
+        )}
       </section>
 
       <section className="bsec">
@@ -105,8 +244,8 @@ export function ResumoTab({ data, period }: Props) {
         period={period}
         gastos={data.gastos}
         entradas={data.entradas}
-        budgetMonthly={budgetMonthly}
-        goalsByName={goals.byName}
+        budget={budgetInfo.budget}
+        footnote={footnote}
         sectionIndex={multi ? "04" : "03"}
       />
 
@@ -114,7 +253,7 @@ export function ResumoTab({ data, period }: Props) {
         <p className="warn">
           Alguns dados podem estar incompletos
           {data.hasMore ? " (limite de 999 linhas por consulta)" : ""}.
-          {data.errorMessage ? ` ${data.errorMessage}` : ""}
+          {data.errorMessage ? ` ${data.errorMessage}` : ""}.
         </p>
       ) : null}
       {data.status === "error" ? (

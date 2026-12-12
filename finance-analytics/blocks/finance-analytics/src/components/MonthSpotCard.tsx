@@ -1,29 +1,50 @@
+import { useMemo, useState } from "react"
+import { resolveMonthBudget } from "../autoBudget"
 import { saldoClass, taxaClass } from "../colors"
-import { formatEuro, formatPercent, sum } from "../format"
+import { formatEuro, formatEuroAbs, formatPercent, sum } from "../format"
 import {
   daysInMonth,
   MONTHS_PT_LONG,
   MONTHS_PT_SHORT,
   monthChunks,
+  monthKey,
   quarterOf,
   rangeLabel,
   resolveRange,
   todayParts,
   ymd,
 } from "../period"
-import { splitByGoal, sumValor } from "../trend"
+import { sumMonthlyGoals } from "../trend"
 import type { MoneyRow, PeriodState } from "../types"
+import type { CategoryGoalRow } from "../useCategoryGoals"
+import type { MonthBudgetRow } from "../useMonthBudgets"
+import { aggregateByLabel } from "../usePeriodData"
+import { GoalsEditPanel } from "./GoalsEditPanel"
 import { meterFromProgress, StageMeter } from "./StageMeter"
 
 type Props = {
   period: PeriodState
   gastos: MoneyRow[]
   entradas: MoneyRow[]
-  budgetMonthly: number
   goalsByName: Map<string, number | null>
+  goalRows: CategoryGoalRow[]
+  canEditGoals: boolean
+  onGoalCommit: (
+    row: CategoryGoalRow,
+    next: number | null,
+  ) => Promise<string | null>
+  monthBudgetsByKey: Map<string, number | null>
+  monthBudgetRows: Map<string, MonthBudgetRow>
+  canEditMonthBudget: boolean
+  onMonthBudgetCommit: (
+    key: string,
+    page: MonthBudgetRow["page"] | null,
+    next: number | null,
+  ) => Promise<string | null>
+  /** Period + lookback gastos for autoBudget. */
+  gastosForBudget: MoneyRow[]
 }
 
-/** Number of calendar days in [start, endExclusive). */
 function dayCount(start: string, endExclusive: string): number {
   const [y1, m1, d1] = start.split("-").map(Number)
   const [y2, m2, d2] = endExclusive.split("-").map(Number)
@@ -39,9 +60,17 @@ export function MonthSpotCard({
   period,
   gastos,
   entradas,
-  budgetMonthly,
   goalsByName,
+  goalRows,
+  canEditGoals,
+  onGoalCommit,
+  monthBudgetsByKey,
+  monthBudgetRows,
+  canEditMonthBudget,
+  onMonthBudgetCommit,
+  gastosForBudget,
 }: Props) {
+  const [editing, setEditing] = useState(false)
   const range = resolveRange(period)
   const label = rangeLabel(period, range)
   const today = todayParts()
@@ -74,39 +103,61 @@ export function MonthSpotCard({
       }).length
     : 0
 
+  const meterTotal = multi ? chunks.length : 4
   const meterFilled = multi
     ? meterFromProgress(closedMonths, chunks.length)
     : meterFromProgress(isCurrentMonth ? today.day : dayNow, dayTotal || 1)
+  const continuous = multi && chunks.length > 6
 
   const inTotal = sum(entradas.map((r) => r.valor))
   const outTotal = sum(gastos.map((r) => r.valor))
   const saldo = inTotal - outTotal
   const taxa = inTotal > 0 ? saldo / inTotal : Number.NaN
 
-  const { budgeted, unbudgeted } = splitByGoal(gastos, goalsByName)
-  const budgetedOut = sumValor(budgeted)
-  const unbudgetedOut = sumValor(unbudgeted)
+  const budgetInfo = useMemo(() => {
+    let budget = 0
+    let unbudgetedIncl = 0
+    let modes = new Set<"auto" | "manual">()
+    for (const c of chunks) {
+      const key = c.start.slice(0, 7)
+      const resolved = resolveMonthBudget(
+        key,
+        goalsByName,
+        gastosForBudget,
+        monthBudgetsByKey.get(key),
+      )
+      budget += resolved.budget
+      unbudgetedIncl += resolved.unbudgetedAvg
+      modes.add(resolved.mode)
+    }
+    const mode =
+      modes.size === 1
+        ? ([...modes][0] as "auto" | "manual")
+        : modes.has("manual")
+          ? ("mixed" as const)
+          : ("auto" as const)
+    return { budget, unbudgetedIncl, mode }
+  }, [chunks, goalsByName, gastosForBudget, monthBudgetsByKey])
 
-  const budget = budgetMonthly * (multi ? chunks.length : 1)
+  const budget = budgetInfo.budget
   const todayKey = ymd(today.year, today.month, today.day)
   const inProgress = todayKey >= range.start && todayKey < range.endExclusive
   const daysTotal = dayCount(range.start, range.endExclusive)
   const daysLeft = inProgress ? dayCount(todayKey, range.endExclusive) : 0
   const elapsed = inProgress ? (daysTotal - daysLeft + 1) / daysTotal : 1
-  const available = budget - budgetedOut
+  // Disponível = orçamento − todas as saídas (refine-6)
+  const available = budget - outTotal
   const perDay = daysLeft > 0 ? available / daysLeft : 0
 
-  const track = Math.max(budget, budgetedOut, 1)
-  const fillPct = (Math.min(budgetedOut, budget) / track) * 100
-  const overPct = (Math.max(0, budgetedOut - budget) / track) * 100
+  const track = Math.max(budget, outTotal, 1)
+  const fillPct = (Math.min(outTotal, budget) / track) * 100
+  const overPct = (Math.max(0, outTotal - budget) / track) * 100
   const markerPct = inProgress ? ((budget * elapsed) / track) * 100 : null
   const paceTarget = budget * elapsed
-  const abovePace =
-    inProgress && budgetedOut > paceTarget ? budgetedOut - paceTarget : 0
+  const abovePace = inProgress && outTotal > paceTarget ? outTotal - paceTarget : 0
+  const onPace = abovePace <= 0
 
-  // Until "hoje": --data; above pace marker (still ≤ budget): --bad; over budget: --bad
-  const dataPct =
-    markerPct != null ? Math.min(fillPct, markerPct) : fillPct
+  const dataPct = markerPct != null ? Math.min(fillPct, markerPct) : fillPct
   const paceOverPct =
     markerPct != null ? Math.max(0, fillPct - markerPct) : 0
 
@@ -125,15 +176,40 @@ export function MonthSpotCard({
 
   const kicker = multi ? "Saldo do período" : "Saldo do mês"
   const availKicker = inProgress
-    ? multi
-      ? "Disponível até ao fim do período"
-      : "Disponível até ao fim do mês"
+    ? available < 0
+      ? "Acima do orçamento"
+      : multi
+        ? "Disponível até ao fim do período"
+        : "Disponível até ao fim do mês"
     : "Resultado do orçamento"
 
   const barLabel =
-    abovePace > 0
-      ? `${formatEuro(abovePace)} acima do ritmo`
-      : undefined
+    abovePace > 0 ? `${formatEuroAbs(abovePace)} acima do ritmo` : undefined
+
+  const spentByName = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const b of aggregateByLabel(gastos)) map.set(b.name, b.total)
+    return map
+  }, [gastos])
+
+  const monthKeyStr =
+    period.mode === "month" ? monthKey(period.year, period.month) : null
+  const monthResolved =
+    monthKeyStr != null
+      ? resolveMonthBudget(
+          monthKeyStr,
+          goalsByName,
+          gastosForBudget,
+          monthBudgetsByKey.get(monthKeyStr),
+        )
+      : null
+
+  const budgetModeLabel =
+    budgetInfo.mode === "manual"
+      ? "orçamento manual"
+      : budgetInfo.mode === "mixed"
+        ? "orçamento misto"
+        : "orçamento automático"
 
   return (
     <article className="spot-card">
@@ -147,7 +223,12 @@ export function MonthSpotCard({
         </span>
         {dayLabel ? (
           <span className="spec-right mono">
-            <StageMeter filled={meterFilled} tone="near" />
+            <StageMeter
+              filled={meterFilled}
+              total={meterTotal}
+              continuous={continuous}
+              tone="near"
+            />
             <span>{dayLabel}</span>
           </span>
         ) : null}
@@ -159,43 +240,78 @@ export function MonthSpotCard({
           <p className={`spot-saldo ${saldoClass(saldo)}`}>
             {formatEuro(saldo)}
           </p>
-          <p className="spot-proof mono">
+          <p className="spot-proof">
             <span>
               entradas{" "}
-              <span className="good-text">{formatEuro(inTotal)}</span>
+              <span className="good-text mono">{formatEuro(inTotal)}</span>
             </span>
             <span className="sep">·</span>
             <span>
-              saídas <span className="data-text">{formatEuro(outTotal)}</span>
+              saídas{" "}
+              <span className="data-text mono">{formatEuro(outTotal)}</span>
             </span>
             <span className="sep">·</span>
             <span>
               poupança{" "}
-              <span className={taxaClass(taxa)}>{formatPercent(taxa)}</span>
+              <span className={`mono ${taxaClass(taxa)}`}>
+                {formatPercent(taxa)}
+              </span>
             </span>
           </p>
         </div>
 
-        {budget > 0 ? (
+        {budget > 0 || sumMonthlyGoals(goalsByName) > 0 || editing ? (
           <div className="spot-avail">
-            <p className="spot-kicker mono">
-              {available < 0 && inProgress ? "Acima do orçamento" : availKicker}
-            </p>
+            <div className="spot-avail-head">
+              <p className="spot-kicker mono">{availKicker}</p>
+              <button
+                type="button"
+                className="edit-goals-btn"
+                onClick={() => setEditing((v) => !v)}
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+                  <path
+                    d="M8.5 1.5l2 2L4 10H2V8L8.5 1.5z"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {editing ? "Fechar" : "Editar objetivos"}
+              </button>
+            </div>
             <p
-              className={`spot-avail-value mono ${available >= 0 ? "good-text" : "bad-text"}`}
+              className={`spot-avail-value ${
+                available < 0
+                  ? "bad-text"
+                  : onPace
+                    ? "good-text"
+                    : ""
+              }`}
             >
-              {formatEuro(available)}
+              {available < 0 && inProgress
+                ? formatEuroAbs(available)
+                : formatEuro(available)}
             </p>
-            <p className="spot-avail-note mono">
-              {inProgress && available > 0
-                ? `≈ ${formatEuro(perDay)} por dia · ${daysLeft} ${daysLeft === 1 ? "dia" : "dias"}`
-                : `${formatEuro(budgetedOut)} de ${formatEuro(budget)}`}
-            </p>
-            {unbudgetedOut > 0 ? (
+            {abovePace > 0 && inProgress ? (
+              <p className="spot-pace-warn bad-text mono">
+                {formatEuroAbs(abovePace)} acima do ritmo
+              </p>
+            ) : (
+              <p className="spot-avail-note mono">
+                {inProgress && available > 0 && onPace
+                  ? `≈ ${formatEuro(perDay)} por dia · ${daysLeft} ${daysLeft === 1 ? "dia" : "dias"}`
+                  : `${formatEuro(outTotal)} de ${formatEuro(budget)}`}
+              </p>
+            )}
+            {budgetInfo.unbudgetedIncl > 0 ? (
               <p className="spot-avail-extra mono">
-                + {formatEuro(unbudgetedOut)} fora do orçamento
+                inclui {formatEuro(budgetInfo.unbudgetedIncl)} para categorias
+                sem objetivo (média de 6 meses)
               </p>
             ) : null}
+            <p className="spot-budget-mode mono muted">{budgetModeLabel}</p>
             <div
               className="budget-bar"
               title={barLabel}
@@ -242,6 +358,32 @@ export function MonthSpotCard({
           </div>
         ) : null}
       </div>
+
+      {editing ? (
+        <GoalsEditPanel
+          categories={goalRows}
+          spentByName={spentByName}
+          canEditGoals={canEditGoals}
+          onGoalCommit={onGoalCommit}
+          monthBudget={
+            monthKeyStr && monthResolved
+              ? {
+                  key: monthKeyStr,
+                  auto: monthResolved.auto,
+                  manual: monthBudgetsByKey.get(monthKeyStr) ?? null,
+                  row: monthBudgetRows.get(monthKeyStr) ?? null,
+                  canEdit: canEditMonthBudget,
+                  onCommit: (next) =>
+                    onMonthBudgetCommit(
+                      monthKeyStr,
+                      monthBudgetRows.get(monthKeyStr)?.page ?? null,
+                      next,
+                    ),
+                }
+              : undefined
+          }
+        />
+      ) : null}
     </article>
   )
 }

@@ -145,15 +145,8 @@ export function monthCountInRange(range: DateRange): number {
   return Math.max(1, monthChunks(range).length)
 }
 
-/** Sum of monthly category objectives (categories without a goal are skipped). */
-export function sumMonthlyGoals(
-  goalsByName: Map<string, number | null>,
-): number {
-  let t = 0
-  for (const v of goalsByName.values()) {
-    if (v != null && v > 0) t += v
-  }
-  return t
-}
-
-export { splitByGoal, sumValor } from "./budgetSplit"
+export {
+  splitByGoal,
+  sumValor,
+  sumMonthlyGoals,
+} from "./budgetSplit"

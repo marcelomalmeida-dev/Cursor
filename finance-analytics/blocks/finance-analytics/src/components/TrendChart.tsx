@@ -10,16 +10,10 @@ import { formatEuro } from "../format"
 import {
   daysInMonth,
   MONTHS_PT,
-  monthChunks,
   rangeLabel,
   resolveRange,
 } from "../period"
-import {
-  buildTrendSeries,
-  splitByGoal,
-  sumValor,
-  type TrendPoint,
-} from "../trend"
+import { buildTrendSeries, type TrendPoint } from "../trend"
 import type { MoneyRow, PeriodState } from "../types"
 import { useChartSize } from "../useChartSize"
 
@@ -27,22 +21,23 @@ type Props = {
   period: PeriodState
   gastos: MoneyRow[]
   entradas: MoneyRow[]
-  budgetMonthly: number
-  goalsByName: Map<string, number | null>
+  /** Period budget (sum of month budgets). */
+  budget: number
+  /** Footnote under chart, e.g. unbudgeted avg note. */
+  footnote?: string | null
   sectionIndex?: string
 }
 
+const ENTRADA_BAND = 14
 const H = 220
-const PAD = { t: 16, r: 96, b: 28, l: 44 }
+const PAD = { t: 16, r: 96, b: 28 + ENTRADA_BAND, l: 44 }
 const TIP_W = 196
 
-/** "2026-12-12" → "12 dez" */
 function dayTip(key: string): string {
   const [, m, d] = key.split("-").map(Number)
   return `${d} ${MONTHS_PT[m - 1]}`
 }
 
-/** Number of calendar days in [start, endExclusive). */
 function dayCount(start: string, endExclusive: string): number {
   const [y1, m1, d1] = start.split("-").map(Number)
   const [y2, m2, d2] = endExclusive.split("-").map(Number)
@@ -50,28 +45,50 @@ function dayCount(start: string, endExclusive: string): number {
   return Math.max(1, Math.round(ms / 86_400_000))
 }
 
+function LegendLine({ dashed }: { dashed?: boolean }) {
+  return (
+    <svg width="14" height="8" aria-hidden className="leg-mark">
+      <line
+        x1="0"
+        y1="4"
+        x2="14"
+        y2="4"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeDasharray={dashed ? "3 2" : undefined}
+      />
+    </svg>
+  )
+}
+
+function LegendTri() {
+  return (
+    <svg width="10" height="8" aria-hidden className="leg-mark good">
+      <path d="M5 0 L10 8 L0 8 Z" fill="currentColor" />
+    </svg>
+  )
+}
+
+function LegendBar({ tone }: { tone: "good" | "data" }) {
+  return (
+    <svg width="10" height="8" aria-hidden className={`leg-mark ${tone}`}>
+      <rect x="1" y="1" width="8" height="6" rx="1" fill="currentColor" />
+    </svg>
+  )
+}
+
 export function TrendChart({
   period,
   gastos,
   entradas,
-  budgetMonthly,
-  goalsByName,
+  budget,
+  footnote,
   sectionIndex = "03",
 }: Props) {
-  const { budgeted, unbudgeted } = useMemo(
-    () => splitByGoal(gastos, goalsByName),
-    [gastos, goalsByName],
+  const { points, grain } = useMemo(
+    () => buildTrendSeries(period, gastos, entradas),
+    [period, gastos, entradas],
   )
-  const unbudgetedTotal = useMemo(() => sumValor(unbudgeted), [unbudgeted])
-
-  // Pace chart uses only budgeted saídas; multi-month bars keep all saídas.
-  const { points, grain } = useMemo(() => {
-    const chunks = monthChunks(resolveRange(period))
-    const seriesGastos =
-      period.mode === "month" || chunks.length <= 1 ? budgeted : gastos
-    return buildTrendSeries(period, seriesGastos, entradas)
-  }, [period, budgeted, gastos, entradas])
-
   const range = resolveRange(period)
   const label = rangeLabel(period, range)
   const isDaily = grain === "day"
@@ -79,7 +96,7 @@ export function TrendChart({
   const [hover, setHover] = useState<number | null>(null)
 
   const note = isDaily
-    ? "Saídas com objetivo vs ritmo do orçamento."
+    ? "Saídas acumuladas vs ritmo do orçamento."
     : `Entradas, saídas e saldo por mês · ${label}`
 
   return (
@@ -99,34 +116,29 @@ export function TrendChart({
         <p className="empty">Sem dados neste período.</p>
       ) : (
         <div className="trend-wrap">
-          <div className="chart-legend mono">
+          <div className="chart-legend">
             {isDaily ? (
               <>
                 <span>
-                  <i className="swatch line data" /> Saídas com objetivo
+                  <LegendLine /> Saídas
                 </span>
                 <span>
-                  <i className="swatch dash" /> Ritmo do orçamento
+                  <LegendLine dashed /> Ritmo do orçamento
                 </span>
                 <span>
-                  <i className="swatch tri good" /> Entradas
+                  <LegendTri /> Entradas
                 </span>
-                {unbudgetedTotal > 0 ? (
-                  <span className="legend-muted">
-                    fora do orçamento: {formatEuro(unbudgetedTotal)}
-                  </span>
-                ) : null}
               </>
             ) : (
               <>
                 <span>
-                  <i className="swatch bar good" /> Entradas
+                  <LegendBar tone="good" /> Entradas
                 </span>
                 <span>
-                  <i className="swatch bar data" /> Saídas
+                  <LegendBar tone="data" /> Saídas
                 </span>
                 <span>
-                  <i className="swatch line data" /> Saldo
+                  <LegendLine /> Saldo
                 </span>
               </>
             )}
@@ -148,16 +160,7 @@ export function TrendChart({
                       ? daysInMonth(period.year, period.month)
                       : dayCount(range.start, range.endExclusive)
                   }
-                  budget={
-                    period.mode === "month"
-                      ? budgetMonthly
-                      : (budgetMonthly *
-                          dayCount(range.start, range.endExclusive)) /
-                        daysInMonth(
-                          Number(range.start.slice(0, 4)),
-                          Number(range.start.slice(5, 7)),
-                        )
-                  }
+                  budget={budget}
                   hover={hover}
                   setHover={setHover}
                 />
@@ -171,6 +174,9 @@ export function TrendChart({
               )
             ) : null}
           </div>
+          {footnote ? (
+            <p className="chart-footnote mono muted">{footnote}</p>
+          ) : null}
         </div>
       )}
     </section>
@@ -209,12 +215,7 @@ function YAxis({
               y2={y}
               shapeRendering="crispEdges"
             />
-            <text
-              x={x1 - 8}
-              y={y}
-              textAnchor="end"
-              dominantBaseline="middle"
-            >
+            <text x={x1 - 8} y={y} textAnchor="end" dominantBaseline="middle">
               {formatAxisCompact(t)}
             </text>
           </g>
@@ -233,15 +234,15 @@ function Tip({
   width: number
   children: ReactNode
 }) {
-  const left = x + 12 + TIP_W > width ? x - 12 - TIP_W : x + 12
+  // Prefer opposite side of pointer; never cover the active point
+  const preferRight = x + 12 + TIP_W <= width
+  const left = preferRight ? x + 12 : Math.max(0, x - 12 - TIP_W)
   return (
-    <div className="trend-tip mono" style={{ left, top: PAD.t, width: TIP_W }}>
+    <div className="trend-tip" style={{ left, top: PAD.t, width: TIP_W }}>
       {children}
     </div>
   )
 }
-
-/* ---------- Month view: cumulative spend vs budget pace ---------- */
 
 function PaceChart({
   width,
@@ -251,11 +252,13 @@ function PaceChart({
   hover,
   setHover,
 }: ChartProps & { fullDays: number; budget: number }) {
+  const plotB = PAD.b - ENTRADA_BAND
   const innerW = width - PAD.l - PAD.r
-  const innerH = H - PAD.t - PAD.b
+  const innerH = H - PAD.t - plotB
   const n = points.length
   const N = Math.max(fullDays, n)
-  const xAt = (i: number) => PAD.l + (N === 1 ? innerW / 2 : (i / (N - 1)) * innerW)
+  const xAt = (i: number) =>
+    PAD.l + (N === 1 ? innerW / 2 : (i / (N - 1)) * innerW)
   const paceAt = (i: number) => (budget > 0 ? ((i + 1) / N) * budget : 0)
 
   const cum = points.map((p) => p.saidasCum)
@@ -276,10 +279,7 @@ function PaceChart({
   const delta = cum[last] - paceAt(last)
   const isPartial = n < N
   const baseY = crisp(yAt(0))
-
   const paceEndY = yAt(paceAt(N - 1))
-  const paceLabelY =
-    Math.abs(paceEndY - lastY) < 30 && !isPartial ? paceEndY - 18 : paceEndY
 
   const ticksX = [0, 7, 14, 21, N - 1].filter(
     (v, i, a) => v < N && a.indexOf(v) === i && (v === N - 1 || N - 1 - v >= 3),
@@ -293,10 +293,16 @@ function PaceChart({
   }
 
   const tip = hover != null ? points[hover] : null
+  const hideEnds = hover != null
 
   return (
     <>
-      <svg width={width} height={H} role="img" aria-label="Saídas acumuladas vs ritmo do orçamento">
+      <svg
+        width={width}
+        height={H}
+        role="img"
+        aria-label="Saídas acumuladas vs ritmo do orçamento"
+      >
         {isPartial ? (
           <rect
             className="chart-future"
@@ -339,12 +345,13 @@ function PaceChart({
 
         <path className="saidas-cum-line" d={line} />
 
+        {/* Entradas in dedicated band below the axis */}
         {points.map((p, i) =>
           p.entradas > 0 ? (
             <path
               key={`in-${p.key}`}
               className="entrada-tri"
-              d={`M${xs[i] - 4.5} ${baseY} L${xs[i] + 4.5} ${baseY} L${xs[i]} ${baseY - 8} Z`}
+              d={`M${xs[i] - 4.5} ${baseY + 6 + 8} L${xs[i] + 4.5} ${baseY + 6 + 8} L${xs[i]} ${baseY + 6} Z`}
             />
           ) : null,
         )}
@@ -363,25 +370,28 @@ function PaceChart({
           </g>
         ) : null}
 
-        <circle className="line-dot" cx={lastX} cy={lastY} r={3.5} />
-
-        <text className="end-label" x={lastX + 10} y={lastY - 7} dominantBaseline="middle">
-          {formatEuro(cum[last])}
-        </text>
-        {budget > 0 ? (
-          <text
-            className={`end-label sub ${delta > 0 ? "bad" : "good"}`}
-            x={lastX + 10}
-            y={lastY + 8}
-            dominantBaseline="middle"
-          >
-            {delta > 0 ? "+" : ""}
-            {formatEuro(delta)} {delta > 0 ? "acima" : "abaixo"}
-          </text>
+        {!hideEnds ? (
+          <>
+            <circle className="line-dot" cx={lastX} cy={lastY} r={3.5} />
+            <text className="end-label" x={lastX + 10} y={lastY - 7} dominantBaseline="middle">
+              {formatEuro(cum[last])}
+            </text>
+            {budget > 0 ? (
+              <text
+                className={`end-label sub ${delta > 0 ? "bad" : "good"}`}
+                x={lastX + 10}
+                y={lastY + 8}
+                dominantBaseline="middle"
+              >
+                {delta > 0 ? "+" : ""}
+                {formatEuro(delta)} {delta > 0 ? "acima" : "abaixo"}
+              </text>
+            ) : null}
+          </>
         ) : null}
 
-        {budget > 0 && isPartial ? (
-          <g className="pace-end-label" transform={`translate(${xAt(N - 1) + 8}, ${paceLabelY})`}>
+        {budget > 0 && isPartial && !hideEnds ? (
+          <g transform={`translate(${xAt(N - 1) + 8}, ${paceEndY})`}>
             <text className="pace-label muted" y={-7} dominantBaseline="middle">
               orçamento
             </text>
@@ -412,25 +422,23 @@ function PaceChart({
           <div className="tip-head">{dayTip(tip.key)}</div>
           <div className="tip-row">
             <span>
-              <i className="swatch line data" />
-              Saídas com objetivo
+              <LegendLine /> Saídas
             </span>
-            <span>{formatEuro(tip.saidasCum)}</span>
+            <span className="mono">{formatEuro(tip.saidasCum)}</span>
           </div>
           {budget > 0 ? (
             <>
               <div className="tip-row">
                 <span>
-                  <i className="swatch dash" />
-                  Ritmo
+                  <LegendLine dashed /> Ritmo
                 </span>
-                <span>{formatEuro(paceAt(hover))}</span>
+                <span className="mono">{formatEuro(paceAt(hover))}</span>
               </div>
-              <div
-                className={`tip-row ${tip.saidasCum > paceAt(hover) ? "bad-text" : "good-text"}`}
-              >
+              <div className="tip-row">
                 <span>Diferença</span>
-                <span>
+                <span
+                  className={`mono ${tip.saidasCum > paceAt(hover) ? "bad-text" : "good-text"}`}
+                >
                   {tip.saidasCum > paceAt(hover) ? "+" : ""}
                   {formatEuro(tip.saidasCum - paceAt(hover))}
                 </span>
@@ -440,10 +448,9 @@ function PaceChart({
           {tip.entradas > 0 ? (
             <div className="tip-row">
               <span>
-                <i className="swatch tri good" />
-                Entradas
+                <LegendTri /> Entradas
               </span>
-              <span className="good-text">{formatEuro(tip.entradas)}</span>
+              <span className="mono good-text">{formatEuro(tip.entradas)}</span>
             </div>
           ) : null}
         </Tip>
@@ -451,8 +458,6 @@ function PaceChart({
     </>
   )
 }
-
-/* ---------- Multi-month view: grouped bars + saldo line ---------- */
 
 function MonthsChart({ width, points, hover, setHover }: ChartProps) {
   const innerW = width - PAD.l - PAD.r
@@ -478,6 +483,7 @@ function MonthsChart({ width, points, hover, setHover }: ChartProps) {
   const last = n - 1
   const lastY = Math.min(H - PAD.b - 6, Math.max(PAD.t + 6, yAt(saldos[last])))
   const tip = hover != null ? points[hover] : null
+  const hideEnds = hover != null
 
   function bar(v: number, x: number, cls: string, key: string) {
     const y = yAt(Math.max(0, v))
@@ -533,14 +539,16 @@ function MonthsChart({ width, points, hover, setHover }: ChartProps) {
           />
         ))}
 
-        <text
-          className={`end-label ${saldos[last] >= 0 ? "good" : "bad"}`}
-          x={cx(last) + Math.max(barW + gap, 10) + 6}
-          y={lastY}
-          dominantBaseline="middle"
-        >
-          {formatEuro(saldos[last])}
-        </text>
+        {!hideEnds ? (
+          <text
+            className={`end-label ${saldos[last] >= 0 ? "good" : "bad"}`}
+            x={cx(last) + Math.max(barW + gap, 10) + 6}
+            y={lastY}
+            dominantBaseline="middle"
+          >
+            {formatEuro(saldos[last])}
+          </text>
+        ) : null}
 
         {points.map((p, i) =>
           i % showEvery === 0 ? (
@@ -568,28 +576,26 @@ function MonthsChart({ width, points, hover, setHover }: ChartProps) {
           <div className="tip-head">{tip.tipLabel}</div>
           <div className="tip-row">
             <span>
-              <i className="swatch bar good" />
-              Entradas
+              <LegendBar tone="good" /> Entradas
             </span>
-            <span>{formatEuro(tip.entradas)}</span>
+            <span className="mono">{formatEuro(tip.entradas)}</span>
           </div>
           <div className="tip-row">
             <span>
-              <i className="swatch bar data" />
-              Saídas
+              <LegendBar tone="data" /> Saídas
             </span>
-            <span>{formatEuro(tip.saidas)}</span>
+            <span className="mono">{formatEuro(tip.saidas)}</span>
           </div>
-          <div className={`tip-row ${tip.saldo >= 0 ? "good-text" : "bad-text"}`}>
+          <div className="tip-row">
             <span>
-              <i className="swatch line data" />
-              Saldo
+              <LegendLine /> Saldo
             </span>
-            <span>{formatEuro(tip.saldo)}</span>
+            <span className={`mono ${tip.saldo >= 0 ? "good-text" : "bad-text"}`}>
+              {formatEuro(tip.saldo)}
+            </span>
           </div>
         </Tip>
       ) : null}
     </>
   )
 }
-

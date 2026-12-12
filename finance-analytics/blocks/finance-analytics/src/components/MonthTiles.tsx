@@ -1,4 +1,5 @@
 import { useMemo } from "react"
+import { resolveMonthBudget } from "../autoBudget"
 import { saldoClass, taxaClass } from "../colors"
 import { formatEuro, formatPercent, sum } from "../format"
 import { monthChunks, resolveRange, todayParts } from "../period"
@@ -13,6 +14,8 @@ type Props = {
   gastos: MoneyRow[]
   entradas: MoneyRow[]
   goalsByName: Map<string, number | null>
+  monthBudgetsByKey: Map<string, number | null>
+  gastosForBudget: MoneyRow[]
 }
 
 type CatBreak = {
@@ -28,6 +31,8 @@ export function MonthTiles({
   gastos,
   entradas,
   goalsByName,
+  monthBudgetsByKey,
+  gastosForBudget,
 }: Props) {
   const today = todayParts()
   const { months } = useMemo(
@@ -68,12 +73,25 @@ export function MonthTiles({
         }
         cats.sort((a, b) => b.pct - a.pct)
         const head = shortMonthAbbr(m.year, m.month)
-        // Negative saldo → bad LED; over categories → bad; else off (no green noise)
-        const led =
-          m.saldo < 0 || over > 0 ? "bad" : "off"
-        return { ...m, taxa, led, over, cats, head }
+        const led = m.saldo < 0 || over > 0 ? "bad" : "off"
+        const resolved = resolveMonthBudget(
+          m.key,
+          goalsByName,
+          gastosForBudget,
+          monthBudgetsByKey.get(m.key),
+        )
+        const mov = m.saidaCount + m.entradaCount
+        return { ...m, taxa, led, over, cats, head, resolved, mov }
       })
-  }, [months, gastos, goalsByName, today.year, today.month])
+  }, [
+    months,
+    gastos,
+    gastosForBudget,
+    goalsByName,
+    monthBudgetsByKey,
+    today.year,
+    today.month,
+  ])
 
   if (tiles.length === 0) {
     return <p className="empty">Sem meses neste período.</p>
@@ -90,29 +108,34 @@ export function MonthTiles({
             <>
               <header className="ledger-spec tile-slot-head">
                 <span className="spec-left mono">{m.head}</span>
-                <span className="spec-right">
+                <span className="spec-right mono">
+                  <span className="muted">{m.mov} mov.</span>
                   <i className={`wp-dot led-${m.led}`} aria-hidden />
                 </span>
               </header>
               <div className="ledger-body">
-                <p className={`ledger-saldo mono ${saldoClass(m.saldo)}`}>
+                <p className={`ledger-saldo ${saldoClass(m.saldo)}`}>
                   {formatEuro(m.saldo)}
                 </p>
-                <p className="ledger-value-row mono">
-                  <span className="ledger-amounts">
-                    <span className="good-text">
-                      entradas {formatEuro(m.entradas)}
+                <div className="month-flow">
+                  <div className="month-flow-row">
+                    <span className="muted">entradas</span>
+                    <span className="mono good-text">
+                      {formatEuro(m.entradas)}
                     </span>
-                    <span className="sep"> · </span>
-                    <span className="data-text">
-                      saídas {formatEuro(m.saidas)}
-                    </span>
-                  </span>
-                  <span className="ledger-mov muted">
-                    {m.saidaCount + m.entradaCount} mov.
-                  </span>
-                </p>
+                  </div>
+                  <div className="month-flow-row">
+                    <span className="muted">saídas</span>
+                    <span className="mono">{formatEuro(m.saidas)}</span>
+                  </div>
+                </div>
                 <div className="tile-slot-progress">
+                  <div className="poupar-row">
+                    <span className="muted">poupança</span>
+                    <span className={`mono ${taxaClass(m.taxa)}`}>
+                      {formatPercent(m.taxa)}
+                    </span>
+                  </div>
                   <div className="goal-track bare" aria-hidden>
                     <div
                       className={
@@ -131,16 +154,21 @@ export function MonthTiles({
                       }}
                     />
                   </div>
-                  <p className={`mono ${taxaClass(m.taxa)}`} style={{ fontSize: 12 }}>
-                    poupança {formatPercent(m.taxa)}
-                  </p>
                 </div>
-                <p
-                  className={`tile-secondary mono ${m.over > 0 ? "bad-text" : "muted"}`}
-                >
-                  {m.over > 0
-                    ? `${m.over} categorias acima do objetivo`
-                    : "tudo dentro do objetivo"}
+                <p className="tile-secondary">
+                  {m.over > 0 ? (
+                    <>
+                      <span className="bad-text mono">{m.over}</span>
+                      {" categorias acima do objetivo"}
+                    </>
+                  ) : (
+                    <span className="muted">tudo dentro do objetivo</span>
+                  )}
+                  <span className="mono muted">
+                    {" · "}
+                    {formatEuro(m.resolved.budget)}{" "}
+                    {m.resolved.mode === "manual" ? "manual" : "auto"}
+                  </span>
                 </p>
               </div>
             </>
@@ -178,7 +206,6 @@ export function MonthTiles({
   )
 }
 
-/** Count months in the resolved (and clipped) period. */
 export function visibleMonthCount(period: PeriodState): number {
   return Math.max(1, monthChunks(resolveRange(period)).length)
 }

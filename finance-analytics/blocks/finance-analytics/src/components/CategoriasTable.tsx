@@ -1,23 +1,18 @@
 import { Fragment, useMemo, useState } from "react"
 import { formatCount, formatEuro, formatPercent, sum } from "../format"
 import { goalBarWidths, ledFor } from "../goalBar"
-import { resolveRange } from "../period"
-import { monthCountInRange } from "../trend"
-import type { PeriodData, PeriodState } from "../types"
+import type { PeriodData } from "../types"
 import { aggregateByLabel } from "../usePeriodData"
-import { goalForPeriod, useCategoryGoals } from "../useCategoryGoals"
+import { goalForPeriod } from "../useCategoryGoals"
 
 type Props = {
   data: PeriodData
-  period: PeriodState
+  goalsByName: Map<string, number | null>
+  monthCount: number
 }
 
-export function CategoriasTab({ data, period }: Props) {
-  const goals = useCategoryGoals()
-  const monthCount = useMemo(
-    () => monthCountInRange(resolveRange(period)),
-    [period],
-  )
+/** Table view of categories (former Categorias tab body). */
+export function CategoriasTable({ data, goalsByName, monthCount }: Props) {
   const [side, setSide] = useState<"saidas" | "entradas">("saidas")
   const [open, setOpen] = useState<string | null>(null)
 
@@ -42,7 +37,7 @@ export function CategoriasTab({ data, period }: Props) {
     }
     return saidas
       .map((b) => {
-        const monthly = goals.byName.get(b.name.toLocaleLowerCase("pt-PT"))
+        const monthly = goalsByName.get(b.name.toLocaleLowerCase("pt-PT"))
         const goal = goalForPeriod(monthly ?? null, monthCount)
         const ratio = goal && goal > 0 ? b.total / goal : Number.NaN
         return {
@@ -59,7 +54,7 @@ export function CategoriasTab({ data, period }: Props) {
         const br = Number.isFinite(b.ratio) ? b.ratio : -1
         return br - ar
       })
-  }, [side, saidas, entradas, goals.byName, monthCount])
+  }, [side, saidas, entradas, goalsByName, monthCount])
 
   const maxRatio = useMemo(
     () =>
@@ -80,14 +75,9 @@ export function CategoriasTab({ data, period }: Props) {
   }, [open, side, data.gastos, data.entradas])
 
   const stackTotal = side === "saidas" ? saidasTotal : entradasTotal
-  const topLegend = rows.slice(0, 3)
-
-  if (data.status === "loading") {
-    return <p className="status-line">A carregar categorias…</p>
-  }
 
   return (
-    <div className="categorias-rich">
+    <div className="categorias-table">
       <div className="underline-tabs" role="tablist">
         <button
           type="button"
@@ -119,54 +109,6 @@ export function CategoriasTab({ data, period }: Props) {
             {formatCount(data.entradas.length)}
           </span>
         </button>
-      </div>
-
-      <div className="cat-hero stacked">
-        <div>
-          <span className="kpi-label">
-            Total {side === "saidas" ? "saídas" : "entradas"}
-          </span>
-          <p
-            className={
-              side === "entradas"
-                ? "cat-hero-value good-text"
-                : "cat-hero-value data-text"
-            }
-          >
-            {formatEuro(stackTotal)}
-          </p>
-        </div>
-        <div className="cat-stack full" aria-hidden>
-          {rows.slice(0, 8).map((b) => {
-            const share = stackTotal > 0 ? b.total / stackTotal : 0
-            const over =
-              side === "saidas" && Number.isFinite(b.ratio) && b.ratio > 1
-            return (
-              <div
-                key={b.name}
-                className={
-                  over
-                    ? "stack-seg over"
-                    : side === "entradas"
-                      ? "stack-seg in"
-                      : "stack-seg"
-                }
-                style={{ flexGrow: Math.max(share, 0.02) }}
-                title={b.name}
-              />
-            )
-          })}
-        </div>
-        {topLegend.length > 0 ? (
-          <p className="stack-legend mono">
-            {topLegend.map((b, i) => (
-              <span key={b.name}>
-                {i > 0 ? " · " : null}
-                {b.name}
-              </span>
-            ))}
-          </p>
-        ) : null}
       </div>
 
       <div className="prose-table-wrap">

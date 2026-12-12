@@ -9,7 +9,7 @@ worker.customBlock("financeAnalytics", {
   output: "dist",
   name: "Finance analytics",
   description:
-    "Resumo e categorias de entradas/saídas com filtro de período (mês, trimestre, ano, intervalo).",
+    "Resumo de entradas/saídas com filtro de período (mês, trimestre, ano, intervalo).",
   slashCommand: "finance-analytics",
   version: 1,
   dataSources: {
@@ -41,6 +41,15 @@ worker.customBlock("financeAnalytics", {
         objectivoMensal: { name: "Objectivo Mensal", type: "number" },
       },
     },
+    meses: {
+      name: "Meses",
+      description: "Linhas mensais com Data e Orçamento global.",
+      properties: {
+        mes: { name: "Mês", type: "title" },
+        data: { name: "Data", type: "date" },
+        orcamento: { name: "Orçamento", type: "number" },
+      },
+    },
   },
   pages: {},
   grants: [
@@ -50,7 +59,12 @@ worker.customBlock("financeAnalytics", {
         "data_source:gastos",
         "data_source:entradas",
         "data_source:categorias",
+        "data_source:meses",
       ],
+    },
+    {
+      action: "page.update",
+      resource: ["data_source:categorias", "data_source:meses"],
     },
   ],
 })

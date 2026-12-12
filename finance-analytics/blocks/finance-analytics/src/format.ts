@@ -3,12 +3,37 @@ const pct = new Intl.NumberFormat("pt-PT", {
   maximumFractionDigits: 1,
 })
 
+/** Absolute pt-PT currency without sign ("2.028,52 €"). */
+export function formatEuroAbs(value: number): string {
+  const [intPart, frac] = Math.abs(value).toFixed(2).split(".")
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+  return `${grouped},${frac} €`
+}
+
 /** pt-PT currency with forced thousands grouping ("5.567,45 €"). */
 export function formatEuro(value: number): string {
   const sign = value < 0 ? "−" : ""
-  const [intPart, frac] = Math.abs(value).toFixed(2).split(".")
-  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".")
-  return `${sign}${grouped},${frac} €`
+  return `${sign}${formatEuroAbs(value)}`
+}
+
+/**
+ * Parse pt-PT / loose decimal input ("1.250,50" → 1250.5).
+ * Returns null for empty/invalid.
+ */
+export function parseEuroInput(raw: string): number | null {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  let s = trimmed.replace(/\s/g, "").replace(/€/g, "")
+  // Dot as thousands, comma as decimal (pt-PT)
+  if (s.includes(",") && s.includes(".")) {
+    s = s.replace(/\./g, "").replace(",", ".")
+  } else if (s.includes(",")) {
+    s = s.replace(",", ".")
+  }
+  // Allow plain "1250.5"
+  const n = Number(s)
+  if (!Number.isFinite(n)) return null
+  return n
 }
 
 export function formatPercent(ratio: number): string {

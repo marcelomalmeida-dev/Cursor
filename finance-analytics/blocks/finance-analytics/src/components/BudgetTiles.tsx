@@ -18,13 +18,23 @@ import {
 } from "../period"
 import type { MoneyRow, PeriodState } from "../types"
 import { aggregateByLabel } from "../usePeriodData"
-import { goalForPeriod } from "../useCategoryGoals"
+import {
+  goalForPeriod,
+  type CategoryGoalRow,
+} from "../useCategoryGoals"
 import { useChartSize } from "../useChartSize"
+import { GoalField } from "./GoalField"
 import { meterFromRatio, StageMeter } from "./StageMeter"
 
 type Props = {
   gastos: MoneyRow[]
   goalsByName: Map<string, number | null>
+  goalRows: CategoryGoalRow[]
+  canEditGoals: boolean
+  onGoalCommit: (
+    row: CategoryGoalRow,
+    next: number | null,
+  ) => Promise<string | null>
   monthCount: number
   period: PeriodState
   multiMonth?: boolean
@@ -149,6 +159,9 @@ function Chevron({ open }: { open: boolean }) {
 export function BudgetTiles({
   gastos,
   goalsByName,
+  goalRows,
+  canEditGoals,
+  onGoalCommit,
   monthCount,
   period,
   multiMonth = false,
@@ -281,14 +294,14 @@ export function BudgetTiles({
 
               <div className="ledger-body">
                 <h3 className="ledger-title">{r.name}</h3>
-                <p className="ledger-value-row mono">
-                  <span className="ledger-amounts">
+                <p className="ledger-value-row">
+                  <span className="ledger-amounts tile-value">
                     {hasGoal ? (
                       <>
                         <span>{formatEuro(r.total)}</span>
-                        <span className="muted"> / {formatEuro(r.goal!)}</span>
+                        <span className="muted mono"> / {formatEuro(r.goal!)}</span>
                         {over ? (
-                          <span className="bad-text">
+                          <span className="bad-text mono">
                             {" "}
                             +{formatEuro(r.total - r.goal!)}
                           </span>
@@ -298,7 +311,7 @@ export function BudgetTiles({
                       <span>{formatEuro(r.total)}</span>
                     )}
                   </span>
-                  <span className="ledger-mov muted">
+                  <span className="ledger-mov muted mono">
                     {formatCount(r.count)} mov.
                   </span>
                 </p>
@@ -334,19 +347,43 @@ export function BudgetTiles({
             </button>
 
             {isOpen ? (
-              <ul className="cat-mov-list cat-mov-all" id={panelId}>
-                {detailRows.map((m) => (
-                  <li key={m.id}>
-                    <span className="cat-mov-date mono">{m.date}</span>
-                    <span className="cat-mov-desc">
-                      {m.descricao || m.label}
-                    </span>
-                    <span className="cat-mov-val mono">
-                      {formatEuro(m.valor)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <div className="cat-open-panel" id={panelId}>
+                {(() => {
+                  const goalRow = goalRows.find(
+                    (g) =>
+                      g.name.toLocaleLowerCase("pt-PT") ===
+                      r.name.toLocaleLowerCase("pt-PT"),
+                  )
+                  return goalRow ? (
+                    <div className="cat-goal-edit" onClick={(e) => e.stopPropagation()}>
+                      <GoalField
+                        label={`Objetivo mensal de ${r.name}`}
+                        value={goalRow.objectivoMensal}
+                        disabled={!canEditGoals}
+                        onCommit={(next) => onGoalCommit(goalRow, next)}
+                      />
+                      {!canEditGoals ? (
+                        <p className="goals-panel-note muted">
+                          Sem permissão para editar
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null
+                })()}
+                <ul className="cat-mov-list cat-mov-all">
+                  {detailRows.map((m) => (
+                    <li key={m.id}>
+                      <span className="cat-mov-date mono">{m.date}</span>
+                      <span className="cat-mov-desc">
+                        {m.descricao || m.label}
+                      </span>
+                      <span className="cat-mov-val mono">
+                        {formatEuro(m.valor)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
           </article>
         )

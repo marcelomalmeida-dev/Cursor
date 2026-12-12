@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { NotionRichTextItem } from "@notionhq/custom-blocks"
 import {
   NotionDataSource,
   type DataSourceQuerySnapshot,
 } from "@notionhq/custom-blocks/data-sources"
+import type { NotionPage } from "@notionhq/custom-blocks/pages"
 
 const CATEGORIAS = NotionDataSource.fromKey("categorias")
 const ROW_LIMIT = 100
 
-export type CategoryGoal = {
+export type CategoryGoalRow = {
   name: string
   /** Monthly objective in EUR; null if unset */
   objectivoMensal: number | null
+  page: NotionPage
 }
 
 function readText(segments: NotionRichTextItem[] | undefined): string {
@@ -64,16 +66,42 @@ function onceAll(): Promise<DataSourceQuerySnapshot> {
   })
 }
 
-/** Map of lowercase category name → monthly objective. */
+/** Map of lowercase category name → monthly objective + page refs. */
 export function useCategoryGoals(): {
   byName: Map<string, number | null>
+  rows: CategoryGoalRow[]
   status: "loading" | "ready" | "error"
+  canEdit: boolean
+  setCanEdit: (v: boolean) => void
+  refresh: () => void
+  updateLocal: (name: string, value: number | null) => void
 } {
   const [byName, setByName] = useState<Map<string, number | null>>(
     () => new Map(),
   )
+  const [rows, setRows] = useState<CategoryGoalRow[]>([])
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
+  const [canEdit, setCanEdit] = useState(true)
+  const [tick, setTick] = useState(0)
   const gen = useRef(0)
+
+  const refresh = useCallback(() => setTick((t) => t + 1), [])
+
+  const updateLocal = useCallback((name: string, value: number | null) => {
+    const key = name.toLocaleLowerCase("pt-PT")
+    setByName((prev) => {
+      const next = new Map(prev)
+      next.set(key, value)
+      return next
+    })
+    setRows((prev) =>
+      prev.map((r) =>
+        r.name.toLocaleLowerCase("pt-PT") === key
+          ? { ...r, objectivoMensal: value }
+          : r,
+      ),
+    )
+  }, [])
 
   useEffect(() => {
     const my = ++gen.current
@@ -86,6 +114,7 @@ export function useCategoryGoals(): {
           return
         }
         const map = new Map<string, number | null>()
+        const list: CategoryGoalRow[] = []
         for (const item of snap.items) {
           const nome = item.data.getPropertyByKey("nome")
           const name =
@@ -99,17 +128,28 @@ export function useCategoryGoals(): {
               ? obj.number
               : null
           map.set(name.toLocaleLowerCase("pt-PT"), value)
+          list.push({ name, objectivoMensal: value, page: item.page })
         }
+        list.sort((a, b) => a.name.localeCompare(b.name, "pt-PT"))
         setByName(map)
+        setRows(list)
         setStatus("ready")
       })
       .catch(() => {
         if (gen.current !== my) return
         setStatus("error")
       })
-  }, [])
+  }, [tick])
 
-  return { byName, status }
+  return {
+    byName,
+    rows,
+    status,
+    canEdit,
+    setCanEdit,
+    refresh,
+    updateLocal,
+  }
 }
 
 export function goalForPeriod(
