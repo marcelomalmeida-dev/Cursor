@@ -88,7 +88,7 @@ export function App() {
         </aside>
 
         <div className="main">
-          <ResumoTab data={data} period={period} onPeriodChange={setPeriod} />
+          <ResumoTab data={data} period={period} />
         </div>
       </div>
 

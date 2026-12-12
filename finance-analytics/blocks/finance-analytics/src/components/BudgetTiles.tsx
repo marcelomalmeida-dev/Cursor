@@ -1,10 +1,8 @@
 import { useId, useMemo, useState } from "react"
 import type { NotionPage } from "@notionhq/custom-blocks/pages"
 import { crisp, roundedTopBar } from "../chartScale"
-import { formatCount, formatEuro } from "../format"
+import { formatCount, formatEuro, formatEuroWhole } from "../format"
 import {
-  goalBarWidths,
-  statusDotClass,
   statusLabel,
   statusRank,
   type GoalLed,
@@ -26,7 +24,6 @@ import {
 import { useChartSize } from "../useChartSize"
 import { GoalField } from "./GoalField"
 import { NewExpenseForm } from "./NewExpenseForm"
-import { meterFromRatio, StageMeter } from "./StageMeter"
 
 type Props = {
   gastos: MoneyRow[]
@@ -43,6 +40,10 @@ type Props = {
   /** 12-month averages for categories without a goal. */
   unbudgetedAvgByName?: Map<string, number>
   monthPagesByKey: Map<string, { page: NotionPage }>
+  /** Account options, most used first. */
+  contaOptions: string[]
+  /** Most used account per category in the last 3 months. */
+  usualContaByCategory: Map<string, string>
 }
 
 function shortMovDate(date: string): string {
@@ -180,6 +181,8 @@ export function BudgetTiles({
   multiMonth = false,
   unbudgetedAvgByName,
   monthPagesByKey,
+  contaOptions,
+  usualContaByCategory,
 }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const [editingGoal, setEditingGoal] = useState<string | null>(null)
@@ -254,15 +257,6 @@ export function BudgetTiles({
     unbudgetedAvgByName,
   ])
 
-  const maxRatio = useMemo(
-    () =>
-      rows.reduce(
-        (m, r) => (Number.isFinite(r.ratio) && r.ratio > m ? r.ratio : m),
-        1,
-      ),
-    [rows],
-  )
-
   const detailRows = useMemo(() => {
     if (!open) return []
     return allGastos
@@ -278,28 +272,18 @@ export function BudgetTiles({
   }
 
   return (
-    <div className="tile-grid">
+    <div className="tile-grid cat-grid">
       {rows.map((r) => {
-        const hasGoal = r.goal != null
-        const { fill, excess } =
-          hasGoal && Number.isFinite(r.ratio) && !multiMonth
-            ? goalBarWidths(r.ratio, maxRatio)
-            : { fill: 0, excess: 0 }
-        const meter =
-          hasGoal && Number.isFinite(r.ratio) ? meterFromRatio(r.ratio) : null
-        const over = r.led === "over"
-        const near = r.led === "mid"
+        const hasGoal = r.goal != null && r.goal > 0
+        const ratio = Number.isFinite(r.ratio) ? r.ratio : 0
+        const fillPct = hasGoal ? Math.min(1, ratio) * 100 : 0
+        const over = hasGoal && ratio > 1
         const isOpen = open === r.name
         const panelId = `${listId}-${r.name.replace(/\s+/g, "-")}`
-        const borderClass = over
-          ? "is-matched"
-          : near
-            ? "is-near"
-            : ""
         return (
           <article
             key={r.name}
-            className={`ledger-card tile-slots${borderClass ? ` ${borderClass}` : ""}${isOpen ? " open" : ""}`}
+            className={`ledger-card cat-tile${over ? " is-matched" : ""}${isOpen ? " open" : ""}`}
           >
             <button
               type="button"
@@ -308,88 +292,56 @@ export function BudgetTiles({
               aria-controls={panelId}
               onClick={() => setOpen(isOpen ? null : r.name)}
             >
-              <header className="ledger-spec tile-slot-head">
+              <header className="ledger-spec">
                 <span className="spec-left">
                   <h3 className="ledger-title in-spec">{r.name}</h3>
                 </span>
-                <span className="spec-right mono">
-                  {meter && !multiMonth ? (
-                    <StageMeter filled={meter.filled} tone={meter.tone} />
+                <span className="spec-right">
+                  {hasGoal ? (
+                    <span
+                      className={`cat-pct mono ${over ? "bad-text" : "muted"}`}
+                      title={`${Math.round(ratio * 100)}% do objetivo`}
+                    >
+                      {Math.round(ratio * 100)}%
+                    </span>
                   ) : null}
                   <Chevron open={isOpen} />
                 </span>
               </header>
 
-              <div className="ledger-body">
-                <p className="ledger-value-row">
-                  <span className="ledger-amounts tile-value mono">
-                    {hasGoal ? (
-                      <>
-                        <span className="tile-spent">{formatEuro(r.total)}</span>
-                        <span className="muted"> / {formatEuro(r.goal!)}</span>
-                        {over ? (
-                          <span className="bad-text">
-                            {" "}
-                            +{formatEuro(r.total - r.goal!)}
-                          </span>
-                        ) : null}
-                      </>
-                    ) : (
-                      <span className="tile-spent">{formatEuro(r.total)}</span>
-                    )}
-                  </span>
-                  <span className="ledger-mov muted mono">
-                    {formatCount(r.count)} mov.
-                  </span>
-                </p>
-
-                <div className="tile-status-bar">
+              <div className="ledger-body cat-body">
+                <p className="cat-value mono">{formatEuro(r.total)}</p>
+                <div
+                  className={hasGoal ? "cat-bar" : "cat-bar is-empty"}
+                  aria-hidden
+                >
                   {hasGoal ? (
-                    <span className={`status-label mono status-${r.status.tone}`}>
-                      {r.status.tone !== "muted" ? (
-                        <i
-                          className={`wp-dot ${statusDotClass(r.status.tone)}`}
-                          aria-hidden
-                        />
+                    <span
+                      className={over ? "cat-fill is-bad" : "cat-fill"}
+                      style={{ width: `${fillPct}%` }}
+                    />
+                  ) : null}
+                </div>
+                <p className="cat-meta mono muted">
+                  {hasGoal ? (
+                    <>
+                      de {formatEuroWhole(r.goal!)} · {formatCount(r.count)} mov.
+                      {over ? (
+                        <span className="bad-text">
+                          {" "}· +{formatEuroWhole(r.total - r.goal!)}
+                        </span>
                       ) : null}
-                      {r.status.text}
-                    </span>
+                    </>
                   ) : (
-                    <span className="status-label mono status-muted">
+                    <>
                       sem objetivo
                       {r.unbudgetedAvg != null && r.unbudgetedAvg > 0
-                        ? ` · média 12 meses ~${formatEuro(r.unbudgetedAvg)}`
+                        ? ` · ~${formatEuroWhole(r.unbudgetedAvg)}/mês`
                         : ""}
-                    </span>
+                      {` · ${formatCount(r.count)} mov.`}
+                    </>
                   )}
-                  <div className="tile-slot-progress">
-                    {multiMonth && hasGoal ? (
-                      <MiniCols byMonth={r.byMonth} monthlyGoal={r.monthly} />
-                    ) : hasGoal ? (
-                      <div className="goal-track" aria-hidden>
-                        <div
-                          className="goal-fill"
-                          style={{ width: `${fill}%` }}
-                        />
-                        {excess > 0 ? (
-                          <div
-                            className="goal-excess"
-                            style={{ left: "80%", width: `${excess}%` }}
-                          />
-                        ) : null}
-                        <span className="goal-marker" />
-                      </div>
-                    ) : (
-                      <div className="tile-slot-foot" />
-                    )}
-                  </div>
-                </div>
-
-                {r.secondary ? (
-                  <p className="tile-secondary mono muted">{r.secondary}</p>
-                ) : (
-                  <div className="tile-slot-foot" />
-                )}
+                </p>
               </div>
             </button>
 
@@ -408,6 +360,8 @@ export function BudgetTiles({
                         categoryName={r.name}
                         categoryPage={goalRow?.page ?? null}
                         period={period}
+                        contaOptions={contaOptions}
+                        categoryUsualConta={usualContaByCategory.get(r.name) ?? null}
                         disabled={!canInsert}
                         monthPageForDate={(date) =>
                           monthPagesByKey.get(date.slice(0, 7))?.page ?? null
@@ -421,11 +375,22 @@ export function BudgetTiles({
                               valor: row.valor,
                               label: row.label,
                               descricao: row.descricao,
+                              conta: row.conta,
                             },
                             ...prev,
                           ])
                         }
                       />
+                      {multiMonth && r.goal != null && r.goal > 0 ? (
+                        <div className="cat-months">
+                          <MiniCols byMonth={r.byMonth} monthlyGoal={r.monthly} />
+                          {r.secondary ? (
+                            <p className="cat-months-note mono muted">
+                              {r.secondary}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : null}
                       <ul className="cat-mov-list cat-mov-all">
                         {detailRows.map((m) => (
                           <li key={m.id}>

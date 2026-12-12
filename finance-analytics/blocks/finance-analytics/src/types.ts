@@ -47,6 +47,8 @@ export type MoneyRow = {
   valor: number
   label: string
   descricao?: string
+  /** "Conta (seleção)" — gastos only */
+  conta?: string
 }
 
 export type Bucket = {

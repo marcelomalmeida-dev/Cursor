@@ -50,3 +50,10 @@ export function sum(values: number[]): number {
   for (const v of values) t += v
   return t
 }
+
+/** Euro rounded to whole units, e.g. "8.400 €" (for compact meta lines). */
+export function formatEuroWhole(value: number): string {
+  const n = Math.round(value)
+  const grouped = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+  return `${n < 0 ? "−" : ""}${grouped} €`
+}

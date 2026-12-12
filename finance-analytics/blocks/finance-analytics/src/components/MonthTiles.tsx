@@ -1,7 +1,13 @@
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { resolveMonthBudget } from "../autoBudget"
 import { saldoClass, taxaClass } from "../colors"
-import { formatEuro, formatEuroAbs, formatPercent, sum } from "../format"
+import {
+  formatEuro,
+  formatEuroAbs,
+  formatEuroWhole,
+  formatPercent,
+  sum,
+} from "../format"
 import { monthChunks, resolveRange, todayParts } from "../period"
 import { buildTrendSeries } from "../trend"
 import type { MoneyRow, PeriodState } from "../types"
@@ -16,7 +22,6 @@ type Props = {
   goalsByName: Map<string, number | null>
   monthBudgetsByKey: Map<string, number | null>
   gastosForBudget: MoneyRow[]
-  onOpenMonthTable?: (year: number, month: number) => void
 }
 
 type CatBreak = {
@@ -27,7 +32,33 @@ type CatBreak = {
   over: boolean
 }
 
-const FLIP_VISIBLE = 6
+/** Scroll box with a bottom fade that disappears at the end of the list. */
+function ScrollFade({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const end = useRef<HTMLDivElement>(null)
+  const [atEnd, setAtEnd] = useState(true)
+  useEffect(() => {
+    const root = box.current
+    const target = end.current
+    if (!root || !target || typeof IntersectionObserver === "undefined") return
+    const io = new IntersectionObserver(
+      ([entry]) => setAtEnd(entry.isIntersecting),
+      { root, threshold: 1 },
+    )
+    io.observe(target)
+    return () => io.disconnect()
+  }, [])
+  return (
+    <div
+      className={`flip-scroll${atEnd ? "" : " has-more"}`}
+      ref={box}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {children}
+      <div ref={end} className="flip-scroll-end" aria-hidden />
+    </div>
+  )
+}
 
 export function MonthTiles({
   period,
@@ -36,7 +67,6 @@ export function MonthTiles({
   goalsByName,
   monthBudgetsByKey,
   gastosForBudget,
-  onOpenMonthTable,
 }: Props) {
   const today = todayParts()
   const { months } = useMemo(
@@ -128,15 +158,14 @@ export function MonthTiles({
   }
 
   return (
-    <div className="tile-grid">
+    <div className="tile-grid cat-grid">
       {tiles.map((m) => {
         const budget = m.resolved.budget
         const track = Math.max(budget, m.saidas, 1)
         const fill = budget > 0 ? (Math.min(m.saidas, budget) / track) * 100 : 0
         const excess =
           budget > 0 ? (Math.max(0, m.saidas - budget) / track) * 100 : 0
-        const visible = m.cats.slice(0, FLIP_VISIBLE)
-        const hidden = Math.max(0, m.cats.length - visible.length)
+        const visible = m.cats
         const showSep =
           m.firstOverIdx > 0 &&
           m.firstOverIdx < visible.length &&
@@ -176,9 +205,7 @@ export function MonthTiles({
                   <div className="tile-slot-progress month-budget-block">
                     <div className="month-budget-row">
                       <span className="muted">
-                        saídas{" "}
-                        <span className="mono">{formatEuro(m.saidas)}</span>
-                        {" de "}
+                        orçamento{" "}
                         <span className="mono">{formatEuro(budget)}</span>
                         <span className="month-budget-mode mono muted">
                           {" "}
@@ -234,17 +261,20 @@ export function MonthTiles({
               <>
                 <header className="ledger-spec tile-slot-head">
                   <span className="spec-left mono">{m.head} · categorias</span>
+                  <span className="spec-right mono muted flip-back-hint">
+                    ↺ voltar
+                  </span>
                 </header>
                 <div className="ledger-body flip-back-body">
                   {m.cats.length === 0 ? (
                     <p className="empty">Sem categorias.</p>
                   ) : (
                     <>
+                      <ScrollFade>
                       <div className="flip-cat-table" role="table">
                         <div className="flip-cat-head" role="row">
                           <span>Categoria</span>
                           <span>Gasto</span>
-                          <span>Objetivo</span>
                           <span>%</span>
                         </div>
                         {visible.map((c, i) => {
@@ -262,12 +292,16 @@ export function MonthTiles({
                             <div key={c.name}>
                               {sep ? <div className="flip-cat-sep" /> : null}
                               <div className="flip-cat-row" role="row">
-                                <span className="flip-cat-name">{c.name}</span>
-                                <span className="flip-cat-spent mono">
-                                  {formatEuro(c.spent)}
+                                <span className="flip-cat-name">
+                                  <span className="flip-cat-label">{c.name}</span>
+                                  <span className="flip-cat-goal mono muted">
+                                    {c.goal != null
+                                      ? `objetivo ${formatEuroWhole(c.goal)}`
+                                      : "sem objetivo"}
+                                  </span>
                                 </span>
-                                <span className="flip-cat-goal mono muted">
-                                  {c.goal != null ? formatEuro(c.goal) : "—"}
+                                <span className="flip-cat-spent mono">
+                                  {formatEuroWhole(c.spent)}
                                 </span>
                                 <span className="flip-cat-pct">
                                   {pct != null ? (
@@ -302,18 +336,7 @@ export function MonthTiles({
                           )
                         })}
                       </div>
-                      {hidden > 0 ? (
-                        <button
-                          type="button"
-                          className="flip-more mono muted"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            onOpenMonthTable?.(m.year, m.month)
-                          }}
-                        >
-                          +{hidden} categorias · ver tabela
-                        </button>
-                      ) : null}
+                      </ScrollFade>
                       <p className="flip-foot mono">
                         {formatEuro(m.saidas)} / {formatEuro(budget)}
                       </p>

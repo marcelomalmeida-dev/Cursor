@@ -21,6 +21,7 @@ worker.customBlock("financeAnalytics", {
         valor: { name: "Valor", type: "number" },
         data: { name: "Data", type: "date" },
         categoria: { name: "Categoria", type: "select" },
+        conta: { name: "Conta (seleção)", type: "select" },
         categoriaRel: { name: "Categorias", type: "relation" },
         mes: { name: "Mês", type: "relation" },
       },
@@ -66,7 +67,11 @@ worker.customBlock("financeAnalytics", {
     },
     {
       action: "page.update",
-      resource: ["data_source:categorias", "data_source:meses"],
+      resource: [
+        "data_source:categorias",
+        "data_source:meses",
+        "data_source:gastos",
+      ],
     },
     {
       action: "page.insert",

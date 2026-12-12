@@ -1,10 +1,10 @@
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo, useState, type KeyboardEvent } from "react"
 import type { NotionPage } from "@notionhq/custom-blocks/pages"
 import {
   resolveMonthBudget,
   unbudgetedCategoryAvgs,
 } from "../autoBudget"
-import { monthChunks, resolveRange } from "../period"
+import { monthChunks, resolveRange, todayParts, ymd } from "../period"
 import { monthCountInRange } from "../trend"
 import type { PeriodData, PeriodState } from "../types"
 import {
@@ -23,21 +23,88 @@ import { TrendChart } from "./TrendChart"
 type Props = {
   data: PeriodData
   period: PeriodState
-  onPeriodChange?: (next: PeriodState) => void
 }
 
-type CatView = "tiles" | "table"
+type CatView = "cards" | "table"
 
 function loadCatView(): CatView {
   try {
     const v = localStorage.getItem("fa:cat-view")
-    return v === "table" ? "table" : "tiles"
+    return v === "table" ? "table" : "cards"
   } catch {
-    return "tiles"
+    return "cards"
   }
 }
 
-export function ResumoTab({ data, period, onPeriodChange }: Props) {
+const VIEW_OPTIONS: { id: CatView; label: string }[] = [
+  { id: "cards", label: "Cartões" },
+  { id: "table", label: "Tabela" },
+]
+
+function ViewIcon({ id }: { id: CatView }) {
+  return id === "cards" ? (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <rect x="1.5" y="1.5" width="4.5" height="4.5" rx="1" />
+      <rect x="8" y="1.5" width="4.5" height="4.5" rx="1" />
+      <rect x="1.5" y="8" width="4.5" height="4.5" rx="1" />
+      <rect x="8" y="8" width="4.5" height="4.5" rx="1" />
+    </svg>
+  ) : (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <path d="M1.5 3.5h11M1.5 7h11M1.5 10.5h11" />
+    </svg>
+  )
+}
+
+function ViewSwitch({
+  value,
+  onChange,
+}: {
+  value: CatView
+  onChange: (v: CatView) => void
+}) {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
+    e.preventDefault()
+    const i = VIEW_OPTIONS.findIndex((o) => o.id === value)
+    const next =
+      VIEW_OPTIONS[(i + (e.key === "ArrowRight" ? 1 : -1) + VIEW_OPTIONS.length) % VIEW_OPTIONS.length]
+    onChange(next.id)
+    const el = (e.currentTarget as HTMLElement).querySelector<HTMLButtonElement>(
+      `[data-view="${next.id}"]`,
+    )
+    el?.focus()
+  }
+  return (
+    <div
+      className="seg-switch"
+      role="radiogroup"
+      aria-label="Ver categorias como"
+      onKeyDown={onKey}
+    >
+      {VIEW_OPTIONS.map((o) => {
+        const active = o.id === value
+        return (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            data-view={o.id}
+            aria-checked={active}
+            tabIndex={active ? 0 : -1}
+            className={active ? "seg-opt active" : "seg-opt"}
+            onClick={() => onChange(o.id)}
+          >
+            <ViewIcon id={o.id} />
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function ResumoTab({ data, period }: Props) {
   const goals = useCategoryGoals()
   const months = useMonthBudgets()
   const lookback = useLookbackGastos(period)
@@ -48,9 +115,34 @@ export function ResumoTab({ data, period, onPeriodChange }: Props) {
   const [catView, setCatView] = useState<CatView>(loadCatView)
 
   const gastosForBudget = useMemo(
-    () => [...lookback, ...data.gastos],
-    [lookback, data.gastos],
+    () => [...lookback.rows, ...data.gastos],
+    [lookback.rows, data.gastos],
   )
+
+  const contaInfo = useMemo(() => {
+    const counts = new Map<string, number>()
+    const recentByCat = new Map<string, Map<string, number>>()
+    const t = todayParts()
+    const cutoff = ymd(t.month <= 3 ? t.year - 1 : t.year, ((t.month + 8) % 12) + 1, 1)
+    for (const r of gastosForBudget) {
+      if (!r.conta) continue
+      counts.set(r.conta, (counts.get(r.conta) ?? 0) + 1)
+      if (r.date >= cutoff) {
+        const m = recentByCat.get(r.label) ?? new Map<string, number>()
+        m.set(r.conta, (m.get(r.conta) ?? 0) + 1)
+        recentByCat.set(r.label, m)
+      }
+    }
+    const options = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([k]) => k)
+    const usual = new Map<string, string>()
+    for (const [cat, m] of recentByCat) {
+      const top = [...m.entries()].sort((a, b) => b[1] - a[1])[0]
+      if (top) usual.set(cat, top[0])
+    }
+    return { options, usual }
+  }, [gastosForBudget])
 
   const budgetInfo = useMemo(() => {
     let budget = 0
@@ -85,20 +177,6 @@ export function ResumoTab({ data, period, onPeriodChange }: Props) {
       /* ignore */
     }
   }
-
-  const onOpenMonthTable = useCallback(
-    (year: number, month: number) => {
-      onPeriodChange?.({
-        mode: "month",
-        year,
-        month,
-        customStart: period.customStart,
-        customEnd: period.customEnd,
-      })
-      setView("table")
-    },
-    [onPeriodChange, period.customStart, period.customEnd],
-  )
 
   const onGoalCommit = useCallback(
     async (row: CategoryGoalRow, next: number | null) => {
@@ -164,6 +242,7 @@ export function ResumoTab({ data, period, onPeriodChange }: Props) {
         canEditMonthBudget={months.canEdit}
         onMonthBudgetCommit={onMonthBudgetCommit}
         gastosForBudget={gastosForBudget}
+        lookbackStatus={lookback.status}
       />
 
       {multi ? (
@@ -185,7 +264,6 @@ export function ResumoTab({ data, period, onPeriodChange }: Props) {
             goalsByName={goals.byName}
             monthBudgetsByKey={months.byKey}
             gastosForBudget={gastosForBudget}
-            onOpenMonthTable={onOpenMonthTable}
           />
         </section>
       ) : null}
@@ -204,26 +282,9 @@ export function ResumoTab({ data, period, onPeriodChange }: Props) {
                 : "Categorias por % do objetivo."}
             </p>
           </div>
-          <div className="view-toggle" role="tablist" aria-label="Vista">
-            <button
-              type="button"
-              className={catView === "tiles" ? "vt active" : "vt"}
-              aria-selected={catView === "tiles"}
-              onClick={() => setView("tiles")}
-            >
-              Tiles
-            </button>
-            <button
-              type="button"
-              className={catView === "table" ? "vt active" : "vt"}
-              aria-selected={catView === "table"}
-              onClick={() => setView("table")}
-            >
-              Tabela
-            </button>
-          </div>
+          <ViewSwitch value={catView} onChange={setView} />
         </header>
-        {catView === "tiles" ? (
+        {catView === "cards" ? (
           <BudgetTiles
             gastos={data.gastos}
             goalsByName={goals.byName}
@@ -235,6 +296,8 @@ export function ResumoTab({ data, period, onPeriodChange }: Props) {
             multiMonth={multi}
             unbudgetedAvgByName={unbudgetedAvgByName}
             monthPagesByKey={months.rows}
+            contaOptions={contaInfo.options}
+            usualContaByCategory={contaInfo.usual}
           />
         ) : (
           <CategoriasTable
@@ -275,9 +338,8 @@ export function ResumoTab({ data, period, onPeriodChange }: Props) {
 
       {data.status === "partial" || data.hasMore ? (
         <p className="warn">
-          Alguns dados podem estar incompletos
-          {data.hasMore ? " (limite de 999 linhas por consulta)" : ""}.
-          {data.errorMessage ? ` ${data.errorMessage}` : ""}.
+          Alguns meses não carregaram por completo. Recarrega a página.
+          {data.errorMessage ? ` (${data.errorMessage})` : ""}
         </p>
       ) : null}
       {data.status === "error" ? (

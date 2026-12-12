@@ -5,7 +5,13 @@ import {
   resolveMonthBudget,
 } from "../autoBudget"
 import { saldoClass, taxaClass } from "../colors"
-import { formatEuro, formatEuroAbs, formatPercent, sum } from "../format"
+import {
+  formatEuro,
+  formatEuroAbs,
+  formatEuroWhole,
+  formatPercent,
+  sum,
+} from "../format"
 import {
   daysInMonth,
   MONTHS_PT_LONG,
@@ -47,6 +53,8 @@ type Props = {
   ) => Promise<string | null>
   /** Period + lookback gastos for autoBudget / pace. */
   gastosForBudget: MoneyRow[]
+  /** Lookback query state; the auto budget is unknown while loading. */
+  lookbackStatus: "loading" | "ready" | "partial"
 }
 
 function dayCount(start: string, endExclusive: string): number {
@@ -73,7 +81,9 @@ export function MonthSpotCard({
   canEditMonthBudget,
   onMonthBudgetCommit,
   gastosForBudget,
+  lookbackStatus,
 }: Props) {
+  const calculating = lookbackStatus === "loading"
   const [editing, setEditing] = useState(false)
   const range = resolveRange(period)
   const label = rangeLabel(period, range)
@@ -184,8 +194,6 @@ export function MonthSpotCard({
     inProgress && budget > 0
       ? Math.min(100, (paceTarget / budget) * 100)
       : null
-  const showRitmoLabel =
-    markerPct != null && markerPct >= 8 && markerPct <= 92
 
   const headLeft = multi
     ? `${label} · ${chunks.length} meses`
@@ -238,6 +246,9 @@ export function MonthSpotCard({
     budgetInfo.unbudgetedIncl > 0
       ? `inclui ~${formatEuro(budgetInfo.unbudgetedIncl)} sem objetivo`
       : null,
+    lookbackStatus === "partial"
+      ? "média calculada com dados incompletos"
+      : null,
   ]
     .filter(Boolean)
     .join(" · ")
@@ -271,24 +282,22 @@ export function MonthSpotCard({
           <p className={`spot-saldo ${saldoClass(saldo)}`}>
             {formatEuro(saldo)}
           </p>
-          <p className="spot-proof">
-            <span>
-              entradas{" "}
-              <span className="good-text mono">{formatEuro(inTotal)}</span>
-            </span>
-            <span className="sep">·</span>
-            <span>
-              saídas{" "}
-              <span className="data-text mono">{formatEuro(outTotal)}</span>
-            </span>
-            <span className="sep">·</span>
-            <span>
-              poupança{" "}
-              <span className={`mono ${taxaClass(taxa)}`}>
+          <dl className="spot-stats">
+            <div>
+              <dt>Entradas</dt>
+              <dd className="mono good-text">{formatEuro(inTotal)}</dd>
+            </div>
+            <div>
+              <dt>Saídas</dt>
+              <dd className="mono">{formatEuro(outTotal)}</dd>
+            </div>
+            <div>
+              <dt>Poupança</dt>
+              <dd className={`mono ${taxaClass(taxa)}`}>
                 {formatPercent(taxa)}
-              </span>
-            </span>
-          </p>
+              </dd>
+            </div>
+          </dl>
         </div>
 
         {budget > 0 || sumMonthlyGoals(goalsByName) > 0 || editing ? (
@@ -314,22 +323,32 @@ export function MonthSpotCard({
             </div>
             <p
               className={`spot-avail-value ${
-                available < 0 ? "bad-text" : onPace ? "good-text" : ""
+                calculating
+                  ? "muted"
+                  : available < 0
+                    ? "bad-text"
+                    : onPace
+                      ? "good-text"
+                      : ""
               }`}
-              title={metaBudgetLine}
+              title={calculating ? undefined : metaBudgetLine}
             >
-              {available < 0 && inProgress
-                ? formatEuroAbs(available)
-                : formatEuro(available)}
+              {calculating
+                ? "—"
+                : available < 0 && inProgress
+                  ? formatEuroAbs(available)
+                  : formatEuro(available)}
             </p>
-            {inProgress ? (
+            {calculating ? (
+              <p className="spot-meta-1 mono muted">a calcular…</p>
+            ) : inProgress ? (
               abovePace > 0 ? (
                 <p className="spot-meta-1 bad-text mono">
-                  {Math.round(abovePace)} € acima do ritmo
+                  {formatEuroWhole(abovePace)} acima do ritmo
                 </p>
               ) : available > 0 ? (
                 <p className="spot-meta-1 mono muted">
-                  ≈ {Math.round(perDay)} €/dia · {daysLeft}{" "}
+                  ≈ {formatEuroWhole(perDay)}/dia · {daysLeft}{" "}
                   {daysLeft === 1 ? "dia" : "dias"}
                 </p>
               ) : (
@@ -342,7 +361,7 @@ export function MonthSpotCard({
                 {formatEuro(outTotal)} de {formatEuro(budget)}
               </p>
             )}
-            <div className="budget-bar">
+            <div className="budget-bar" hidden={calculating}>
               <div className="budget-track">
                 {fillPct > 0 ? (
                   <span
@@ -363,14 +382,6 @@ export function MonthSpotCard({
               </div>
               <div className="budget-bar-legend mono muted">
                 <span>{formatEuro(outTotal)} gastos</span>
-                {showRitmoLabel && markerPct != null ? (
-                  <span
-                    className="budget-ritmo-label"
-                    style={{ left: `${markerPct}%` }}
-                  >
-                    ritmo
-                  </span>
-                ) : null}
                 <span>{formatEuro(budget)} orçamento</span>
               </div>
             </div>

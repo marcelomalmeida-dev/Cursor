@@ -252,3 +252,17 @@ export function persistState(
     // ignore quota / private mode
   }
 }
+
+/** One calendar-month range per YYYY-MM key, contiguous and in order. */
+export function monthRangesFor(keys: string[]): DateRange[] {
+  return keys.map((key) => {
+    const [y, m] = key.split("-").map(Number)
+    const ny = m === 12 ? y + 1 : y
+    const nm = m === 12 ? 1 : m + 1
+    return {
+      start: `${key}-01`,
+      endExclusive: `${ny}-${String(nm).padStart(2, "0")}-01`,
+    }
+  })
+}
+
