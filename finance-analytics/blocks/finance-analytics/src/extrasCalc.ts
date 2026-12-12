@@ -1,6 +1,6 @@
 /**
- * Pure maths for the Investimentos, Juros, Contas, Objetivos and Subscrições
- * tabs. No SDK imports so node tests can load it directly.
+ * Pure maths for the Investimentos and Contas tabs (and shared period helpers).
+ * No SDK imports so node tests can load it directly.
  *
  * Formula/rollup columns in Notion only come back as plain text, so every
  * value here is rebuilt from raw number, date, select and relation fields.
@@ -51,19 +51,6 @@ export type Juro = {
   rubrica: string | null
   tipo: string | null
   contaIds: string[]
-}
-
-export type Subscricao = {
-  id: string
-  nome: string
-  valor: number | null
-  ciclo: string | null
-  estado: string | null
-  tipo: string | null
-  proxima: string | null
-  ultimo: string | null
-  precoAnterior: number | null
-  contaId: string | null
 }
 
 /** Notion ids come with or without hyphens depending on the API surface. */
@@ -148,13 +135,13 @@ export type PortfolioTotals = {
   ganhoPct: number
 }
 
-/** Totals over positions in portfolio that have both cost and value. */
+/** Totals over held positions that already have an avaliação in period. */
 export function portfolioTotals(pos: Position[]): PortfolioTotals {
   let investido = 0
   let valor = 0
   let count = 0
   for (const p of pos) {
-    if (!p.emCarteira) continue
+    if (!p.emCarteira || p.valorDate == null) continue
     count++
     if (p.compra == null || p.valor == null) continue
     investido += p.compra
@@ -175,7 +162,7 @@ export type ClassGroup = { classe: string; valor: number; ganho: number; items: 
 export function groupByClasse(pos: Position[]): ClassGroup[] {
   const map = new Map<string, ClassGroup>()
   for (const p of pos) {
-    if (!p.emCarteira) continue
+    if (!p.emCarteira || p.valorDate == null) continue
     const g = map.get(p.classe) ?? { classe: p.classe, valor: 0, ganho: 0, items: [] }
     g.valor += p.valor ?? 0
     g.ganho += p.ganho ?? 0
@@ -214,17 +201,6 @@ export function portfolioByMonth(avals: Avaliacao[], keys: string[]): number[] {
     }
     return total
   })
-}
-
-/** Sum of "Compra" records per month (the Meses "Investido no mês" formula). */
-export function comprasByMonth(avals: Avaliacao[]): Map<string, number> {
-  const out = new Map<string, number>()
-  for (const a of avals) {
-    if (a.tipo !== "Compra") continue
-    const k = monthKeyOf(a.date)
-    out.set(k, (out.get(k) ?? 0) + a.valor)
-  }
-  return out
 }
 
 /**
@@ -319,33 +295,6 @@ export function rubricaTotals(snaps: Map<string, ContaSnapshot>): Map<string, nu
   return out
 }
 
-/**
- * Património per month: for each conta, its last snapshot within or before
- * the month (carried forward), summed. Months before any record give 0.
- */
-export function patrimonioByMonth(saldos: Saldo[], keys: string[]): number[] {
-  const perConta = new Map<string, Saldo[]>()
-  for (const s of saldos) {
-    const k = normId(s.contaId)
-    if (!k) continue
-    const list = perConta.get(k) ?? []
-    list.push(s)
-    perConta.set(k, list)
-  }
-  return keys.map((key) => {
-    let total = 0
-    for (const list of perConta.values()) {
-      let best: string | null = null
-      for (const s of list) {
-        if (monthKeyOf(s.date) <= key && (!best || s.date > best)) best = s.date
-      }
-      if (!best) continue
-      for (const s of list) if (s.date === best) total += s.valor
-    }
-    return total
-  })
-}
-
 /* ── Juros ───────────────────────────────────────────────────── */
 
 export function jurosLiquidos(j: Juro): number {
@@ -381,53 +330,6 @@ export function jurosByConta(rows: Juro[]): JurosConta[] {
     .sort((a, b) => b.liquido - a.liquido)
 }
 
-/* ── Subscrições ─────────────────────────────────────────────── */
-
-/** Monthly cost per cycle; null when the cycle is Variável or missing. */
-export function custoMensal(valor: number | null, ciclo: string | null): number | null {
-  if (valor == null) return null
-  switch (ciclo) {
-    case "Mensal":
-      return valor
-    case "Semestral":
-      return valor / 6
-    case "Anual":
-      return valor / 12
-    default:
-      return null
-  }
-}
-
-export function isLive(s: Subscricao): boolean {
-  return s.estado !== "Cancelada"
-}
-
-export type SubsTotals = { mensal: number; anual: number; ativas: number; aConfirmar: number; variaveis: number }
-
-export function subsTotals(subs: Subscricao[]): SubsTotals {
-  let mensal = 0
-  let ativas = 0
-  let aConfirmar = 0
-  let variaveis = 0
-  for (const s of subs) {
-    if (!isLive(s)) continue
-    if (s.estado === "A confirmar") aConfirmar++
-    else ativas++
-    const m = custoMensal(s.valor, s.ciclo)
-    if (m == null) variaveis++
-    else mensal += m
-  }
-  return { mensal, anual: mensal * 12, ativas, aConfirmar, variaveis }
-}
-
-/** Live subscriptions renewing within `days` of `today` (inclusive), soonest first. */
-export function upcomingRenewals(subs: Subscricao[], today: string, days: number): Subscricao[] {
-  const limit = addDays(today, days)
-  return subs
-    .filter((s) => isLive(s) && s.proxima && s.proxima >= today && s.proxima <= limit)
-    .sort((a, b) => ((a.proxima ?? "") < (b.proxima ?? "") ? -1 : 1))
-}
-
 export function addDays(ymd: string, days: number): string {
   const [y, m, d] = ymd.split("-").map(Number)
   const dt = new Date(Date.UTC(y, m - 1, d + days))
@@ -438,21 +340,6 @@ export function daysBetween(from: string, to: string): number {
   const a = Date.parse(`${from}T00:00:00Z`)
   const b = Date.parse(`${to}T00:00:00Z`)
   return Math.round((b - a) / 86_400_000)
-}
-
-export type TipoTotal = { tipo: string; mensal: number; count: number }
-
-export function subsByTipo(subs: Subscricao[]): TipoTotal[] {
-  const map = new Map<string, TipoTotal>()
-  for (const s of subs) {
-    if (!isLive(s)) continue
-    const t = s.tipo ?? "Outro"
-    const cur = map.get(t) ?? { tipo: t, mensal: 0, count: 0 }
-    cur.mensal += custoMensal(s.valor, s.ciclo) ?? 0
-    cur.count++
-    map.set(t, cur)
-  }
-  return [...map.values()].sort((a, b) => b.mensal - a.mensal)
 }
 
 /* ── Períodos ────────────────────────────────────────────────── */
@@ -541,89 +428,6 @@ export function sumMap(m: Map<string, number>): number {
   let t = 0
   for (const v of m.values()) t += v
   return t
-}
-
-/* ── Subscrições: previstos vs debitados ────────────────────── */
-
-export type Debito = { date: string; valor: number; subscricaoId: string }
-
-const CYCLE_MONTHS: Record<string, number> = { Mensal: 1, Semestral: 6, Anual: 12, Variável: 1 }
-
-/** Expected charge dates of one subscription inside [start, endExclusive). */
-export function expectedDates(s: Subscricao, r: Range): string[] {
-  const step = CYCLE_MONTHS[s.ciclo ?? ""] ?? 0
-  const anchor = s.proxima ?? s.ultimo
-  if (!step || !anchor) return []
-  const out: string[] = []
-  // anchor + k·step for every k that lands inside the range (no drift on day 31).
-  const [ay, am] = anchor.split("-").map(Number)
-  const [sy, sm] = r.start.split("-").map(Number)
-  const kStart = Math.floor((sy * 12 + sm - (ay * 12 + am)) / step) - 1
-  for (let k = kStart; k < kStart + 400; k++) {
-    const d = addMonthsYmd(anchor, k * step)
-    if (d >= r.endExclusive) break
-    if (d >= r.start) out.push(d)
-  }
-  return out
-}
-
-export type SubStatus = "pago" | "mais-caro" | "em-falta" | "a-renovar" | "sem-previsto"
-
-export type SubPeriod = {
-  sub: Subscricao
-  expected: string[]
-  previsto: number | null
-  debitos: Debito[]
-  pago: number
-  status: SubStatus
-  missing: string[]
-  upcoming: string[]
-}
-
-/**
- * Per live subscription: what the period expected and what was charged.
- * A charge is missing when its date is more than `graceDays` in the past and
- * fewer debits than expected dates have arrived by then.
- */
-export function subsInPeriod(
-  subs: Subscricao[],
-  debitos: Debito[],
-  r: Range,
-  today: string,
-  graceDays = 5,
-): SubPeriod[] {
-  const bySub = new Map<string, Debito[]>()
-  for (const d of debitos) {
-    if (d.date < r.start || d.date >= r.endExclusive) continue
-    const k = normId(d.subscricaoId)
-    const list = bySub.get(k) ?? []
-    list.push(d)
-    bySub.set(k, list)
-  }
-  const cutoff = addDays(today, -graceDays)
-  const out: SubPeriod[] = []
-  for (const s of subs) {
-    const deb = (bySub.get(normId(s.id)) ?? []).sort((a, b) => (a.date < b.date ? -1 : 1))
-    if (!isLive(s) && !deb.length) continue
-    const expected = isLive(s) ? expectedDates(s, r) : []
-    const due = expected.filter((d) => d <= cutoff)
-    const missing = due.slice(deb.length)
-    const upcoming = expected.filter((d) => d > today)
-    const pago = deb.reduce((t, d) => t + d.valor, 0)
-    const fixed = s.ciclo !== "Variável" && s.valor != null
-    const previsto = fixed ? (s.valor as number) * expected.length : null
-    const dearer = fixed && deb.some((d) => d.valor > (s.valor as number) + 0.01)
-    let status: SubStatus
-    if (missing.length) status = "em-falta"
-    else if (dearer) status = "mais-caro"
-    else if (deb.length) status = "pago"
-    else if (upcoming.length) status = "a-renovar"
-    else status = "sem-previsto"
-    if (status === "sem-previsto" && !expected.length) continue
-    out.push({ sub: s, expected, previsto, debitos: deb, pago, status, missing, upcoming })
-  }
-  const order: Record<SubStatus, number> = { "em-falta": 0, "mais-caro": 1, "a-renovar": 2, pago: 3, "sem-previsto": 4 }
-  return out.sort((a, b) => order[a.status] - order[b.status] || b.pago - a.pago)
 }
 
 /* ── A controlar ─────────────────────────────────────────────── */

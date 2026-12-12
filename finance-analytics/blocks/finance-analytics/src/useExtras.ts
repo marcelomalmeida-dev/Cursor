@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { NotionPage } from "@notionhq/custom-blocks/pages"
-import { GASTOS, MAX_IN_FLIGHT, mergeRows, onceQuery, runPool } from "./gastosQuery"
-import { monthChunks } from "./period"
-import type { DateRange, MoneyRow } from "./types"
 import type { NotionRichTextItem } from "@notionhq/custom-blocks"
 import {
   NotionDataSource,
@@ -15,11 +12,10 @@ import type {
   Investimento,
   Juro,
   Saldo,
-  Subscricao,
 } from "./extrasCalc"
 
 /*
- * Loaders for the secondary tabs. Every source here is small (tens to a few
+ * Loaders for Investimentos and Contas. Sources are small (tens to a few
  * hundred rows), so one query per source is enough; date-heavy sources are
  * filtered to a lookback window to stay far below the 999-row cap.
  */
@@ -261,21 +257,6 @@ export function useJuros(): Loaded<Juro> {
   })
 }
 
-export function useSubscricoes(): Loaded<Subscricao> {
-  return useSource("subscricoes", (item) => ({
-    id: pageId(item),
-    nome: title(item, "nome") || "Sem nome",
-    valor: num(item, "valor"),
-    ciclo: sel(item, "ciclo"),
-    estado: sel(item, "estado"),
-    tipo: sel(item, "tipo"),
-    proxima: day(item, "proxima"),
-    ultimo: day(item, "ultimo"),
-    precoAnterior: num(item, "precoAnterior"),
-    contaId: rels(item, "conta")[0] ?? null,
-  }))
-}
-
 export type MesObjetivo = { id: string; key: string; objetivo: number | null; page: NotionPage }
 
 export function useMesesObjetivos(): Loaded<MesObjetivo> & {
@@ -301,33 +282,4 @@ export function useMesesObjetivos(): Loaded<MesObjetivo> & {
     [loaded.rows, overrides],
   )
   return { ...loaded, rows, setLocal }
-}
-
-/** Gastos of an arbitrary range, one query per month (for period comparisons). */
-export function useRangeGastos(range: DateRange): Loaded<MoneyRow> {
-  const [state, setState] = useState<Loaded<MoneyRow>>({ rows: [], status: "loading", hasMore: false })
-  const gen = useRef(0)
-  useEffect(() => {
-    const my = ++gen.current
-    setState((s) => ({ ...s, status: "loading" }))
-    const chunks = monthChunks(range)
-    runPool(
-      chunks.map((c) => () => onceQuery(GASTOS, c)),
-      MAX_IN_FLIGHT,
-      () => {},
-    )
-      .then((snaps) => {
-        if (gen.current !== my) return
-        const merged = mergeRows(snaps, "categoria")
-        setState({
-          rows: merged.rows,
-          status: merged.errors.length ? "error" : "ready",
-          hasMore: merged.hasMore,
-        })
-      })
-      .catch(() => {
-        if (gen.current === my) setState({ rows: [], status: "error", hasMore: false })
-      })
-  }, [range.start, range.endExclusive])
-  return state
 }

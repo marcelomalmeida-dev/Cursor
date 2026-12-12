@@ -2192,7 +2192,7 @@ body {
   padding: 4px 0;
 }
 
-/* ── Separadores extra (Investimentos, Juros, Contas, Objetivos, Subscrições) ── */
+/* ── Separadores extra (Investimentos, Contas) ── */
 
 .view-nav .kind {
   font-size: 14px;
@@ -2330,36 +2330,6 @@ body {
   font-size: 11.5px;
   font-weight: 400;
   color: var(--muted);
-}
-
-/* Horizontal share bars */
-.xbars {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.xbars li {
-  display: grid;
-  grid-template-columns: minmax(120px, 200px) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  font-size: 13px;
-}
-
-.xbars-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.xbars-val {
-  text-align: right;
-  min-width: 84px;
-  white-space: nowrap;
 }
 
 .share-track {
@@ -2544,12 +2514,6 @@ body {
 }
 
 @media (max-width: 860px) {
-
-  .xbars li {
-    grid-template-columns: minmax(90px, 130px) minmax(0, 1fr) auto;
-    gap: 10px;
-  }
-
   .hide-sm {
     display: none;
   }
@@ -2855,54 +2819,6 @@ body {
   background: var(--c);
 }
 
-/* Subscrições */
-.sub-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.sub-line {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-}
-
-.sub-val {
-  text-align: right;
-}
-
-.sub-chip {
-  justify-self: start;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.sub-chip.st-em-falta,
-.sub-chip.st-mais-caro {
-  border-color: color-mix(in srgb, var(--bad) 45%, transparent);
-  color: var(--bad-text);
-}
-
-.sub-chip.st-pago {
-  border-color: color-mix(in srgb, var(--good) 40%, transparent);
-  color: var(--good-text);
-}
-
-.sub-chip.st-a-renovar {
-  border-color: color-mix(in srgb, var(--bright) 35%, transparent);
-  color: var(--text);
-}
-
 @media (max-width: 860px) {
   .patri-grid {
     grid-template-columns: 1fr;
@@ -2911,11 +2827,6 @@ body {
   .cart-search {
     max-width: none;
     margin-left: 0;
-  }
-
-  .sub-line {
-    grid-template-columns: 78px minmax(0, 1fr) auto;
-    gap: 10px;
   }
 }
 
@@ -2943,7 +2854,6 @@ body {
   z-index: 6;
 }
 
-.conta-card { position: relative; }
 .conta-pop {
   position: absolute;
   top: calc(100% + 6px);

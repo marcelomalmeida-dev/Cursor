@@ -9,7 +9,7 @@ worker.customBlock("financeAnalytics", {
   output: "dist",
   name: "Finance analytics",
   description:
-    "Finanças: resumo e orçamento, investimentos, juros, contas, objetivos e subscrições.",
+    "Finanças: resumo e orçamento, investimentos, juros e contas.",
   slashCommand: "finance-analytics",
   version: 1,
   dataSources: {
@@ -24,7 +24,6 @@ worker.customBlock("financeAnalytics", {
         conta: { name: "Conta (seleção)", type: "select" },
         categoriaRel: { name: "Categorias", type: "relation" },
         mes: { name: "Mês", type: "relation" },
-        subscricao: { name: "Subscrição", type: "relation" },
       },
     },
     entradas: {
@@ -117,21 +116,6 @@ worker.customBlock("financeAnalytics", {
         conta: { name: "Conta", type: "relation" },
       },
     },
-    subscricoes: {
-      name: "Subscrições",
-      description: "Subscrições e despesas recorrentes.",
-      properties: {
-        nome: { name: "Nome", type: "title" },
-        valor: { name: "Valor", type: "number" },
-        ciclo: { name: "Ciclo", type: "select" },
-        estado: { name: "Estado", type: "select" },
-        tipo: { name: "Tipo", type: "select" },
-        proxima: { name: "Próxima renovação", type: "date" },
-        ultimo: { name: "Último débito", type: "date" },
-        precoAnterior: { name: "Preço anterior", type: "number" },
-        conta: { name: "Conta", type: "relation" },
-      },
-    },
   },
   pages: {},
   grants: [
@@ -147,7 +131,6 @@ worker.customBlock("financeAnalytics", {
         "data_source:investimentos",
         "data_source:avaliacoes",
         "data_source:juros",
-        "data_source:subscricoes",
       ],
     },
     {

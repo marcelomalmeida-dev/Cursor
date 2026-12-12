@@ -73,20 +73,8 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
     () => positions(invs.rows, avals.rows, prev.endExclusive),
     [invs.rows, avals.rows, prev.endExclusive],
   )
-  const heldNow = useMemo(
-    () => posNow.filter((p) => p.emCarteira && p.valorDate != null),
-    [posNow],
-  )
-  const totals = useMemo(() => portfolioTotals(heldNow), [heldNow])
-  const prevValor = useMemo(
-    () =>
-      sum(
-        posPrev
-          .filter((p) => p.emCarteira && p.valorDate != null && p.valor != null)
-          .map((p) => p.valor as number),
-      ),
-    [posPrev],
-  )
+  const totals = useMemo(() => portfolioTotals(posNow), [posNow])
+  const prevValor = useMemo(() => portfolioTotals(posPrev).valor, [posPrev])
 
   const invested = useCallback(
     (start: string, end: string) => investidoNoPeriodo(invs.rows, avals.rows, start, end),
@@ -146,7 +134,9 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
         })
       }
     }
-    const stale = heldNow.filter((p) => p.valorDate != null && staleDays(p.valorDate, refDay) > STALE_DAYS)
+    const stale = posNow.filter(
+      (p) => p.emCarteira && p.valorDate != null && staleDays(p.valorDate, refDay) > STALE_DAYS,
+    )
     if (stale.length) {
       const names = stale.slice(0, 3).map((p) => p.nome).join(", ")
       out.push({
@@ -155,7 +145,7 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
       })
     }
     return out
-  }, [monthKeys, today, invested, cut, objetivoByKey, heldNow, refDay])
+  }, [monthKeys, today, invested, cut, objetivoByKey, posNow, refDay])
 
   const chartKeys = useMemo(() => {
     let last = ""
@@ -176,7 +166,7 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
     stacks.some((s) => s.parts.some((p) => p.name === c && p.value > 0)),
   ).map((c) => ({ name: c, slot: slotOf(CLASSE_SLOT, c) }))
 
-  const groups = useMemo(() => groupByClasse(heldNow), [heldNow])
+  const groups = useMemo(() => groupByClasse(posNow), [posNow])
   const classes = groups.map((g) => g.classe)
   const fold = (t: string) => t.toLocaleLowerCase("pt-PT").normalize("NFD").replace(/\p{M}/gu, "")
   const q = fold(query.trim())
