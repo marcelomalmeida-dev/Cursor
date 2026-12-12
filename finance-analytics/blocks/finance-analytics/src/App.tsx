@@ -77,7 +77,9 @@ export function App() {
           {tab === "resumo" ? (
             <ResumoTab data={data} period={period} />
           ) : null}
-          {tab === "categorias" ? <CategoriasTab data={data} /> : null}
+          {tab === "categorias" ? (
+            <CategoriasTab data={data} period={period} />
+          ) : null}
           {tab === "investimentos" ? <StubTab title="Investimentos" /> : null}
           {tab === "contas" ? <StubTab title="Contas" /> : null}
           {tab === "objectivos" ? <StubTab title="Objectivos" /> : null}

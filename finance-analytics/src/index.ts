@@ -33,12 +33,24 @@ worker.customBlock("financeAnalytics", {
         fonte: { name: "Fonte", type: "select" },
       },
     },
+    categorias: {
+      name: "Categorias",
+      description: "Categorias de gasto com Objectivo Mensal.",
+      properties: {
+        nome: { name: "Categoria", type: "title" },
+        objectivoMensal: { name: "Objectivo Mensal", type: "number" },
+      },
+    },
   },
   pages: {},
   grants: [
     {
       action: "page.read",
-      resource: ["data_source:gastos", "data_source:entradas"],
+      resource: [
+        "data_source:gastos",
+        "data_source:entradas",
+        "data_source:categorias",
+      ],
     },
   ],
 })

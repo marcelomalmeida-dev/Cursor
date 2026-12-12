@@ -1,15 +1,27 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, type CSSProperties } from "react"
 import { formatEuro, formatPercent } from "../format"
 import type { MoneyRow } from "../types"
 import { aggregateByLabel } from "../usePeriodData"
+import {
+  goalForPeriod,
+  goalTone,
+  type GoalTone,
+} from "../useCategoryGoals"
 
 type Props = {
   gastos: MoneyRow[]
+  goalsByName: Map<string, number | null>
+  monthCount: number
 }
 
-const TOP_N = 8
+function toneClass(tone: GoalTone): string {
+  if (tone === "ok") return "tone-ok"
+  if (tone === "warn") return "tone-warn"
+  if (tone === "over") return "tone-over"
+  return "tone-none"
+}
 
-export function CategoryTiles({ gastos }: Props) {
+export function CategoryTiles({ gastos, goalsByName, monthCount }: Props) {
   const buckets = useMemo(() => aggregateByLabel(gastos), [gastos])
   const total = useMemo(
     () => buckets.reduce((acc, b) => acc + b.total, 0),
@@ -17,18 +29,17 @@ export function CategoryTiles({ gastos }: Props) {
   )
   const [open, setOpen] = useState<string | null>(null)
 
-  const top = buckets.slice(0, TOP_N)
-  const selected = open ? buckets.find((b) => b.name === open) : null
   const detailRows = useMemo(() => {
     if (!open) return []
     return gastos
       .filter((r) => r.label === open)
       .slice()
-      .sort((a, b) => b.valor - a.valor)
-      .slice(0, 12)
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.valor - a.valor))
   }, [gastos, open])
 
-  if (top.length === 0) {
+  const selected = open ? buckets.find((b) => b.name === open) : null
+
+  if (buckets.length === 0) {
     return <p className="empty">Sem categorias neste período.</p>
   }
 
@@ -39,21 +50,53 @@ export function CategoryTiles({ gastos }: Props) {
         <span>02 · Categorias</span>
       </div>
       <div className="cat-grid">
-        {top.map((b) => {
+        {buckets.map((b) => {
           const share = total > 0 ? b.total / total : Number.NaN
+          const monthly = goalsByName.get(b.name.toLocaleLowerCase("pt-PT"))
+          const goal = goalForPeriod(monthly ?? null, monthCount)
+          const tone = goalTone(b.total, goal)
+          const ratio = goal && goal > 0 ? Math.min(b.total / goal, 1.25) : 0
           const isOpen = open === b.name
           return (
             <button
               key={b.name}
               type="button"
-              className={isOpen ? "cat-tile active" : "cat-tile"}
+              className={
+                isOpen
+                  ? `cat-tile active ${toneClass(tone)}`
+                  : `cat-tile ${toneClass(tone)}`
+              }
               aria-expanded={isOpen}
               onClick={() => setOpen(isOpen ? null : b.name)}
             >
-              <span className="cat-name">{b.name}</span>
-              <span className="cat-value out">{formatEuro(b.total)}</span>
-              <span className="cat-meta">
-                {formatPercent(share)} · {b.count} mov.
+              {goal != null ? (
+                <span
+                  className="goal-ring"
+                  style={
+                    {
+                      "--goal-pct": `${Math.min(ratio, 1) * 100}%`,
+                    } as CSSProperties
+                  }
+                  title={`Objectivo ${formatEuro(goal)}`}
+                  aria-hidden
+                />
+              ) : (
+                <span className="goal-ring empty" aria-hidden />
+              )}
+              <span className="cat-body">
+                <span className="cat-name">{b.name}</span>
+                <span className={`cat-value ${toneClass(tone)}`}>
+                  {formatEuro(b.total)}
+                </span>
+                <span className="cat-meta">
+                  {formatPercent(share)} · {b.count} mov.
+                  {goal != null ? (
+                    <>
+                      {" "}
+                      · obj. {formatEuro(goal)}
+                    </>
+                  ) : null}
+                </span>
               </span>
             </button>
           )
@@ -75,7 +118,21 @@ export function CategoryTiles({ gastos }: Props) {
           <div className="cat-detail-kpis">
             <div>
               <span className="kpi-label">Total</span>
-              <span className="kpi-value out">{formatEuro(selected.total)}</span>
+              <span
+                className={`kpi-value ${toneClass(
+                  goalTone(
+                    selected.total,
+                    goalForPeriod(
+                      goalsByName.get(
+                        selected.name.toLocaleLowerCase("pt-PT"),
+                      ) ?? null,
+                      monthCount,
+                    ),
+                  ),
+                )}`}
+              >
+                {formatEuro(selected.total)}
+              </span>
             </div>
             <div>
               <span className="kpi-label">Quota</span>
@@ -88,7 +145,7 @@ export function CategoryTiles({ gastos }: Props) {
               <span className="kpi-value">{selected.count}</span>
             </div>
           </div>
-          <ul className="cat-mov-list">
+          <ul className="cat-mov-list cat-mov-all">
             {detailRows.map((r) => (
               <li key={r.id}>
                 <span className="cat-mov-date mono">{r.date}</span>

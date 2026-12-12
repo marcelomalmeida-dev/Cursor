@@ -14,8 +14,13 @@
   --ring: #cdc8bf;
   --signal: #e54400;
   --signal-text: #b63200;
-  --in: #0d9488;
-  --out: #cf222e;
+  /* Distinct series: teal in · rose out · slate net (not signal) */
+  --in: #0f766e;
+  --out: #9f1239;
+  --net: #2563eb;
+  --goal-ok: #0f766e;
+  --goal-warn: #b45309;
+  --goal-over: #9f1239;
   --radius: 10px;
   --radius-sm: 6px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -45,7 +50,11 @@
     --signal: #ff5514;
     --signal-text: #ff6b33;
     --in: #2dd4bf;
-    --out: #f85149;
+    --out: #fb7185;
+    --net: #60a5fa;
+    --goal-ok: #2dd4bf;
+    --goal-warn: #fbbf24;
+    --goal-over: #fb7185;
   }
 }
 
@@ -63,16 +72,10 @@ body {
 }
 
 .app {
-  padding: 16px 16px 28px;
+  padding: 14px 14px 24px;
   color: var(--text);
   min-height: 120px;
-  background:
-    radial-gradient(
-      56% 280px at 84% 0%,
-      color-mix(in srgb, var(--signal) 10%, transparent) 0%,
-      transparent 72%
-    ),
-    transparent;
+  background: transparent;
 }
 
 .app-header h1 {
@@ -389,12 +392,12 @@ body {
   text-align: left;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--raise) 55%, var(--bg));
+  background: color-mix(in srgb, var(--raise) 40%, var(--bg));
   padding: 10px 12px;
   cursor: pointer;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 10px;
   color: inherit;
   font: inherit;
   transition: border-color 0.15s var(--ease);
@@ -402,11 +405,55 @@ body {
 
 .cat-tile:hover,
 .cat-tile.active {
-  border-color: var(--signal);
+  border-color: color-mix(in srgb, var(--bright) 28%, var(--line));
 }
 
 .cat-tile.active {
-  background: color-mix(in srgb, var(--signal) 8%, var(--bg));
+  background: var(--raise);
+}
+
+.cat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.goal-ring {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: conic-gradient(
+    var(--goal-ok) 0 var(--goal-pct, 0%),
+    var(--wire) var(--goal-pct, 0%) 100%
+  );
+  mask: radial-gradient(circle at center, transparent 55%, #000 56%);
+  -webkit-mask: radial-gradient(circle at center, transparent 55%, #000 56%);
+}
+
+.cat-tile.tone-warn .goal-ring {
+  background: conic-gradient(
+    var(--goal-warn) 0 var(--goal-pct, 0%),
+    var(--wire) var(--goal-pct, 0%) 100%
+  );
+  mask: radial-gradient(circle at center, transparent 55%, #000 56%);
+  -webkit-mask: radial-gradient(circle at center, transparent 55%, #000 56%);
+}
+
+.cat-tile.tone-over .goal-ring {
+  background: conic-gradient(
+    var(--goal-over) 0 100%,
+    var(--wire) 0
+  );
+  mask: radial-gradient(circle at center, transparent 55%, #000 56%);
+  -webkit-mask: radial-gradient(circle at center, transparent 55%, #000 56%);
+}
+
+.goal-ring.empty {
+  background: var(--line);
+  opacity: 0.55;
 }
 
 .cat-name {
@@ -420,6 +467,26 @@ body {
   font-size: 0.95rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+.cat-value.tone-ok,
+.kpi-value.tone-ok,
+.tone-ok {
+  color: var(--goal-ok);
+}
+.cat-value.tone-warn,
+.kpi-value.tone-warn,
+.tone-warn {
+  color: var(--goal-warn);
+}
+.cat-value.tone-over,
+.kpi-value.tone-over,
+.bar-vals.tone-over,
+.tone-over {
+  color: var(--goal-over);
+}
+.cat-value.tone-none {
+  color: var(--out);
 }
 
 .cat-meta {
@@ -474,6 +541,18 @@ body {
   gap: 6px;
 }
 
+.cat-mov-all {
+  max-height: 320px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.cat-mov-list.nested {
+  margin: 0 0 10px 8px;
+  padding-left: 8px;
+  border-left: 2px solid var(--line);
+}
+
 .cat-mov-list li {
   display: grid;
   grid-template-columns: 6.5rem 1fr auto;
@@ -494,7 +573,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* —— Horizon chart —— */
+/* —— Trend line chart —— */
 .horizon-head {
   display: flex;
   flex-wrap: wrap;
@@ -506,6 +585,11 @@ body {
 
 .horizon-head .sec-index {
   margin: 0;
+}
+
+.trend-caption {
+  margin: 0;
+  font-size: 0.7rem;
 }
 
 .chart-legend {
@@ -534,76 +618,54 @@ body {
   background: var(--out);
 }
 .swatch.net {
-  background: var(--signal);
+  background: var(--net);
 }
 
-.chart-frame {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  height: 140px;
-  padding: 8px 4px 0;
+.line-chart-wrap {
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background:
-    radial-gradient(
-      circle,
-      color-mix(in srgb, var(--bright) 9%, transparent) 1px,
-      transparent 1px
-    )
-    0 0 / 16px 16px,
-    color-mix(in srgb, var(--bg) 78%, transparent);
-  overflow-x: auto;
+  background: var(--raise);
+  padding: 4px 2px 0;
 }
 
-.chart-col {
-  flex: 1 0 36px;
-  min-width: 36px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  height: 100%;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-.chart-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 100px;
+.line-chart {
   width: 100%;
-  justify-content: center;
+  height: auto;
+  display: block;
 }
 
-.chart-bars .bar {
-  width: 7px;
-  min-height: 2px;
-  border-radius: 1.5px 1.5px 0 0;
-  background: var(--graphic, var(--muted));
+.line-chart .line {
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.chart-bars .bar.in {
-  background: var(--in);
+.line-chart .line.in {
+  stroke: var(--in);
 }
-.chart-bars .bar.out {
-  background: var(--out);
+.line-chart .line.out {
+  stroke: var(--out);
 }
-.chart-bars .bar.net.pos {
-  background: var(--signal);
-}
-.chart-bars .bar.net.neg {
-  background: color-mix(in srgb, var(--out) 70%, var(--signal));
+.line-chart .line.net {
+  stroke: var(--net);
+  stroke-dasharray: 4 3;
 }
 
-.chart-xlabel {
-  font-size: 0.62rem;
-  color: var(--muted);
-  text-align: center;
-  line-height: 1.2;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.chart-axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart-zero {
+  stroke: var(--wire);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.chart-tick {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 9px;
 }
 
 .month-summary {
@@ -657,7 +719,128 @@ body {
   font-size: 0.68rem;
 }
 
-/* —— Categorias tab / ranked —— */
+/* —— Categorias tab (rich) —— */
+.categorias-rich {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cat-side-toggle {
+  display: flex;
+  gap: 6px;
+}
+
+.cat-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raise);
+}
+
+.cat-hero-value {
+  margin: 4px 0 0;
+  font-family: var(--display);
+  font-size: clamp(1.4rem, 3vw, 1.85rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.cat-donut {
+  display: flex;
+  width: min(220px, 42%);
+  height: 10px;
+  border-radius: 2px;
+  overflow: hidden;
+  gap: 2px;
+}
+
+.donut-seg {
+  background: var(--out);
+  min-width: 4px;
+}
+
+.cat-side-toggle + .cat-hero .donut-seg {
+  background: var(--out);
+}
+
+.cat-donut.is-in .donut-seg {
+  background: var(--in);
+}
+
+.cat-rank-graph {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cat-rank-row {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--raise) 35%, var(--bg));
+  padding: 10px 12px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.cat-rank-row.open {
+  border-color: color-mix(in srgb, var(--bright) 22%, var(--line));
+  background: var(--raise);
+}
+
+.cat-rank-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.cat-track {
+  position: relative;
+  height: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--bright) 6%, transparent);
+  overflow: visible;
+}
+
+.cat-fill {
+  height: 100%;
+  border-radius: inherit;
+}
+
+.cat-fill.out {
+  background: color-mix(in srgb, var(--out) 75%, var(--bright));
+}
+.cat-fill.in {
+  background: color-mix(in srgb, var(--in) 75%, var(--bright));
+}
+
+.goal-tick {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 14px;
+  background: var(--bright);
+  transform: translateX(-1px);
+  opacity: 0.7;
+}
+
+.cat-goal-line {
+  margin: 6px 0 0;
+  font-size: 0.68rem;
+}
+
 .categorias {
   display: flex;
   flex-direction: column;

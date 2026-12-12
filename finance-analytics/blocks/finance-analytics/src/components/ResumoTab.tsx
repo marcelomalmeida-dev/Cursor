@@ -1,9 +1,11 @@
-import { useState } from "react"
+import { useMemo } from "react"
 import { formatEuro, formatPercent, sum } from "../format"
-import type { HorizonMonths, PeriodData, PeriodState } from "../types"
-import { useHorizonData } from "../useHorizonData"
+import { resolveRange } from "../period"
+import { monthCountInRange } from "../trend"
+import type { PeriodData, PeriodState } from "../types"
+import { useCategoryGoals } from "../useCategoryGoals"
 import { CategoryTiles } from "./CategoryTiles"
-import { MonthChart } from "./MonthChart"
+import { TrendChart } from "./TrendChart"
 
 type Props = {
   data: PeriodData
@@ -11,8 +13,11 @@ type Props = {
 }
 
 export function ResumoTab({ data, period }: Props) {
-  const [horizon, setHorizon] = useState<HorizonMonths>(6)
-  const trend = useHorizonData(period, horizon)
+  const goals = useCategoryGoals()
+  const monthCount = useMemo(
+    () => monthCountInRange(resolveRange(period)),
+    [period],
+  )
 
   const entradas = sum(data.entradas.map((r) => r.valor))
   const saidas = sum(data.gastos.map((r) => r.valor))
@@ -55,25 +60,23 @@ export function ResumoTab({ data, period }: Props) {
         </div>
       </div>
 
-      <CategoryTiles gastos={data.gastos} />
-
-      <MonthChart
-        months={trend.months}
-        horizon={horizon}
-        onHorizon={setHorizon}
-        status={trend.status}
+      <CategoryTiles
+        gastos={data.gastos}
+        goalsByName={goals.byName}
+        monthCount={monthCount}
       />
 
-      {data.status === "partial" || data.hasMore || trend.status === "partial" ? (
+      <TrendChart
+        period={period}
+        gastos={data.gastos}
+        entradas={data.entradas}
+      />
+
+      {data.status === "partial" || data.hasMore ? (
         <p className="warn">
           Alguns dados podem estar incompletos
-          {data.hasMore || trend.hasMore
-            ? " (limite de 999 linhas por consulta)"
-            : ""}
-          .
-          {data.errorMessage || trend.errorMessage
-            ? ` ${data.errorMessage || trend.errorMessage}`
-            : ""}
+          {data.hasMore ? " (limite de 999 linhas por consulta)" : ""}.
+          {data.errorMessage ? ` ${data.errorMessage}` : ""}
         </p>
       ) : null}
       {data.status === "error" ? (
