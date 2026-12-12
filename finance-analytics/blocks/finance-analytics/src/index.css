@@ -368,10 +368,10 @@ body {
 }
 
 .kind.active {
-  color: var(--bright);
+  color: var(--text);
   font-weight: 500;
-  border-left-color: var(--bright);
-  background: color-mix(in srgb, var(--raise) 82%, transparent);
+  border-left-color: var(--text);
+  background: var(--raise);
 }
 
 .kind-count {
@@ -698,13 +698,17 @@ body {
   position: absolute;
   inset: 0;
   transform: rotateY(180deg);
-  overflow: auto;
+  overflow: hidden;
   background: color-mix(in srgb, var(--raise) 62%, transparent);
   border-radius: 10px;
 }
 
 .flip-back-body {
   padding: 12px 18px 16px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
 }
 
 .flip-cat-list {
@@ -728,6 +732,9 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--text);
 }
 
 .flip-cat-vals {
@@ -737,6 +744,115 @@ body {
 
 .flip-cat-list li.bad-text .flip-cat-vals {
   color: var(--bad-text);
+}
+
+.flip-cat-table {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  flex: 1;
+  min-height: 0;
+}
+
+.flip-cat-head,
+.flip-cat-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto 64px;
+  gap: 8px;
+  align-items: center;
+}
+
+.flip-cat-head {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+
+.flip-cat-head > span:nth-child(2),
+.flip-cat-head > span:nth-child(3),
+.flip-cat-head > span:nth-child(4),
+.flip-cat-spent,
+.flip-cat-goal,
+.flip-cat-pct {
+  text-align: right;
+}
+
+.flip-cat-row {
+  padding: 5px 0;
+}
+
+.flip-cat-spent {
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.flip-cat-goal {
+  font-size: 12.5px;
+}
+
+.flip-cat-pct {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.flip-micro-bar {
+  display: block;
+  width: 100%;
+  max-width: 64px;
+  height: 2px;
+  background: var(--line);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.flip-micro-fill {
+  display: block;
+  height: 100%;
+  background: var(--data);
+}
+
+.flip-micro-fill.over {
+  background: var(--bad);
+}
+
+.flip-cat-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
+}
+
+.flip-more {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 8px 0 0;
+  margin: 0;
+  text-align: left;
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.flip-more:hover {
+  color: var(--text);
+}
+
+.flip-foot {
+  margin: auto 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -811,11 +927,16 @@ body {
 }
 
 .tile-value {
-  font-family: var(--display);
+  font-family: var(--mono);
   font-weight: 600;
-  font-size: 24px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
+}
+
+.tile-spent {
+  color: var(--text);
+  font-weight: 600;
 }
 
 .ledger-amounts {
@@ -919,6 +1040,17 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.spot-meta-1 {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.spot-meta-2 {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
 .spot-pace-warn {
   margin: 4px 0 0;
   font-size: 12px;
@@ -943,8 +1075,13 @@ body {
 
 .budget-bar {
   position: relative;
-  margin-top: 16px;
+  margin-top: 12px;
   padding-bottom: 16px;
+}
+
+.budget-bar-caption {
+  margin: 0 0 6px;
+  font-size: 11.5px;
 }
 
 .budget-track {
@@ -1268,6 +1405,24 @@ body {
   font-size: 11px;
 }
 
+.month-budget-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.month-budget-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.month-budget-mode {
+  font-size: 10.5px;
+}
+
 .month-flow {
   display: flex;
   flex-direction: column;
@@ -1311,6 +1466,12 @@ body {
   justify-content: space-between;
   gap: 12px;
   font-size: 13px;
+}
+
+.goals-panel-avgs {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  line-height: 1.4;
 }
 
 .goals-panel-total {
@@ -1465,7 +1626,18 @@ body {
   stroke: var(--muted, #5e5a52);
   stroke-width: 1;
   stroke-dasharray: 2 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+}
+
+.month-budget-tick {
+  stroke: var(--muted, #5e5a52);
+  stroke-width: 1.5;
+}
+
+.month-budget-tick.over {
+  stroke: var(--bad, #dc2626);
 }
 
 .pace-over-fill {

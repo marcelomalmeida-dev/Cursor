@@ -38,6 +38,8 @@ type Props = {
   monthCount: number
   period: PeriodState
   multiMonth?: boolean
+  /** 12-month averages for categories without a goal. */
+  unbudgetedAvgByName?: Map<string, number>
 }
 
 type Row = {
@@ -52,6 +54,7 @@ type Row = {
   byMonth: { key: string; total: number; over: boolean }[]
   monthsOver: number
   secondary: string | null
+  unbudgetedAvg: number | null
 }
 
 function MiniCols({
@@ -165,6 +168,7 @@ export function BudgetTiles({
   monthCount,
   period,
   multiMonth = false,
+  unbudgetedAvgByName,
 }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const listId = useId()
@@ -189,9 +193,12 @@ export function BudgetTiles({
         return { key, total, over }
       })
       const monthsOver = byMonth.filter((m) => m.over).length
-      // Global state from period total vs goal×months — not from monthsOver
       const status = statusLabel(b.total, goal)
       const led = status.led
+      const unbudgetedAvg =
+        goal == null || !(goal > 0)
+          ? (unbudgetedAvgByName?.get(b.name) ?? null)
+          : null
       const secondary =
         multiMonth && monthsOver > 0
           ? `passou em ${monthsOver} de ${chunks.length} meses`
@@ -208,9 +215,13 @@ export function BudgetTiles({
         byMonth,
         monthsOver,
         secondary,
+        unbudgetedAvg,
       }
     })
     mapped.sort((a, b) => {
+      const aNo = a.goal == null || !(a.goal > 0) ? 1 : 0
+      const bNo = b.goal == null || !(b.goal > 0) ? 1 : 0
+      if (aNo !== bNo) return aNo - bNo
       const rank = statusRank(a.led) - statusRank(b.led)
       if (rank !== 0) return rank
       const ar = Number.isFinite(a.ratio) ? a.ratio : -1
@@ -218,7 +229,7 @@ export function BudgetTiles({
       return br - ar
     })
     return mapped
-  }, [gastos, goalsByName, monthCount, chunks, multiMonth])
+  }, [gastos, goalsByName, monthCount, chunks, multiMonth, unbudgetedAvgByName])
 
   const maxRatio = useMemo(
     () =>
@@ -288,20 +299,20 @@ export function BudgetTiles({
 
               <div className="ledger-body">
                 <p className="ledger-value-row">
-                  <span className="ledger-amounts tile-value">
+                  <span className="ledger-amounts tile-value mono">
                     {hasGoal ? (
                       <>
-                        <span>{formatEuro(r.total)}</span>
-                        <span className="muted mono"> / {formatEuro(r.goal!)}</span>
+                        <span className="tile-spent">{formatEuro(r.total)}</span>
+                        <span className="muted"> / {formatEuro(r.goal!)}</span>
                         {over ? (
-                          <span className="bad-text mono">
+                          <span className="bad-text">
                             {" "}
                             +{formatEuro(r.total - r.goal!)}
                           </span>
                         ) : null}
                       </>
                     ) : (
-                      <span>{formatEuro(r.total)}</span>
+                      <span className="tile-spent">{formatEuro(r.total)}</span>
                     )}
                   </span>
                   <span className="ledger-mov muted mono">
@@ -310,15 +321,24 @@ export function BudgetTiles({
                 </p>
 
                 <div className="tile-status-bar">
-                  <span className={`status-label mono status-${r.status.tone}`}>
-                    {r.status.tone !== "muted" ? (
-                      <i
-                        className={`wp-dot ${statusDotClass(r.status.tone)}`}
-                        aria-hidden
-                      />
-                    ) : null}
-                    {r.status.text}
-                  </span>
+                  {hasGoal ? (
+                    <span className={`status-label mono status-${r.status.tone}`}>
+                      {r.status.tone !== "muted" ? (
+                        <i
+                          className={`wp-dot ${statusDotClass(r.status.tone)}`}
+                          aria-hidden
+                        />
+                      ) : null}
+                      {r.status.text}
+                    </span>
+                  ) : (
+                    <span className="status-label mono status-muted">
+                      sem objetivo
+                      {r.unbudgetedAvg != null && r.unbudgetedAvg > 0
+                        ? ` · média 12 meses ~${formatEuro(r.unbudgetedAvg)}`
+                        : ""}
+                    </span>
+                  )}
                   <div className="tile-slot-progress">
                     {multiMonth && hasGoal ? (
                       <MiniCols byMonth={r.byMonth} monthlyGoal={r.monthly} />
@@ -337,7 +357,7 @@ export function BudgetTiles({
                         <span className="goal-marker" />
                       </div>
                     ) : (
-                      <p className="tile-no-goal mono">sem objetivo</p>
+                      <div className="tile-slot-foot" />
                     )}
                   </div>
                 </div>

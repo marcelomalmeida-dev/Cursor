@@ -68,7 +68,7 @@ function onceRange(start: string, endExclusive: string): Promise<MoneyRow[]> {
   })
 }
 
-/** Gastos from the 6 closed months before the period (for autoBudget). */
+/** Gastos from the 12 closed months before the period (for autoBudget). */
 export function useLookbackGastos(period: PeriodState): MoneyRow[] {
   const [rows, setRows] = useState<MoneyRow[]>([])
   const gen = useRef(0)
@@ -77,7 +77,7 @@ export function useLookbackGastos(period: PeriodState): MoneyRow[] {
     const my = ++gen.current
     const range = resolveRange(period)
     const firstKey = range.start.slice(0, 7)
-    const priors = priorClosedMonths(firstKey, 6)
+    const priors = priorClosedMonths(firstKey, 12)
     if (priors.length === 0) {
       setRows([])
       return

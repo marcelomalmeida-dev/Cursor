@@ -5,6 +5,7 @@ import {
   avgUnbudgetedMonthly,
   priorClosedMonths,
   resolveMonthBudget,
+  unbudgetedCategoryAvgs,
 } from "../blocks/finance-analytics/src/budgetSplit.ts"
 import type { MoneyRow } from "../blocks/finance-analytics/src/types.ts"
 
@@ -13,15 +14,10 @@ function row(date: string, label: string, valor: number): MoneyRow {
 }
 
 describe("priorClosedMonths", () => {
-  it("lists 6 months before the key", () => {
-    assert.deepEqual(priorClosedMonths("2026-12", 6), [
-      "2026-06",
-      "2026-07",
-      "2026-08",
-      "2026-09",
-      "2026-10",
-      "2026-11",
-    ])
+  it("lists 12 months before the key by default", () => {
+    assert.equal(priorClosedMonths("2026-12").length, 12)
+    assert.equal(priorClosedMonths("2026-12")[0], "2025-12")
+    assert.equal(priorClosedMonths("2026-12")[11], "2026-11")
   })
 })
 
@@ -31,18 +27,31 @@ describe("autoBudget", () => {
     ["lazer", null],
   ])
 
-  it("sums goals + avg unbudgeted over months with moves", () => {
-    const gastos = [
-      row("2026-10-05", "Extra", 100),
-      row("2026-11-05", "Extra", 200),
-      row("2026-11-06", "Casa", 50),
-    ]
-    assert.equal(avgUnbudgetedMonthly("2026-12", goals, gastos), 150)
-    assert.equal(autoBudget("2026-12", goals, gastos), 650)
+  it("dilutes an annual spike across months with moves", () => {
+    const months = priorClosedMonths("2026-12", 12)
+    const gastos: MoneyRow[] = []
+    for (let i = 0; i < 11; i++) {
+      gastos.push(row(`${months[i]}-05`, "Extra", 100))
+    }
+    gastos.push(row(`${months[11]}-05`, "Extra", 4000))
+    // 5100 / 12 = 425
+    assert.ok(
+      Math.abs(avgUnbudgetedMonthly("2026-12", goals, gastos) - 425) < 0.01,
+    )
+    assert.equal(autoBudget("2026-12", goals, gastos), 925)
   })
 
   it("returns goals only when no history", () => {
     assert.equal(autoBudget("2026-12", goals, []), 500)
+  })
+
+  it("lists per-category averages", () => {
+    const months = priorClosedMonths("2026-12", 12)
+    const gastos = months.map((k) => row(`${k}-01`, "Despesas fixas", 100))
+    const cats = unbudgetedCategoryAvgs("2026-12", goals, gastos)
+    assert.equal(cats.length, 1)
+    assert.equal(cats[0].name, "Despesas fixas")
+    assert.equal(cats[0].avg, 100)
   })
 
   it("prefers manual orçamento", () => {

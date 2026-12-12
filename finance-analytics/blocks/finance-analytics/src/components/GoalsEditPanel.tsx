@@ -1,4 +1,5 @@
 import { formatEuro, sum } from "../format"
+import type { UnbudgetedCatAvg } from "../autoBudget"
 import type { CategoryGoalRow } from "../useCategoryGoals"
 import type { MonthBudgetRow } from "../useMonthBudgets"
 import { GoalField } from "./GoalField"
@@ -11,6 +12,7 @@ type Props = {
     row: CategoryGoalRow,
     next: number | null,
   ) => Promise<string | null>
+  unbudgetedCats?: UnbudgetedCatAvg[]
   /** Month view only */
   monthBudget?: {
     key: string
@@ -27,6 +29,7 @@ export function GoalsEditPanel({
   spentByName,
   canEditGoals,
   onGoalCommit,
+  unbudgetedCats = [],
   monthBudget,
 }: Props) {
   const goalsTotal = sum(
@@ -36,6 +39,13 @@ export function GoalsEditPanel({
         : 0,
     ),
   )
+
+  const avgDetail =
+    unbudgetedCats.length > 0
+      ? unbudgetedCats
+          .map((c) => `${c.name} ~${formatEuro(c.avg)}/mês`)
+          .join(" · ") + " (média 12 meses)"
+      : null
 
   return (
     <div className="goals-panel">
@@ -106,6 +116,9 @@ export function GoalsEditPanel({
       <p className="goals-panel-total mono">
         Total objetivos {formatEuro(goalsTotal)}
       </p>
+      {avgDetail ? (
+        <p className="goals-panel-avgs mono muted">{avgDetail}</p>
+      ) : null}
     </div>
   )
 }

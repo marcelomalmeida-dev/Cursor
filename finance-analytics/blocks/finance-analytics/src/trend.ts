@@ -149,4 +149,6 @@ export {
   splitByGoal,
   sumValor,
   sumMonthlyGoals,
+  paceProfile,
+  paceAtDay,
 } from "./budgetSplit"

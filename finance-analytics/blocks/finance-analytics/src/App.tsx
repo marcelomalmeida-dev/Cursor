@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
 import { getInstance } from "@notionhq/custom-blocks"
-import { useTheme } from "@notionhq/custom-blocks/react"
+import {
+  useContrastMode,
+  useTheme,
+} from "@notionhq/custom-blocks/react"
 import { FilterBar } from "./components/FilterBar"
 import { ResumoTab } from "./components/ResumoTab"
 import { saldoClass, taxaClass } from "./colors"
@@ -25,6 +28,7 @@ function storagePageKey(): string {
 
 export function App() {
   const theme = useTheme()
+  const contrast = useContrastMode()
   const pageKey = useMemo(() => storagePageKey(), [])
   const [period, setPeriod] = useState<PeriodState>(() => {
     const saved = loadPersisted(pageKey)
@@ -47,19 +51,22 @@ export function App() {
   }, [theme])
 
   return (
-    <main className="app nds" data-fa-theme={theme}>
+    <main
+      className="app nds"
+      data-fa-theme={theme}
+      data-display-mode={theme}
+      data-contrast-mode={contrast}
+    >
       <div className="shell">
         <aside className="rail">
           <p className="rail-kicker mono">Finanças</p>
 
           <FilterBar period={period} onChange={setPeriod} />
 
-          <div className="rail-hairline" aria-hidden />
-
           <div className="rail-kpis">
             <div>
               <span>Entradas</span>
-              <span className={`mono good-text`}>{formatEuro(entradas)}</span>
+              <span className="mono good-text">{formatEuro(entradas)}</span>
             </div>
             <div>
               <span>Saídas</span>
@@ -81,7 +88,7 @@ export function App() {
         </aside>
 
         <div className="main">
-          <ResumoTab data={data} period={period} />
+          <ResumoTab data={data} period={period} onPeriodChange={setPeriod} />
         </div>
       </div>
 

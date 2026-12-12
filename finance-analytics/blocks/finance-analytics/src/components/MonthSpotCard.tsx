@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react"
-import { resolveMonthBudget } from "../autoBudget"
+import {
+  paceAtDay,
+  paceProfile,
+  resolveMonthBudget,
+} from "../autoBudget"
 import { saldoClass, taxaClass } from "../colors"
 import { formatEuro, formatEuroAbs, formatPercent, sum } from "../format"
 import {
@@ -41,7 +45,7 @@ type Props = {
     page: MonthBudgetRow["page"] | null,
     next: number | null,
   ) => Promise<string | null>
-  /** Period + lookback gastos for autoBudget. */
+  /** Period + lookback gastos for autoBudget / pace. */
   gastosForBudget: MoneyRow[]
 }
 
@@ -118,6 +122,7 @@ export function MonthSpotCard({
     let budget = 0
     let unbudgetedIncl = 0
     let modes = new Set<"auto" | "manual">()
+    let cats: { name: string; avg: number }[] = []
     for (const c of chunks) {
       const key = c.start.slice(0, 7)
       const resolved = resolveMonthBudget(
@@ -129,6 +134,7 @@ export function MonthSpotCard({
       budget += resolved.budget
       unbudgetedIncl += resolved.unbudgetedAvg
       modes.add(resolved.mode)
+      if (cats.length === 0) cats = resolved.unbudgetedCats
     }
     const mode =
       modes.size === 1
@@ -136,7 +142,7 @@ export function MonthSpotCard({
         : modes.has("manual")
           ? ("mixed" as const)
           : ("auto" as const)
-    return { budget, unbudgetedIncl, mode }
+    return { budget, unbudgetedIncl, mode, cats }
   }, [chunks, goalsByName, gastosForBudget, monthBudgetsByKey])
 
   const budget = budgetInfo.budget
@@ -145,16 +151,31 @@ export function MonthSpotCard({
   const daysTotal = dayCount(range.start, range.endExclusive)
   const daysLeft = inProgress ? dayCount(todayKey, range.endExclusive) : 0
   const elapsed = inProgress ? (daysTotal - daysLeft + 1) / daysTotal : 1
-  // Disponível = orçamento − todas as saídas (refine-6)
   const available = budget - outTotal
   const perDay = daysLeft > 0 ? available / daysLeft : 0
+
+  const monthKeyStr =
+    period.mode === "month" ? monthKey(period.year, period.month) : null
+
+  const profile = useMemo(() => {
+    if (!monthKeyStr) return null
+    return paceProfile(gastosForBudget, monthKeyStr)
+  }, [gastosForBudget, monthKeyStr])
+
+  const paceTarget = useMemo(() => {
+    if (!inProgress || budget <= 0) return 0
+    if (profile && dayNow > 0) {
+      return paceAtDay(budget, profile, dayNow - 1)
+    }
+    return budget * elapsed
+  }, [inProgress, budget, profile, dayNow, elapsed])
 
   const track = Math.max(budget, outTotal, 1)
   const fillPct = (Math.min(outTotal, budget) / track) * 100
   const overPct = (Math.max(0, outTotal - budget) / track) * 100
-  const markerPct = inProgress ? ((budget * elapsed) / track) * 100 : null
-  const paceTarget = budget * elapsed
-  const abovePace = inProgress && outTotal > paceTarget ? outTotal - paceTarget : 0
+  const markerPct = inProgress ? (paceTarget / track) * 100 : null
+  const abovePace =
+    inProgress && outTotal > paceTarget ? outTotal - paceTarget : 0
   const onPace = abovePace <= 0
 
   const dataPct = markerPct != null ? Math.min(fillPct, markerPct) : fillPct
@@ -192,8 +213,6 @@ export function MonthSpotCard({
     return map
   }, [gastos])
 
-  const monthKeyStr =
-    period.mode === "month" ? monthKey(period.year, period.month) : null
   const monthResolved =
     monthKeyStr != null
       ? resolveMonthBudget(
@@ -204,12 +223,22 @@ export function MonthSpotCard({
         )
       : null
 
-  const budgetModeLabel =
+  const modeWord =
     budgetInfo.mode === "manual"
-      ? "orçamento manual"
+      ? "manual"
       : budgetInfo.mode === "mixed"
-        ? "orçamento misto"
-        : "orçamento automático"
+        ? "misto"
+        : "auto"
+
+  const metaBudgetLine = [
+    `orçamento ${formatEuro(budget)}`,
+    modeWord,
+    budgetInfo.unbudgetedIncl > 0
+      ? `inclui ~${formatEuro(budgetInfo.unbudgetedIncl)} sem objetivo`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
 
   return (
     <article className="spot-card">
@@ -283,11 +312,7 @@ export function MonthSpotCard({
             </div>
             <p
               className={`spot-avail-value ${
-                available < 0
-                  ? "bad-text"
-                  : onPace
-                    ? "good-text"
-                    : ""
+                available < 0 ? "bad-text" : onPace ? "good-text" : ""
               }`}
             >
               {available < 0 && inProgress
@@ -295,28 +320,25 @@ export function MonthSpotCard({
                 : formatEuro(available)}
             </p>
             {abovePace > 0 && inProgress ? (
-              <p className="spot-pace-warn bad-text mono">
+              <p className="spot-meta-1 bad-text mono">
                 {formatEuroAbs(abovePace)} acima do ritmo
               </p>
             ) : (
-              <p className="spot-avail-note mono">
-                {inProgress && available > 0 && onPace
+              <p className="spot-meta-1 mono muted">
+                {inProgress && available > 0
                   ? `≈ ${formatEuro(perDay)} por dia · ${daysLeft} ${daysLeft === 1 ? "dia" : "dias"}`
                   : `${formatEuro(outTotal)} de ${formatEuro(budget)}`}
               </p>
             )}
-            {budgetInfo.unbudgetedIncl > 0 ? (
-              <p className="spot-avail-extra mono">
-                inclui {formatEuro(budgetInfo.unbudgetedIncl)} para categorias
-                sem objetivo (média de 6 meses)
-              </p>
-            ) : null}
-            <p className="spot-budget-mode mono muted">{budgetModeLabel}</p>
+            <p className="spot-meta-2 mono muted">{metaBudgetLine}</p>
             <div
               className="budget-bar"
               title={barLabel}
               aria-label={barLabel}
             >
+              <p className="budget-bar-caption mono muted">
+                {formatEuro(outTotal)} de {formatEuro(budget)}
+              </p>
               <div className="budget-track">
                 {dataPct > 0 ? (
                   <span
@@ -365,6 +387,7 @@ export function MonthSpotCard({
           spentByName={spentByName}
           canEditGoals={canEditGoals}
           onGoalCommit={onGoalCommit}
+          unbudgetedCats={budgetInfo.cats}
           monthBudget={
             monthKeyStr && monthResolved
               ? {

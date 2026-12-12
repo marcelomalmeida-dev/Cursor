@@ -33,7 +33,6 @@ export function EntradasTiles({ entradas, period }: Props) {
       .sort((a, b) => b.total - a.total)
 
     const small = all.filter((r) => r.share < SMALL_SHARE)
-    // Only group when 2+ small sources
     if (small.length >= 2) {
       const main = all.filter((r) => r.share >= SMALL_SHARE)
       const otherTotal = sum(small.map((r) => r.total))
@@ -68,16 +67,15 @@ export function EntradasTiles({ entradas, period }: Props) {
       {main.map((r) => (
         <article key={r.name} className="ledger-card tile-slots">
           <header className="ledger-spec tile-slot-head">
-            <span className="spec-left mono">
+            <span className="spec-left">
               <i className="wp-dot led-good" aria-hidden />
-              Entrada
+              <h3 className="ledger-title in-spec">{r.name}</h3>
             </span>
             <span className="spec-right mono">
               {formatPercent(r.share)} do total
             </span>
           </header>
           <div className="ledger-body">
-            <h3 className="ledger-title">{r.name}</h3>
             <p className="ledger-value-row mono">
               <span className="ledger-amounts good-text">
                 {formatEuro(r.total)}
@@ -105,16 +103,15 @@ export function EntradasTiles({ entradas, period }: Props) {
           front={
             <>
               <header className="ledger-spec tile-slot-head">
-                <span className="spec-left mono">
-                  <i className="wp-dot led-off" aria-hidden />
-                  Entrada
+                <span className="spec-left">
+                  <i className="wp-dot led-good" aria-hidden />
+                  <h3 className="ledger-title in-spec">{other.name}</h3>
                 </span>
                 <span className="spec-right mono">
                   {formatPercent(other.share)} do total
                 </span>
               </header>
               <div className="ledger-body">
-                <h3 className="ledger-title">{other.name}</h3>
                 <p className="ledger-value-row mono">
                   <span className="ledger-amounts good-text">
                     {formatEuro(other.total)}

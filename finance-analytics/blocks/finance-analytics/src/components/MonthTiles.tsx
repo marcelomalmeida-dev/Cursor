@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 import { resolveMonthBudget } from "../autoBudget"
 import { saldoClass, taxaClass } from "../colors"
-import { formatEuro, formatPercent, sum } from "../format"
+import { formatEuro, formatEuroAbs, formatPercent, sum } from "../format"
 import { monthChunks, resolveRange, todayParts } from "../period"
 import { buildTrendSeries } from "../trend"
 import type { MoneyRow, PeriodState } from "../types"
@@ -16,15 +16,18 @@ type Props = {
   goalsByName: Map<string, number | null>
   monthBudgetsByKey: Map<string, number | null>
   gastosForBudget: MoneyRow[]
+  onOpenMonthTable?: (year: number, month: number) => void
 }
 
 type CatBreak = {
   name: string
   spent: number
-  goal: number
-  pct: number
+  goal: number | null
+  pct: number | null
   over: boolean
 }
+
+const FLIP_VISIBLE = 6
 
 export function MonthTiles({
   period,
@@ -33,6 +36,7 @@ export function MonthTiles({
   goalsByName,
   monthBudgetsByKey,
   gastosForBudget,
+  onOpenMonthTable,
 }: Props) {
   const today = todayParts()
   const { months } = useMemo(
@@ -54,7 +58,8 @@ export function MonthTiles({
         for (const r of monthGastos) {
           byCat.set(r.label, (byCat.get(r.label) ?? 0) + r.valor)
         }
-        const cats: CatBreak[] = []
+        const withGoal: CatBreak[] = []
+        const noGoal: CatBreak[] = []
         let over = 0
         for (const [name, total] of byCat) {
           const monthly = goalsByName.get(name.toLocaleLowerCase("pt-PT"))
@@ -62,26 +67,51 @@ export function MonthTiles({
           if (goal != null && goal > 0) {
             const isOver = total > goal
             if (isOver) over += 1
-            cats.push({
+            withGoal.push({
               name,
               spent: total,
               goal,
               pct: total / goal,
               over: isOver,
             })
+          } else {
+            noGoal.push({
+              name,
+              spent: total,
+              goal: null,
+              pct: null,
+              over: false,
+            })
           }
         }
-        cats.sort((a, b) => b.pct - a.pct)
+        withGoal.sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0))
+        noGoal.sort((a, b) => b.spent - a.spent)
+        const cats = [...withGoal, ...noGoal]
+        const firstOverIdx = withGoal.findIndex((c) => !c.over)
         const head = shortMonthAbbr(m.year, m.month)
-        const led = m.saldo < 0 || over > 0 ? "bad" : "off"
         const resolved = resolveMonthBudget(
           m.key,
           goalsByName,
           gastosForBudget,
           monthBudgetsByKey.get(m.key),
         )
+        const overBudget = m.saidas > resolved.budget && resolved.budget > 0
+        const led = overBudget || over > 0 ? "bad" : "off"
         const mov = m.saidaCount + m.entradaCount
-        return { ...m, taxa, led, over, cats, head, resolved, mov }
+        const delta = resolved.budget - m.saidas
+        return {
+          ...m,
+          taxa,
+          led,
+          over,
+          cats,
+          head,
+          resolved,
+          mov,
+          overBudget,
+          delta,
+          firstOverIdx,
+        }
       })
   }, [
     months,
@@ -99,109 +129,202 @@ export function MonthTiles({
 
   return (
     <div className="tile-grid">
-      {tiles.map((m) => (
-        <FlipTile
-          key={m.key}
-          className={m.saldo < 0 ? "is-matched" : ""}
-          label={`${m.head}: ver detalhe por categoria`}
-          front={
-            <>
-              <header className="ledger-spec tile-slot-head">
-                <span className="spec-left mono">{m.head}</span>
-                <span className="spec-right mono">
-                  <span className="muted">{m.mov} mov.</span>
-                  <i className={`wp-dot led-${m.led}`} aria-hidden />
-                </span>
-              </header>
-              <div className="ledger-body">
-                <p className={`ledger-saldo ${saldoClass(m.saldo)}`}>
-                  {formatEuro(m.saldo)}
-                </p>
-                <div className="month-flow">
-                  <div className="month-flow-row">
-                    <span className="muted">entradas</span>
-                    <span className="mono good-text">
-                      {formatEuro(m.entradas)}
-                    </span>
-                  </div>
-                  <div className="month-flow-row">
-                    <span className="muted">saídas</span>
-                    <span className="mono">{formatEuro(m.saidas)}</span>
-                  </div>
-                </div>
-                <div className="tile-slot-progress">
-                  <div className="poupar-row">
-                    <span className="muted">poupança</span>
-                    <span className={`mono ${taxaClass(m.taxa)}`}>
-                      {formatPercent(m.taxa)}
-                    </span>
-                  </div>
-                  <div className="goal-track bare" aria-hidden>
-                    <div
-                      className={
-                        Number.isFinite(m.taxa) && m.taxa >= 0.2
-                          ? "goal-fill good"
-                          : "goal-fill"
-                      }
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.max(
-                            0,
-                            (Number.isFinite(m.taxa) ? m.taxa : 0) * 100,
-                          ),
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-                <p className="tile-secondary">
-                  {m.over > 0 ? (
-                    <>
-                      <span className="bad-text mono">{m.over}</span>
-                      {" categorias acima do objetivo"}
-                    </>
-                  ) : (
-                    <span className="muted">tudo dentro do objetivo</span>
-                  )}
-                  <span className="mono muted">
-                    {" · "}
-                    {formatEuro(m.resolved.budget)}{" "}
-                    {m.resolved.mode === "manual" ? "manual" : "auto"}
+      {tiles.map((m) => {
+        const budget = m.resolved.budget
+        const track = Math.max(budget, m.saidas, 1)
+        const fill = budget > 0 ? (Math.min(m.saidas, budget) / track) * 100 : 0
+        const excess =
+          budget > 0 ? (Math.max(0, m.saidas - budget) / track) * 100 : 0
+        const visible = m.cats.slice(0, FLIP_VISIBLE)
+        const hidden = Math.max(0, m.cats.length - visible.length)
+        const showSep =
+          m.firstOverIdx > 0 &&
+          m.firstOverIdx < visible.length &&
+          visible.some((c) => c.over) &&
+          visible.some((c) => !c.over && c.goal != null)
+
+        return (
+          <FlipTile
+            key={m.key}
+            className={m.saldo < 0 || m.overBudget ? "is-matched" : ""}
+            label={`${m.head}: ver detalhe por categoria`}
+            front={
+              <>
+                <header className="ledger-spec tile-slot-head">
+                  <span className="spec-left mono">{m.head}</span>
+                  <span className="spec-right mono">
+                    <span className="muted">{m.mov} mov.</span>
+                    <i className={`wp-dot led-${m.led}`} aria-hidden />
                   </span>
-                </p>
-              </div>
-            </>
-          }
-          back={
-            <>
-              <header className="ledger-spec tile-slot-head">
-                <span className="spec-left mono">{m.head} · categorias</span>
-              </header>
-              <div className="ledger-body flip-back-body">
-                {m.cats.length === 0 ? (
-                  <p className="empty">Sem categorias com objetivo.</p>
-                ) : (
-                  <ul className="flip-cat-list">
-                    {m.cats.map((c) => (
-                      <li
-                        key={c.name}
-                        className={c.over ? "bad-text" : undefined}
-                      >
-                        <span className="flip-cat-name">{c.name}</span>
-                        <span className="flip-cat-vals mono">
-                          {formatEuro(c.spent)} / {formatEuro(c.goal)} ·{" "}
-                          {Math.round(c.pct * 100)}%
+                </header>
+                <div className="ledger-body">
+                  <p className={`ledger-saldo ${saldoClass(m.saldo)}`}>
+                    {formatEuro(m.saldo)}
+                  </p>
+                  <div className="month-flow">
+                    <div className="month-flow-row">
+                      <span className="muted">entradas</span>
+                      <span className="mono good-text">
+                        {formatEuro(m.entradas)}
+                      </span>
+                    </div>
+                    <div className="month-flow-row">
+                      <span className="muted">saídas</span>
+                      <span className="mono">{formatEuro(m.saidas)}</span>
+                    </div>
+                  </div>
+                  <div className="tile-slot-progress month-budget-block">
+                    <div className="month-budget-row">
+                      <span className="muted">
+                        saídas{" "}
+                        <span className="mono">{formatEuro(m.saidas)}</span>
+                        {" de "}
+                        <span className="mono">{formatEuro(budget)}</span>
+                        <span className="month-budget-mode mono muted">
+                          {" "}
+                          {m.resolved.mode === "manual" ? "manual" : "auto"}
                         </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </>
-          }
-        />
-      ))}
+                      </span>
+                      <span
+                        className={`mono ${m.delta < 0 ? "bad-text" : "good-text"}`}
+                      >
+                        {m.delta < 0
+                          ? `+${formatEuroAbs(m.delta)}`
+                          : `−${formatEuroAbs(m.delta)}`}
+                      </span>
+                    </div>
+                    <div className="goal-track bare" aria-hidden>
+                      {fill > 0 ? (
+                        <div
+                          className="goal-fill"
+                          style={{ width: `${fill}%` }}
+                        />
+                      ) : null}
+                      {excess > 0 ? (
+                        <div
+                          className="goal-excess"
+                          style={{
+                            left: `${fill}%`,
+                            width: `${excess}%`,
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                    <div className="poupar-row">
+                      <span className="muted">poupança</span>
+                      <span className={`mono ${taxaClass(m.taxa)}`}>
+                        {formatPercent(m.taxa)}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="tile-secondary">
+                    {m.over > 0 ? (
+                      <>
+                        <span className="bad-text mono">{m.over}</span>
+                        {" categorias acima do objetivo"}
+                      </>
+                    ) : (
+                      <span className="muted">tudo dentro do objetivo</span>
+                    )}
+                  </p>
+                </div>
+              </>
+            }
+            back={
+              <>
+                <header className="ledger-spec tile-slot-head">
+                  <span className="spec-left mono">{m.head} · categorias</span>
+                </header>
+                <div className="ledger-body flip-back-body">
+                  {m.cats.length === 0 ? (
+                    <p className="empty">Sem categorias.</p>
+                  ) : (
+                    <>
+                      <div className="flip-cat-table" role="table">
+                        <div className="flip-cat-head" role="row">
+                          <span>Categoria</span>
+                          <span>Gasto</span>
+                          <span>Objetivo</span>
+                          <span>%</span>
+                        </div>
+                        {visible.map((c, i) => {
+                          const pct =
+                            c.pct != null ? Math.round(c.pct * 100) : null
+                          const barW =
+                            c.pct != null
+                              ? Math.min(100, Math.max(0, c.pct * 100))
+                              : 0
+                          const sep =
+                            showSep &&
+                            i === m.firstOverIdx &&
+                            m.firstOverIdx > 0
+                          return (
+                            <div key={c.name}>
+                              {sep ? <div className="flip-cat-sep" /> : null}
+                              <div className="flip-cat-row" role="row">
+                                <span className="flip-cat-name">{c.name}</span>
+                                <span className="flip-cat-spent mono">
+                                  {formatEuro(c.spent)}
+                                </span>
+                                <span className="flip-cat-goal mono muted">
+                                  {c.goal != null ? formatEuro(c.goal) : "—"}
+                                </span>
+                                <span className="flip-cat-pct">
+                                  {pct != null ? (
+                                    <>
+                                      <span
+                                        className={`mono ${c.over ? "bad-text" : ""}`}
+                                      >
+                                        {pct}%
+                                      </span>
+                                      <span
+                                        className="flip-micro-bar"
+                                        aria-hidden
+                                      >
+                                        <span
+                                          className={
+                                            c.over
+                                              ? "flip-micro-fill over"
+                                              : "flip-micro-fill"
+                                          }
+                                          style={{
+                                            width: `${c.over ? 100 : barW}%`,
+                                          }}
+                                        />
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <span className="mono muted">—</span>
+                                  )}
+                                </span>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                      {hidden > 0 ? (
+                        <button
+                          type="button"
+                          className="flip-more mono muted"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onOpenMonthTable?.(m.year, m.month)
+                          }}
+                        >
+                          +{hidden} categorias · ver tabela
+                        </button>
+                      ) : null}
+                      <p className="flip-foot mono">
+                        {formatEuro(m.saidas)} / {formatEuro(budget)}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </>
+            }
+          />
+        )
+      })}
     </div>
   )
 }

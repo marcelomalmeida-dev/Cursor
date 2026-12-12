@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useState } from "react"
 import type { NotionPage } from "@notionhq/custom-blocks/pages"
-import { resolveMonthBudget } from "../autoBudget"
-import { formatEuro } from "../format"
+import {
+  resolveMonthBudget,
+  unbudgetedCategoryAvgs,
+} from "../autoBudget"
 import { monthChunks, resolveRange } from "../period"
 import { monthCountInRange } from "../trend"
 import type { PeriodData, PeriodState } from "../types"
@@ -21,6 +23,7 @@ import { TrendChart } from "./TrendChart"
 type Props = {
   data: PeriodData
   period: PeriodState
+  onPeriodChange?: (next: PeriodState) => void
 }
 
 type CatView = "tiles" | "table"
@@ -34,7 +37,7 @@ function loadCatView(): CatView {
   }
 }
 
-export function ResumoTab({ data, period }: Props) {
+export function ResumoTab({ data, period, onPeriodChange }: Props) {
   const goals = useCategoryGoals()
   const months = useMonthBudgets()
   const lookback = useLookbackGastos(period)
@@ -51,7 +54,7 @@ export function ResumoTab({ data, period }: Props) {
 
   const budgetInfo = useMemo(() => {
     let budget = 0
-    let unbudgetedIncl = 0
+    const budgetsByKey = new Map<string, number>()
     for (const c of chunks) {
       const key = c.start.slice(0, 7)
       const resolved = resolveMonthBudget(
@@ -61,10 +64,18 @@ export function ResumoTab({ data, period }: Props) {
         months.byKey.get(key),
       )
       budget += resolved.budget
-      unbudgetedIncl += resolved.unbudgetedAvg
+      budgetsByKey.set(key, resolved.budget)
     }
-    return { budget, unbudgetedIncl }
+    return { budget, budgetsByKey }
   }, [chunks, goals.byName, gastosForBudget, months.byKey])
+
+  const unbudgetedAvgByName = useMemo(() => {
+    const key = chunks[0]?.start.slice(0, 7) ?? range.start.slice(0, 7)
+    const cats = unbudgetedCategoryAvgs(key, goals.byName, gastosForBudget)
+    const map = new Map<string, number>()
+    for (const c of cats) map.set(c.name, c.avg)
+    return map
+  }, [chunks, range.start, goals.byName, gastosForBudget])
 
   const setView = (v: CatView) => {
     setCatView(v)
@@ -74,6 +85,20 @@ export function ResumoTab({ data, period }: Props) {
       /* ignore */
     }
   }
+
+  const onOpenMonthTable = useCallback(
+    (year: number, month: number) => {
+      onPeriodChange?.({
+        mode: "month",
+        year,
+        month,
+        customStart: period.customStart,
+        customEnd: period.customEnd,
+      })
+      setView("table")
+    },
+    [onPeriodChange, period.customStart, period.customEnd],
+  )
 
   const onGoalCommit = useCallback(
     async (row: CategoryGoalRow, next: number | null) => {
@@ -124,13 +149,6 @@ export function ResumoTab({ data, period }: Props) {
     return <p className="status-line">A carregar resumo…</p>
   }
 
-  const footnote =
-    budgetInfo.unbudgetedIncl > 0
-      ? multi
-        ? `inclui ${formatEuro(budgetInfo.unbudgetedIncl)} no período para categorias sem objetivo`
-        : `inclui ${formatEuro(budgetInfo.unbudgetedIncl)} para categorias sem objetivo (média de 6 meses)`
-      : null
-
   return (
     <div className="resumo">
       <MonthSpotCard
@@ -157,7 +175,7 @@ export function ResumoTab({ data, period }: Props) {
             </div>
             <div>
               <h2>Meses</h2>
-              <p className="bsec-note">Saldo e poupança por mês.</p>
+              <p className="bsec-note">Saldo e orçamento por mês.</p>
             </div>
           </header>
           <MonthTiles
@@ -167,6 +185,7 @@ export function ResumoTab({ data, period }: Props) {
             goalsByName={goals.byName}
             monthBudgetsByKey={months.byKey}
             gastosForBudget={gastosForBudget}
+            onOpenMonthTable={onOpenMonthTable}
           />
         </section>
       ) : null}
@@ -214,6 +233,7 @@ export function ResumoTab({ data, period }: Props) {
             monthCount={monthCount}
             period={period}
             multiMonth={multi}
+            unbudgetedAvgByName={unbudgetedAvgByName}
           />
         ) : (
           <CategoriasTable
@@ -247,7 +267,8 @@ export function ResumoTab({ data, period }: Props) {
         gastos={data.gastos}
         entradas={data.entradas}
         budget={budgetInfo.budget}
-        footnote={footnote}
+        gastosForPace={gastosForBudget}
+        budgetsByKey={budgetInfo.budgetsByKey}
         sectionIndex={multi ? "04" : "03"}
       />
 

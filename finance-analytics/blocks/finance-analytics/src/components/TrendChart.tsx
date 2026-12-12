@@ -6,10 +6,12 @@ import {
   niceScale,
   roundedTopBar,
 } from "../chartScale"
+import { paceAtDay, paceProfile } from "../autoBudget"
 import { formatEuro } from "../format"
 import {
   daysInMonth,
   MONTHS_PT,
+  monthKey,
   rangeLabel,
   resolveRange,
 } from "../period"
@@ -23,8 +25,10 @@ type Props = {
   entradas: MoneyRow[]
   /** Period budget (sum of month budgets). */
   budget: number
-  /** Footnote under chart, e.g. unbudgeted avg note. */
-  footnote?: string | null
+  /** Lookback + period gastos for habitual pace. */
+  gastosForPace?: MoneyRow[]
+  /** Per-month budget for months chart ticks. */
+  budgetsByKey?: Map<string, number>
   sectionIndex?: string
 }
 
@@ -82,7 +86,8 @@ export function TrendChart({
   gastos,
   entradas,
   budget,
-  footnote,
+  gastosForPace,
+  budgetsByKey,
   sectionIndex = "03",
 }: Props) {
   const { points, grain } = useMemo(
@@ -95,8 +100,14 @@ export function TrendChart({
   const { ref, width } = useChartSize<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
 
+  const profile = useMemo(() => {
+    if (period.mode !== "month") return null
+    const key = monthKey(period.year, period.month)
+    return paceProfile(gastosForPace ?? gastos, key)
+  }, [period, gastos, gastosForPace])
+
   const note = isDaily
-    ? "Saídas acumuladas vs ritmo do orçamento."
+    ? "Saídas acumuladas vs ritmo habitual."
     : `Entradas, saídas e saldo por mês · ${label}`
 
   return (
@@ -123,7 +134,7 @@ export function TrendChart({
                   <LegendLine /> Saídas
                 </span>
                 <span>
-                  <LegendLine dashed /> Ritmo do orçamento
+                  <LegendLine dashed /> Ritmo habitual
                 </span>
                 <span>
                   <LegendTri /> Entradas
@@ -136,6 +147,9 @@ export function TrendChart({
                 </span>
                 <span>
                   <LegendBar tone="data" /> Saídas
+                </span>
+                <span>
+                  <LegendLine dashed /> Orçamento
                 </span>
                 <span>
                   <LegendLine /> Saldo
@@ -161,6 +175,7 @@ export function TrendChart({
                       : dayCount(range.start, range.endExclusive)
                   }
                   budget={budget}
+                  profile={profile}
                   hover={hover}
                   setHover={setHover}
                 />
@@ -168,15 +183,13 @@ export function TrendChart({
                 <MonthsChart
                   width={width}
                   points={points}
+                  budgetsByKey={budgetsByKey}
                   hover={hover}
                   setHover={setHover}
                 />
               )
             ) : null}
           </div>
-          {footnote ? (
-            <p className="chart-footnote mono muted">{footnote}</p>
-          ) : null}
         </div>
       )}
     </section>
@@ -249,9 +262,14 @@ function PaceChart({
   points,
   fullDays,
   budget,
+  profile,
   hover,
   setHover,
-}: ChartProps & { fullDays: number; budget: number }) {
+}: ChartProps & {
+  fullDays: number
+  budget: number
+  profile: number[] | null
+}) {
   const plotB = PAD.b - ENTRADA_BAND
   const innerW = width - PAD.l - PAD.r
   const innerH = H - PAD.t - plotB
@@ -259,7 +277,11 @@ function PaceChart({
   const N = Math.max(fullDays, n)
   const xAt = (i: number) =>
     PAD.l + (N === 1 ? innerW / 2 : (i / (N - 1)) * innerW)
-  const paceAt = (i: number) => (budget > 0 ? ((i + 1) / N) * budget : 0)
+  const paceAt = (i: number) => {
+    if (budget <= 0) return 0
+    if (profile && profile.length > 0) return paceAtDay(budget, profile, i)
+    return ((i + 1) / N) * budget
+  }
 
   const cum = points.map((p) => p.saidasCum)
   const scale = niceScale(0, Math.max(budget, ...cum, 1))
@@ -280,6 +302,11 @@ function PaceChart({
   const isPartial = n < N
   const baseY = crisp(yAt(0))
   const paceEndY = yAt(paceAt(N - 1))
+  const pacePath = Array.from({ length: N }, (_, i) => {
+    const x = xAt(i)
+    const y = yAt(paceAt(i))
+    return `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`
+  }).join(" ")
 
   const ticksX = [0, 7, 14, 21, N - 1].filter(
     (v, i, a) => v < N && a.indexOf(v) === i && (v === N - 1 || N - 1 - v >= 3),
@@ -317,15 +344,7 @@ function PaceChart({
 
         {over ? <path className="pace-over-fill" d={over} /> : null}
 
-        {budget > 0 ? (
-          <line
-            className="pace-line"
-            x1={xAt(0)}
-            y1={yAt(paceAt(0))}
-            x2={xAt(N - 1)}
-            y2={paceEndY}
-          />
-        ) : null}
+        {budget > 0 ? <path className="pace-line" d={pacePath} fill="none" /> : null}
 
         {isPartial ? (
           <g>
@@ -459,7 +478,13 @@ function PaceChart({
   )
 }
 
-function MonthsChart({ width, points, hover, setHover }: ChartProps) {
+function MonthsChart({
+  width,
+  points,
+  budgetsByKey,
+  hover,
+  setHover,
+}: ChartProps & { budgetsByKey?: Map<string, number> }) {
   const innerW = width - PAD.l - PAD.r
   const innerH = H - PAD.t - PAD.b
   const n = points.length
@@ -469,8 +494,12 @@ function MonthsChart({ width, points, hover, setHover }: ChartProps) {
   const gap = 3
 
   const flows = points.flatMap((p) => [p.entradas, p.saidas])
+  const budgets = points.map((p) => budgetsByKey?.get(p.key) ?? 0)
   const saldos = points.map((p) => p.saldo)
-  const scale = niceScale(Math.min(0, ...saldos), Math.max(1, ...flows, ...saldos))
+  const scale = niceScale(
+    Math.min(0, ...saldos),
+    Math.max(1, ...flows, ...saldos, ...budgets),
+  )
   const yAt = (v: number) =>
     PAD.t + innerH - ((v - scale.min) / (scale.max - scale.min)) * innerH
   const zeroY = yAt(0)
@@ -515,6 +544,19 @@ function MonthsChart({ width, points, hover, setHover }: ChartProps) {
           <g key={p.key} shapeRendering="geometricPrecision">
             {bar(p.entradas, cx(i) - barW - gap / 2, "bar-in", `in-${p.key}`)}
             {bar(p.saidas, cx(i) + gap / 2, "bar-out", `out-${p.key}`)}
+            {budgets[i] > 0 ? (
+              <line
+                className={
+                  p.saidas > budgets[i] ? "month-budget-tick over" : "month-budget-tick"
+                }
+                x1={cx(i) + gap / 2 - 1}
+                x2={cx(i) + gap / 2 + barW + 1}
+                y1={crisp(yAt(budgets[i]))}
+                y2={crisp(yAt(budgets[i]))}
+                strokeDasharray="3 2"
+                shapeRendering="crispEdges"
+              />
+            ) : null}
           </g>
         ))}
 
@@ -542,7 +584,7 @@ function MonthsChart({ width, points, hover, setHover }: ChartProps) {
         {!hideEnds ? (
           <text
             className={`end-label ${saldos[last] >= 0 ? "good" : "bad"}`}
-            x={cx(last) + Math.max(barW + gap, 10) + 6}
+            x={cx(last) + Math.max(barW * 2 + gap, 14) + 10}
             y={lastY}
             dominantBaseline="middle"
           >
