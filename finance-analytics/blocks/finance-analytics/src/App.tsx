@@ -9,7 +9,6 @@ import { shiftPeriod } from "./components/PeriodPicker"
 import { ResumoTab } from "./components/ResumoTab"
 import { ContasTab } from "./components/ContasTab"
 import { InvestimentosTab } from "./components/InvestimentosTab"
-import { SubscricoesTab } from "./components/SubscricoesTab"
 import { VIEWS, type ViewId } from "./components/tabParts"
 import { todayYmd } from "./expense"
 import { saldoClass, taxaClass } from "./colors"
@@ -152,16 +151,6 @@ export function App() {
               periodLabel={periodLabel}
               prevLabel={prevLabel}
               gastos={data.gastos}
-            />
-          ) : null}
-          {view === "subscricoes" ? (
-            <SubscricoesTab
-              range={range}
-              today={today}
-              periodLabel={periodLabel}
-              prevLabel={prevLabel}
-              gastos={data.gastos}
-              gastosReady={data.status !== "loading"}
             />
           ) : null}
         </div>

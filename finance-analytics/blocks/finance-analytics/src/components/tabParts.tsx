@@ -5,13 +5,12 @@ import { formatEuroWhole } from "../format"
 import { MONTHS_PT_SHORT } from "../period"
 import { useChartSize } from "../useChartSize"
 
-export type ViewId = "resumo" | "investimentos" | "contas" | "subscricoes"
+export type ViewId = "resumo" | "investimentos" | "contas"
 
 export const VIEWS: { id: ViewId; label: string }[] = [
   { id: "resumo", label: "Resumo" },
   { id: "investimentos", label: "Investimentos" },
   { id: "contas", label: "Contas" },
-  { id: "subscricoes", label: "Subscrições" },
 ]
 
 export function SectionHead({
