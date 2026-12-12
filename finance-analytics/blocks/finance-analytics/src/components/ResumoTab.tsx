@@ -126,7 +126,9 @@ export function ResumoTab({ data, period }: Props) {
 
   const footnote =
     budgetInfo.unbudgetedIncl > 0
-      ? `inclui ${formatEuro(budgetInfo.unbudgetedIncl)} para categorias sem objetivo (média de 6 meses)`
+      ? multi
+        ? `inclui ${formatEuro(budgetInfo.unbudgetedIncl)} no período para categorias sem objetivo`
+        : `inclui ${formatEuro(budgetInfo.unbudgetedIncl)} para categorias sem objetivo (média de 6 meses)`
       : null
 
   return (
@@ -183,10 +185,10 @@ export function ResumoTab({ data, period }: Props) {
                 : "Categorias por % do objetivo."}
             </p>
           </div>
-          <div className="kind-filter cat-view" role="tablist" aria-label="Vista">
+          <div className="view-toggle" role="tablist" aria-label="Vista">
             <button
               type="button"
-              className={catView === "tiles" ? "kind active" : "kind"}
+              className={catView === "tiles" ? "vt active" : "vt"}
               aria-selected={catView === "tiles"}
               onClick={() => setView("tiles")}
             >
@@ -194,7 +196,7 @@ export function ResumoTab({ data, period }: Props) {
             </button>
             <button
               type="button"
-              className={catView === "table" ? "kind active" : "kind"}
+              className={catView === "table" ? "vt active" : "vt"}
               aria-selected={catView === "table"}
               onClick={() => setView("table")}
             >

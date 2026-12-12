@@ -43,13 +43,11 @@ export function App() {
   }, [pageKey, period])
 
   useEffect(() => {
-    const root = document.documentElement
-    root.dataset.theme = theme
-    root.style.colorScheme = theme
+    document.documentElement.style.colorScheme = theme
   }, [theme])
 
   return (
-    <main className="app" data-theme={theme}>
+    <main className="app nds" data-fa-theme={theme}>
       <div className="shell">
         <aside className="rail">
           <p className="rail-kicker mono">Finanças</p>

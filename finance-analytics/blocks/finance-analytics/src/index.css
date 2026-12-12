@@ -2,22 +2,6 @@
 
 :root {
   color-scheme: light dark;
-  /* Notion NDS tokens (follow page theme / contrast) */
-  --bg: var(--bg-base);
-  --raise: var(--bg-muted);
-  --bright: var(--content-primary);
-  --text: var(--content-primary);
-  --muted: var(--content-secondary);
-  --faint: var(--content-tertiary);
-  --line: var(--border-primary);
-  --wire: var(--border-strong);
-  --led-off: var(--border-strong);
-  --data: #8b857b;
-  --data-text: var(--content-primary);
-  --good: #16a34a;
-  --good-text: #166534;
-  --bad: #dc2626;
-  --bad-text: #b91c1c;
   --display: "Archivo", "Segoe UI", sans-serif;
   --sans: "IBM Plex Sans", "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -25,38 +9,7 @@
   font-family: var(--sans);
   font-size: 13px;
   line-height: 1.5;
-  color: var(--text);
   background: transparent;
-}
-
-:root[data-theme="light"],
-.app[data-theme="light"] {
-  color-scheme: light;
-  --data: #8b857b;
-  --good: #16a34a;
-  --good-text: #166534;
-  --bad: #dc2626;
-  --bad-text: #b91c1c;
-}
-
-:root[data-theme="dark"],
-.app[data-theme="dark"] {
-  color-scheme: dark;
-  --data: #6f6a62;
-  --good: #16a34a;
-  --good-text: #4ade80;
-  --bad: #dc2626;
-  --bad-text: #f87171;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="dark"]) {
-    --data: #6f6a62;
-    --good: #16a34a;
-    --good-text: #4ade80;
-    --bad: #dc2626;
-    --bad-text: #f87171;
-  }
 }
 
 * {
@@ -92,7 +45,27 @@ body {
   box-sizing: border-box;
 }
 
+/*
+ * NDS tokens only resolve inside @scope(.nds). Aliases live on .app with
+ * brand fallbacks so the block never inherits invalid CSS variables.
+ */
 .app {
+  --bg: var(--bg-base, #ffffff);
+  --raise: var(--bg-muted, #f7f6f3);
+  --text: var(--content-primary, #252320);
+  --bright: var(--content-primary, #141311);
+  --muted: var(--content-secondary, #5e5a52);
+  --faint: var(--content-tertiary, #8b857b);
+  /* Slightly stronger than NDS border so tiles read on pure white */
+  --line: color-mix(in srgb, var(--content-primary, #252320) 14%, transparent);
+  --wire: var(--border-strong, #d3cec6);
+  --led-off: var(--border-strong, #d3cec6);
+  --data: #8b857b;
+  --data-text: var(--content-primary, #252320);
+  --good: #16a34a;
+  --good-text: #166534;
+  --bad: #dc2626;
+  --bad-text: #b91c1c;
   width: 100%;
   max-width: 100%;
   overflow-x: clip;
@@ -100,6 +73,24 @@ body {
   padding: 20px 32px 36px;
   background: transparent;
   color: var(--text);
+}
+
+.app[data-fa-theme="dark"] {
+  --bg: var(--bg-base, #191919);
+  --raise: var(--bg-muted, #202020);
+  --text: var(--content-primary, #e6e3dd);
+  --bright: var(--content-primary, #f2efe9);
+  --muted: var(--content-secondary, #a39e94);
+  --faint: var(--content-tertiary, #6f6a62);
+  --line: var(--border-primary, #2f2e2b);
+  --wire: var(--border-strong, #3d3b37);
+  --led-off: var(--border-strong, #3d3b37);
+  --data: #6f6a62;
+  --data-text: var(--content-primary, #e6e3dd);
+  --good: #16a34a;
+  --good-text: #4ade80;
+  --bad: #dc2626;
+  --bad-text: #f87171;
 }
 
 .shell > *,
@@ -460,9 +451,31 @@ body {
   min-width: 0;
 }
 
-.cat-view {
+.view-toggle {
   margin-left: auto;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.view-toggle .vt {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.view-toggle .vt.active {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 
 .bsec-head h2 {
@@ -827,7 +840,7 @@ body {
   grid-template-columns: 1.15fr 0.85fr;
   gap: 12px;
   padding: 16px 18px 18px;
-  align-items: end;
+  align-items: start;
 }
 
 .spot-kicker {
@@ -868,7 +881,7 @@ body {
   justify-content: flex-start;
   min-width: 0;
   padding-left: 24px;
-  border-left: 1px solid color-mix(in srgb, var(--bright) 10%, transparent);
+  border-left: 1px solid var(--line, #e2ded7);
 }
 
 .spot-avail-head {
@@ -1111,14 +1124,15 @@ body {
   min-width: 0;
 }
 
-.mini-bar { fill: var(--data); }
-.mini-bar.over { fill: var(--bad); }
-.mini-base { stroke: var(--line); stroke-width: 1; }
+.mini-bar { fill: var(--data, #8b857b); }
+.mini-bar.over { fill: var(--bad, #dc2626); }
+.mini-base { stroke: var(--line, #e2ded7); stroke-width: 1; fill: none; }
 
 .mini-goal {
-  stroke: color-mix(in srgb, var(--muted) 60%, transparent);
+  stroke: color-mix(in srgb, var(--muted, #5e5a52) 60%, transparent);
   stroke-width: 1;
   stroke-dasharray: 2 3;
+  fill: none;
 }
 
 .chart.mini-cols text { font-size: 10px; }
@@ -1171,11 +1185,10 @@ body {
 /* Chart tokens: real-pixel SVGs, so these sizes are what you see. */
 .app {
   --chart-text: 11px;
-  --chart-stroke: 1.5px;
-  --chart-grid: var(--line);
-  --chart-zero: var(--wire);
-  --chart-hover: color-mix(in srgb, var(--bright) 4%, transparent);
-  --chart-future: color-mix(in srgb, var(--bright) 2%, transparent);
+  --chart-stroke: 2px;
+  --chart-grid: var(--line, #e2ded7);
+  --chart-zero: var(--wire, #d3cec6);
+  --chart-hover: color-mix(in srgb, var(--bright, #141311) 4%, transparent);
 }
 
 .chart {
@@ -1193,7 +1206,7 @@ body {
   font-family: var(--mono);
   font-size: var(--chart-text);
   font-variant-numeric: tabular-nums;
-  fill: var(--muted);
+  fill: var(--muted, #5e5a52);
 }
 
 .chart-legend {
@@ -1222,7 +1235,36 @@ body {
 
 .chart-footnote {
   margin: 8px 0 0;
-  text-align: right;
+  text-align: left;
+  font-size: 11px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ledger-title.in-spec {
+  margin: 0;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  color: var(--bright);
+}
+
+.tile-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tile-status-bar .tile-slot-progress {
+  flex: 1;
+  min-width: 0;
+}
+
+.status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
   font-size: 11px;
 }
 
@@ -1380,90 +1422,101 @@ body {
 }
 
 .chart-grid {
-  stroke: var(--line);
+  stroke: var(--line, #e2ded7);
   stroke-width: 1;
+  fill: none;
 }
 
 .chart-zero {
-  stroke: var(--chart-zero);
+  stroke: var(--wire, #d3cec6);
   stroke-width: 1;
+  fill: none;
 }
 
-.chart-future { fill: var(--chart-future); }
-.hover-band { fill: var(--chart-hover); }
+.chart-future {
+  fill: var(--raise, #f7f6f3);
+  opacity: 0.5;
+}
+.hover-band {
+  fill: color-mix(in srgb, var(--bright, #141311) 4%, transparent);
+}
 
 .hit {
-  fill: transparent;
+  fill: none;
+  pointer-events: all;
   cursor: crosshair;
 }
 
-.bar-in { fill: var(--good); }
-.bar-out { fill: var(--data); }
+.bar-in { fill: var(--good, #16a34a); }
+.bar-out { fill: var(--data, #8b857b); }
 
 .saidas-cum-line,
 .saldo-line {
   fill: none;
-  stroke: var(--data-text);
-  stroke-width: var(--chart-stroke);
+  stroke: var(--text, #252320);
+  stroke-width: 2px;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
 .pace-line {
-  stroke: color-mix(in srgb, var(--muted) 60%, transparent);
+  fill: none;
+  stroke: var(--muted, #5e5a52);
   stroke-width: 1;
   stroke-dasharray: 2 3;
   vector-effect: non-scaling-stroke;
 }
 
 .pace-over-fill {
-  fill: color-mix(in srgb, var(--bad) 8%, transparent);
+  fill: color-mix(in srgb, var(--bad, #dc2626) 8%, transparent);
   stroke: none;
 }
 
 .entrada-tri {
-  fill: var(--good);
-  stroke: var(--bg);
+  fill: var(--good, #16a34a);
+  stroke: var(--bg, #ffffff);
   stroke-width: 1.5;
   paint-order: stroke fill;
 }
 
 .line-dot {
-  fill: var(--data-text);
-  stroke: var(--bg);
+  fill: var(--text, #252320);
+  stroke: var(--bg, #ffffff);
   stroke-width: 2;
 }
 
 .saldo-dot {
-  stroke: var(--bg);
+  stroke: var(--bg, #ffffff);
   stroke-width: 2;
 }
-.saldo-dot.good { fill: var(--good); }
-.saldo-dot.bad { fill: var(--bad); }
+.saldo-dot.good { fill: var(--good, #16a34a); }
+.saldo-dot.bad { fill: var(--bad, #dc2626); }
 
 .hover-guide {
-  stroke: var(--wire);
+  stroke: var(--wire, #d3cec6);
   stroke-width: 1;
+  fill: none;
 }
 
 .today-line {
-  stroke: var(--wire);
+  stroke: var(--wire, #d3cec6);
   stroke-width: 1;
+  fill: none;
 }
 
-.chart .today-label { font-size: 10px; }
+.chart .today-label { font-size: 10px; fill: var(--muted, #5e5a52); }
 
 .chart .end-label {
-  fill: var(--data-text);
+  fill: var(--text, #252320);
   font-size: 11.5px;
   font-weight: 500;
 }
 .chart .end-label.sub { font-size: 10.5px; font-weight: 400; }
-.chart .end-label.good { fill: var(--good-text); }
-.chart .end-label.bad { fill: var(--bad-text); }
-.chart .pace-label { font-size: 10.5px; fill: var(--data-text); }
-.chart .pace-label.muted { fill: var(--muted); font-size: 10px; }
+.chart .end-label.good { fill: var(--good-text, #166534); }
+.chart .end-label.bad { fill: var(--bad-text, #b91c1c); }
+.chart .pace-label { font-size: 10.5px; fill: var(--text, #252320); }
+.chart .pace-label.muted { fill: var(--muted, #5e5a52); font-size: 10px; }
 
 .legend-muted {
   color: var(--muted);
@@ -1473,14 +1526,14 @@ body {
 .chart text.mini-month {
   font-family: var(--mono);
   font-size: 11px;
-  fill: var(--muted);
+  fill: var(--muted, #5e5a52);
 }
 
 .chart .mini-month-now,
 .chart text.mini-month-now {
   font-family: var(--mono);
   font-size: 11px;
-  fill: var(--bright);
+  fill: var(--bright, #141311);
 }
 
 .trend-tip {
@@ -1491,10 +1544,10 @@ body {
   gap: 4px 12px;
   padding: 8px 10px;
   border-radius: 6px;
-  border: 1px solid var(--line);
-  background: var(--bg-elevated, var(--bg));
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--content-primary) 8%, transparent);
-  color: var(--text);
+  border: 1px solid var(--line, #e2ded7);
+  background: var(--bg, #ffffff);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--text, #252320) 8%, transparent);
+  color: var(--text, #252320);
   font-family: var(--sans);
   font-size: 12px;
   line-height: 1.45;

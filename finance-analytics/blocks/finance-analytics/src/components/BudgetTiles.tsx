@@ -275,14 +275,8 @@ export function BudgetTiles({
               onClick={() => setOpen(isOpen ? null : r.name)}
             >
               <header className="ledger-spec tile-slot-head">
-                <span className={`spec-left mono status-${r.status.tone}`}>
-                  {r.status.tone !== "muted" ? (
-                    <i
-                      className={`wp-dot ${statusDotClass(r.status.tone)}`}
-                      aria-hidden
-                    />
-                  ) : null}
-                  {r.status.text}
+                <span className="spec-left">
+                  <h3 className="ledger-title in-spec">{r.name}</h3>
                 </span>
                 <span className="spec-right mono">
                   {meter && !multiMonth ? (
@@ -293,7 +287,6 @@ export function BudgetTiles({
               </header>
 
               <div className="ledger-body">
-                <h3 className="ledger-title">{r.name}</h3>
                 <p className="ledger-value-row">
                   <span className="ledger-amounts tile-value">
                     {hasGoal ? (
@@ -316,26 +309,37 @@ export function BudgetTiles({
                   </span>
                 </p>
 
-                <div className="tile-slot-progress">
-                  {multiMonth && hasGoal ? (
-                    <MiniCols byMonth={r.byMonth} monthlyGoal={r.monthly} />
-                  ) : hasGoal ? (
-                    <div className="goal-track" aria-hidden>
-                      <div
-                        className="goal-fill"
-                        style={{ width: `${fill}%` }}
+                <div className="tile-status-bar">
+                  <span className={`status-label mono status-${r.status.tone}`}>
+                    {r.status.tone !== "muted" ? (
+                      <i
+                        className={`wp-dot ${statusDotClass(r.status.tone)}`}
+                        aria-hidden
                       />
-                      {excess > 0 ? (
+                    ) : null}
+                    {r.status.text}
+                  </span>
+                  <div className="tile-slot-progress">
+                    {multiMonth && hasGoal ? (
+                      <MiniCols byMonth={r.byMonth} monthlyGoal={r.monthly} />
+                    ) : hasGoal ? (
+                      <div className="goal-track" aria-hidden>
                         <div
-                          className="goal-excess"
-                          style={{ left: "80%", width: `${excess}%` }}
+                          className="goal-fill"
+                          style={{ width: `${fill}%` }}
                         />
-                      ) : null}
-                      <span className="goal-marker" />
-                    </div>
-                  ) : (
-                    <p className="tile-no-goal mono">sem objetivo</p>
-                  )}
+                        {excess > 0 ? (
+                          <div
+                            className="goal-excess"
+                            style={{ left: "80%", width: `${excess}%` }}
+                          />
+                        ) : null}
+                        <span className="goal-marker" />
+                      </div>
+                    ) : (
+                      <p className="tile-no-goal mono">sem objetivo</p>
+                    )}
+                  </div>
                 </div>
 
                 {r.secondary ? (
