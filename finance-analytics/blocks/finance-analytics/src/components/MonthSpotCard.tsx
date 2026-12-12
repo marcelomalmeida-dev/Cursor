@@ -1,4 +1,3 @@
-import { useMemo } from "react"
 import { saldoClass, taxaClass } from "../colors"
 import { formatEuro, formatPercent, sum } from "../format"
 import {
@@ -9,8 +8,8 @@ import {
   rangeLabel,
   resolveRange,
   todayParts,
+  ymd,
 } from "../period"
-import { buildTrendSeries } from "../trend"
 import type { MoneyRow, PeriodState } from "../types"
 import { meterFromProgress, StageMeter } from "./StageMeter"
 
@@ -21,9 +20,12 @@ type Props = {
   budgetMonthly: number
 }
 
-const SW = 240
-const SH = 80
-const PAD = 8
+/** Number of calendar days in [start, endExclusive). */
+function dayCount(start: string, endExclusive: string): number {
+  const [y1, m1, d1] = start.split("-").map(Number)
+  const [y2, m2, d2] = endExclusive.split("-").map(Number)
+  return Math.max(0, Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000))
+}
 
 export function MonthSpotCard({
   period,
@@ -71,54 +73,19 @@ export function MonthSpotCard({
   const saldo = inTotal - outTotal
   const taxa = inTotal > 0 ? saldo / inTotal : Number.NaN
 
-  const { points, grain } = useMemo(
-    () => buildTrendSeries(period, gastos, entradas),
-    [period, gastos, entradas],
-  )
+  const budget = budgetMonthly * (multi ? chunks.length : 1)
+  const todayKey = ymd(today.year, today.month, today.day)
+  const inProgress = todayKey >= range.start && todayKey < range.endExclusive
+  const daysTotal = dayCount(range.start, range.endExclusive)
+  const daysLeft = inProgress ? dayCount(todayKey, range.endExclusive) : 0
+  const elapsed = inProgress ? (daysTotal - daysLeft + 1) / daysTotal : 1
+  const available = budget - outTotal
+  const perDay = daysLeft > 0 ? available / daysLeft : 0
 
-  const spark = useMemo(() => {
-    if (points.length === 0) return null
-    const innerW = SW - PAD * 2
-    const innerH = SH - PAD * 2
-    const xAt = (i: number) =>
-      PAD +
-      (points.length === 1 ? innerW / 2 : (i / (points.length - 1)) * innerW)
-
-    if (grain === "day") {
-      const vals = points.map((p) => p.saidasCum)
-      const budget = budgetMonthly
-      const max = Math.max(budget || 1, ...vals, 1)
-      const yAt = (v: number) =>
-        PAD + innerH - (v / max) * innerH
-      const d = points
-        .map(
-          (p, i) =>
-            `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)} ${yAt(p.saidasCum).toFixed(1)}`,
-        )
-        .join(" ")
-      const pace = points
-        .map((_, i) => {
-          const dayNum = i + 1
-          const v = budget > 0 ? (dayNum / (dayTotal || points.length)) * budget : 0
-          return `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`
-        })
-        .join(" ")
-      return { d, pace, mode: "pace" as const }
-    }
-
-    const vals = points.flatMap((p) => [p.entradas, p.saidas, p.saldo])
-    const min = Math.min(0, ...vals)
-    const max = Math.max(1, ...vals)
-    const yAt = (v: number) =>
-      PAD + innerH - ((v - min) / Math.max(1e-6, max - min)) * innerH
-    const d = points
-      .map(
-        (p, i) =>
-          `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)} ${yAt(p.saldo).toFixed(1)}`,
-      )
-      .join(" ")
-    return { d, pace: null, mode: "months" as const, xAt, yAt, points }
-  }, [points, grain, budgetMonthly, dayTotal])
+  const track = Math.max(budget, outTotal, 1)
+  const fillPct = (Math.min(outTotal, budget) / track) * 100
+  const overPct = (Math.max(0, outTotal - budget) / track) * 100
+  const markerPct = inProgress ? ((budget * elapsed) / track) * 100 : null
 
   const headLeft = multi
     ? `${label.toUpperCase()} · ${chunks.length} MESES`
@@ -134,7 +101,11 @@ export function MonthSpotCard({
         : null
 
   const kicker = multi ? "Saldo do período" : "Saldo do mês"
-  const bayHead = multi ? "Meses · saldo" : "Saídas · ritmo"
+  const availKicker = inProgress
+    ? multi
+      ? "Disponível até ao fim do período"
+      : "Disponível até ao fim do mês"
+    : "Resultado do orçamento"
 
   return (
     <article className="spot-card">
@@ -177,35 +148,40 @@ export function MonthSpotCard({
           </p>
         </div>
 
-        <div className="spot-bay">
-          <p className="bay-head mono">{bayHead}</p>
-          {spark ? (
-            <svg
-              className="spark"
-              viewBox={`0 0 ${SW} ${SH}`}
-              role="img"
-              aria-label="Mini gráfico"
-            >
-              {spark.pace ? (
-                <path className="spark-pace" d={spark.pace} />
+        {budget > 0 ? (
+          <div className="spot-avail">
+            <p className="spot-kicker mono">
+              {available < 0 && inProgress ? "Acima do orçamento" : availKicker}
+            </p>
+            <p className={`spot-avail-value mono ${available >= 0 ? "good-text" : "bad-text"}`}>
+              {formatEuro(available)}
+            </p>
+            <p className="spot-avail-note mono">
+              {inProgress && available > 0
+                ? `≈ ${formatEuro(perDay)} por dia · ${daysLeft} ${daysLeft === 1 ? "dia" : "dias"}`
+                : `${formatEuro(outTotal)} de ${formatEuro(budget)}`}
+            </p>
+            <div className="budget-bar" aria-hidden>
+              <div className="budget-track">
+                <span className="budget-fill" style={{ width: `${fillPct}%` }} />
+                {overPct > 0 ? (
+                  <span
+                    className="budget-over"
+                    style={{ left: `${fillPct}%`, width: `${overPct}%` }}
+                  />
+                ) : null}
+                {markerPct != null ? (
+                  <span className="budget-marker" style={{ left: `${markerPct}%` }} />
+                ) : null}
+              </div>
+              {markerPct != null ? (
+                <span className="budget-marker-label mono" style={{ left: `${markerPct}%` }}>
+                  hoje
+                </span>
               ) : null}
-              <path className="spark-line" d={spark.d} />
-              {spark.mode === "months" && spark.points
-                ? spark.points.map((p, i) => (
-                    <circle
-                      key={p.key}
-                      className={p.saldo >= 0 ? "spark-dot good" : "spark-dot bad"}
-                      cx={spark.xAt!(i)}
-                      cy={spark.yAt!(p.saldo)}
-                      r={2.5}
-                    />
-                  ))
-                : null}
-            </svg>
-          ) : (
-            <p className="empty bay-empty">Sem série.</p>
-          )}
-        </div>
+            </div>
+          </div>
+        ) : null}
       </div>
     </article>
   )

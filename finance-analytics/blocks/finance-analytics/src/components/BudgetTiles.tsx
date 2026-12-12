@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { crisp, roundedTopBar } from "../chartScale"
 import { formatCount, formatEuro } from "../format"
 import {
   goalBarWidths,
@@ -7,10 +8,11 @@ import {
   statusRank,
   type GoalLed,
 } from "../goalBar"
-import { monthChunks, resolveRange } from "../period"
+import { MONTHS_PT, monthChunks, monthLabel, resolveRange } from "../period"
 import type { MoneyRow, PeriodState } from "../types"
 import { aggregateByLabel } from "../usePeriodData"
 import { goalForPeriod } from "../useCategoryGoals"
+import { useChartSize } from "../useChartSize"
 import { meterFromRatio, StageMeter } from "./StageMeter"
 
 type Props = {
@@ -40,40 +42,69 @@ function MiniCols({
   byMonth: { key: string; total: number; over: boolean }[]
   monthlyGoal: number | null
 }) {
-  const max = Math.max(
-    monthlyGoal ?? 0,
-    ...byMonth.map((m) => m.total),
-    1,
-  )
-  const W = Math.max(120, byMonth.length * 18)
-  const H = 48
-  const barW = Math.min(10, (W / byMonth.length) * 0.55)
+  const { ref, width } = useChartSize<HTMLDivElement>()
+  const H = 52
+  const LABEL_H = 14
+  const RIGHT = monthlyGoal != null && monthlyGoal > 0 ? 44 : 0
+  const plotH = H - LABEL_H - 4
+  const max = Math.max(monthlyGoal ?? 0, ...byMonth.map((m) => m.total), 1)
+  const innerW = Math.max(0, width - RIGHT)
+  const band = byMonth.length ? innerW / byMonth.length : 0
+  const barW = Math.max(3, Math.min(8, band * 0.5))
+  const yAt = (v: number) => 2 + plotH - (v / max) * plotH
+  const baseY = crisp(yAt(0))
+  const goalY = monthlyGoal != null && monthlyGoal > 0 ? crisp(yAt(monthlyGoal)) : null
+
   return (
-    <svg className="mini-cols" viewBox={`0 0 ${W} ${H}`} aria-hidden>
-      {monthlyGoal != null && monthlyGoal > 0 ? (
-        <line
-          className="mini-goal"
-          x1={0}
-          x2={W}
-          y1={H - (monthlyGoal / max) * (H - 4) - 2}
-          y2={H - (monthlyGoal / max) * (H - 4) - 2}
-        />
-      ) : null}
-      {byMonth.map((m, i) => {
-        const h = (m.total / max) * (H - 4)
-        const x = (i + 0.5) * (W / byMonth.length) - barW / 2
-        return (
-          <rect
-            key={m.key}
-            className={m.over ? "mini-bar over" : "mini-bar"}
-            x={x}
-            y={H - h - 2}
-            width={barW}
-            height={Math.max(1, h)}
+    <div className="chart mini-cols" ref={ref} style={{ height: H }} aria-hidden>
+      {width > 0 ? (
+        <svg width={width} height={H}>
+          <line
+            className="mini-base"
+            x1={0}
+            x2={innerW}
+            y1={baseY}
+            y2={baseY}
+            shapeRendering="crispEdges"
           />
-        )
-      })}
-    </svg>
+          {byMonth.map((m, i) => {
+            const h = Math.max(0, baseY - 0.5 - yAt(m.total))
+            const x = band * (i + 0.5) - barW / 2
+            const [y, mm] = m.key.split("-").map(Number)
+            return (
+              <g key={m.key}>
+                {h >= 0.5 ? (
+                  <path
+                    className={m.over ? "mini-bar over" : "mini-bar"}
+                    d={roundedTopBar(x, baseY - 0.5 - h, barW, h, 1.5)}
+                  >
+                    <title>{`${monthLabel(y, mm)} · ${formatEuro(m.total)}`}</title>
+                  </path>
+                ) : null}
+                <text x={band * (i + 0.5)} y={H - 2} textAnchor="middle">
+                  {MONTHS_PT[mm - 1].charAt(0)}
+                </text>
+              </g>
+            )
+          })}
+          {goalY != null ? (
+            <>
+              <line
+                className="mini-goal"
+                x1={0}
+                x2={innerW}
+                y1={goalY}
+                y2={goalY}
+                shapeRendering="crispEdges"
+              />
+              <text x={innerW + 6} y={goalY} dominantBaseline="middle">
+                {`${Math.round(monthlyGoal!)} €`}
+              </text>
+            </>
+          ) : null}
+        </svg>
+      ) : null}
+    </div>
   )
 }
 
