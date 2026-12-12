@@ -4,6 +4,7 @@ import {
   CLASSE_SLOT,
   classeByMonth,
   groupByClasse,
+  investidoNoPeriodo,
   investPaceAlert,
   lastMonthKeys,
   monthKeyOf,
@@ -72,30 +73,42 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
     () => positions(invs.rows, avals.rows, prev.endExclusive),
     [invs.rows, avals.rows, prev.endExclusive],
   )
-  const totals = useMemo(() => portfolioTotals(posNow), [posNow])
+  const heldNow = useMemo(
+    () => posNow.filter((p) => p.emCarteira && p.valorDate != null),
+    [posNow],
+  )
+  const totals = useMemo(() => portfolioTotals(heldNow), [heldNow])
   const prevValor = useMemo(
-    () => sum(posPrev.filter((p) => p.emCarteira && p.valor != null).map((p) => p.valor as number)),
+    () =>
+      sum(
+        posPrev
+          .filter((p) => p.emCarteira && p.valorDate != null && p.valor != null)
+          .map((p) => p.valor as number),
+      ),
     [posPrev],
   )
 
-  const flows = useCallback(
+  const invested = useCallback(
+    (start: string, end: string) => investidoNoPeriodo(invs.rows, avals.rows, start, end),
+    [invs.rows, avals.rows],
+  )
+  const vendasIn = useCallback(
     (start: string, end: string) => {
-      let compras = 0
       let vendas = 0
       for (const a of avals.rows) {
         if (a.date < start || a.date >= end) continue
-        if (a.tipo === "Compra") compras += a.valor
         if (a.tipo === "Venda") vendas += a.valor
       }
-      return { compras, vendas }
+      return vendas
     },
     [avals.rows],
   )
-  const now = flows(range.start, cut)
-  const before = flows(prev.start, prev.endExclusive)
+  const now = invested(range.start, cut)
+  const before = invested(prev.start, prev.endExclusive)
+  const vendasNow = vendasIn(range.start, cut)
   const hasPrev = prevValor > 0
   // Market result: change in value not explained by money put in or taken out.
-  const rendimento = hasPrev ? totals.valor - prevValor - now.compras + now.vendas : null
+  const rendimento = hasPrev ? totals.valor - prevValor - now.total + vendasNow : null
 
   const objetivoByKey = useMemo(() => new Map(meses.rows.map((m) => [m.key, m])), [meses.rows])
   const objetivo = sum(monthKeys.map((k) => objetivoByKey.get(k)?.objetivo ?? 0))
@@ -124,7 +137,7 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
     const out: Alert[] = []
     const todayKey = today.slice(0, 7)
     if (monthKeys.includes(todayKey)) {
-      const inv = flows(`${todayKey}-01`, cut).compras
+      const inv = invested(`${todayKey}-01`, cut).total
       const obj = objetivoByKey.get(todayKey)?.objetivo ?? null
       if (investPaceAlert(inv, obj, today, todayKey)) {
         out.push({
@@ -133,7 +146,7 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
         })
       }
     }
-    const stale = posNow.filter((p) => p.emCarteira && staleDays(p.valorDate, refDay) > STALE_DAYS)
+    const stale = heldNow.filter((p) => p.valorDate != null && staleDays(p.valorDate, refDay) > STALE_DAYS)
     if (stale.length) {
       const names = stale.slice(0, 3).map((p) => p.nome).join(", ")
       out.push({
@@ -142,7 +155,7 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
       })
     }
     return out
-  }, [monthKeys, today, flows, cut, objetivoByKey, posNow, refDay])
+  }, [monthKeys, today, invested, cut, objetivoByKey, heldNow, refDay])
 
   const chartKeys = useMemo(() => {
     let last = ""
@@ -163,7 +176,7 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
     stacks.some((s) => s.parts.some((p) => p.name === c && p.value > 0)),
   ).map((c) => ({ name: c, slot: slotOf(CLASSE_SLOT, c) }))
 
-  const groups = useMemo(() => groupByClasse(posNow), [posNow])
+  const groups = useMemo(() => groupByClasse(heldNow), [heldNow])
   const classes = groups.map((g) => g.classe)
   const fold = (t: string) => t.toLocaleLowerCase("pt-PT").normalize("NFD").replace(/\p{M}/gu, "")
   const q = fold(query.trim())
@@ -179,10 +192,10 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
       : invs.status === "loading" || avals.status === "loading"
         ? "loading"
         : "ready"
-  const progress = objetivo > 0 ? now.compras / objetivo : Number.NaN
+  const progress = objetivo > 0 ? now.total / objetivo : Number.NaN
 
   const row = (p: Position) => {
-    const stale = staleDays(p.valorDate, refDay) > STALE_DAYS
+    const stale = p.valorDate != null && staleDays(p.valorDate, refDay) > STALE_DAYS
     return (
       <tr key={p.id}>
         <td>
@@ -235,10 +248,19 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
               }
             />
             <Kpi
-              label={`Compras · ${periodLabel}`}
-              value={formatEuro(now.compras)}
-              tone={objetivo > 0 && now.compras >= objetivo ? "good" : null}
-              meta={<Delta value={now.compras - before.compras} vs={prevLabel} fmt={formatEuroWhole} />}
+              label={`Investido · ${periodLabel}`}
+              value={formatEuro(now.total)}
+              tone={objetivo > 0 && now.total >= objetivo ? "good" : null}
+              meta={
+                <>
+                  <span>
+                    {now.novasCount > 0
+                      ? `${now.novasCount} posições novas + ${formatEuroWhole(now.compras)} em compras`
+                      : `${formatEuroWhole(now.compras)} em compras`}
+                  </span>
+                  <Delta value={now.total - before.total} vs={prevLabel} fmt={formatEuroWhole} />
+                </>
+              }
             />
           </div>
 
@@ -246,11 +268,7 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
             <SectionHead
               index="01"
               title="Plano"
-              note={
-                monthKeys.length > 1
-                  ? `Compras face à soma dos objetivos de ${monthKeys.length} meses.`
-                  : "Compras do mês face ao objetivo de investimento."
-              }
+              note="Compras registadas e posições novas, face ao objetivo de investimento."
             />
             <div className="plan-row">
               <div className="plan-bar">
@@ -262,13 +280,13 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
                 </div>
                 <p className="plan-legend mono">
                   <span>
-                    {formatEuroWhole(now.compras)} de {objetivo > 0 ? formatEuroWhole(objetivo) : "—"}
+                    {formatEuroWhole(now.total)} de {objetivo > 0 ? formatEuroWhole(objetivo) : "—"}
                   </span>
                   <span className={progress >= 1 ? "good-text" : "muted"}>
                     {objetivo > 0
                       ? progress >= 1
                         ? "objetivo cumprido"
-                        : `faltam ${formatEuroWhole(objetivo - now.compras)}`
+                        : `faltam ${formatEuroWhole(objetivo - now.total)}`
                       : "sem objetivo"}
                   </span>
                 </p>

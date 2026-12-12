@@ -227,6 +227,46 @@ export function comprasByMonth(avals: Avaliacao[]): Map<string, number> {
   return out
 }
 
+/**
+ * Money put into the portfolio in `[start, end)`:
+ * - `compras` = "Compra" avaliações (excluding investments whose first avaliação
+ *   also falls in the period — those are counted under `novas` via preço de compra);
+ * - `novas` = preço de compra of investments whose first avaliação (any type) is in range;
+ * - `total` = compras + novas.
+ */
+export function investidoNoPeriodo(
+  invs: Investimento[],
+  avals: Avaliacao[],
+  start: string,
+  end: string,
+): { compras: number; novas: number; novasCount: number; total: number } {
+  const firstDate = new Map<string, string>()
+  for (const a of avals) {
+    const k = normId(a.investimentoId)
+    if (!k) continue
+    const cur = firstDate.get(k)
+    if (!cur || a.date < cur) firstDate.set(k, a.date)
+  }
+  const novasIds = new Set<string>()
+  let novas = 0
+  for (const inv of invs) {
+    const k = normId(inv.id)
+    const first = firstDate.get(k)
+    if (!first || first < start || first >= end) continue
+    novasIds.add(k)
+    if (inv.compra != null) novas += inv.compra
+  }
+  let compras = 0
+  for (const a of avals) {
+    if (a.tipo !== "Compra") continue
+    if (a.date < start || a.date >= end) continue
+    const k = normId(a.investimentoId)
+    if (novasIds.has(k)) continue
+    compras += a.valor
+  }
+  return { compras, novas, novasCount: novasIds.size, total: compras + novas }
+}
+
 /* ── Saldos / Contas ─────────────────────────────────────────── */
 
 export type ContaSnapshot = {

@@ -163,7 +163,7 @@ function ContaCard({
   const stop = (e: MouseEvent | KeyboardEvent) => e.stopPropagation()
 
   return (
-    <div className="conta-card-slot">
+    <div className={`conta-card-slot${open ? " is-open" : ""}`}>
       <button
         ref={btnRef}
         type="button"
@@ -323,14 +323,11 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
           const before = snapsPrev.get(normId(c.id)) ?? null
           const delta = now && before ? now.total - before.total : null
           const mov = movByConta.get(fold(c.nome)) ?? null
-          const idle = (delta == null || Math.abs(delta) < 0.5) && !mov
-          return { conta: c, now, delta, mov, idle }
+          return { conta: c, now, delta, mov }
         })
         .sort((a, b) => (b.now?.total ?? -Infinity) - (a.now?.total ?? -Infinity)),
     [contas.rows, snapsNow, snapsPrev, movByConta],
   )
-  const busy = cards.filter((c) => !c.idle)
-  const idle = cards.filter((c) => c.idle)
 
   const alerts = useMemo(() => {
     const out: Alert[] = []
@@ -434,10 +431,10 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
           </section>
 
           <section className="bsec contas-sec">
-            {openId ? <div className="pop-scrim conta-scrim" onClick={() => setOpenId(null)} aria-hidden /> : null}
+            {openId ? <div className="conta-scrim" onClick={() => setOpenId(null)} aria-hidden /> : null}
             <SectionHead index="02" title="Contas" note={`Saldo a ${dateShort(refDay)}, variação face a ${prevLabel} e gastos em ${periodLabel}.`} />
             <div className="tile-grid conta-grid">
-              {busy.map(({ conta, now, delta, mov }) => (
+              {cards.map(({ conta, now, delta, mov }) => (
                 <ContaCard
                   key={conta.id}
                   conta={conta}
@@ -452,16 +449,6 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
                 />
               ))}
             </div>
-            {idle.length ? (
-              <div className="idle-row">
-                <span className="muted">Sem movimento no período:</span>
-                {idle.map(({ conta, now }) => (
-                  <span key={conta.id} className="idle-chip">
-                    {conta.nome} <span className="mono">{now ? formatEuroWhole(now.total) : "—"}</span>
-                  </span>
-                ))}
-              </div>
-            ) : null}
           </section>
 
           <section className="bsec">

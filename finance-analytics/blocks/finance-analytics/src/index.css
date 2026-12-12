@@ -2852,25 +2852,6 @@ body {
   background: var(--c);
 }
 
-.idle-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  font-size: 12.5px;
-}
-
-.idle-chip {
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-}
-
-.idle-chip .mono {
-  margin-left: 4px;
-  color: var(--muted);
-}
-
 /* Subscrições */
 .sub-list {
   list-style: none;
@@ -2948,7 +2929,15 @@ body {
 }
 
 .conta-scrim {
+  position: fixed;
+  inset: 0;
   z-index: 4;
+  background: transparent;
+}
+
+.conta-card-slot.is-open {
+  position: relative;
+  z-index: 6;
 }
 
 .conta-card { position: relative; }

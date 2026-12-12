@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import {
   comprasByMonth,
   custoMensal,
+  investidoNoPeriodo,
   jurosByConta,
   lastMonthKeys,
   latestSnapshots,
@@ -74,6 +75,36 @@ test("latestSnapshots keeps rubricas recorded on different days", () => {
   assert.equal(snap.byRubrica.get("IRS / SS"), 800)
   assert.equal(snap.total, 7000)
   assert.equal(snap.date, "2026-08-23")
+})
+
+test("positions without an avaliação before the cut are out of portfolio totals", () => {
+  const invs = [
+    { id: "anth", nome: "Anthropic", classe: "Ação", compra: 3000, emCarteira: true, contaId: null },
+  ]
+  const avals = [
+    { id: "1", date: "2026-12-10", valor: 3100, tipo: "Atualização", investimentoId: "anth", contaId: null },
+  ]
+  const [p] = positions(invs, avals, "2026-12-01")
+  assert.equal(p.valorDate, null)
+  const held = [p].filter((x) => x.emCarteira && x.valorDate != null)
+  assert.equal(portfolioTotals(held).count, 0)
+})
+
+test("investidoNoPeriodo counts new positions and Compra rows without double-counting", () => {
+  const invs = [
+    { id: "old", nome: "VWCE", classe: "ETF", compra: 1000, emCarteira: true, contaId: null },
+    { id: "new", nome: "Anthropic", classe: "Ação", compra: 3000, emCarteira: true, contaId: null },
+  ]
+  const avals = [
+    { id: "1", date: "2025-06-01", valor: 1000, tipo: "Compra", investimentoId: "old", contaId: null },
+    { id: "2", date: "2026-12-05", valor: 75, tipo: "Compra", investimentoId: "old", contaId: null },
+    { id: "3", date: "2026-12-10", valor: 3000, tipo: "Atualização", investimentoId: "new", contaId: null },
+  ]
+  const r = investidoNoPeriodo(invs, avals, "2026-12-01", "2027-01-01")
+  assert.equal(r.compras, 75)
+  assert.equal(r.novas, 3000)
+  assert.equal(r.novasCount, 1)
+  assert.equal(r.total, 3075)
 })
 
 test("juros by conta nets tax and keeps latest rate", () => {
