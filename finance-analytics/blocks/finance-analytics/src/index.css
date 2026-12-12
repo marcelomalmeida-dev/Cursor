@@ -2456,17 +2456,59 @@ body {
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
 }
 
+.conta-card-slot {
+  position: relative;
+}
+
 .conta-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 14px 16px;
 }
 
+.conta-card.is-clickable {
+  text-align: left;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.conta-card.is-clickable:hover {
+  border-color: var(--wire);
+}
+
+.conta-card.is-clickable:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
 .conta-head {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.conta-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.conta-legend {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conta-legend-item + .conta-legend-item {
+  margin-left: 10px;
 }
 
 .conta-meta {
@@ -2572,7 +2614,8 @@ body {
   position: absolute;
   top: 0;
   transform: translateX(-50%);
-  min-width: 160px;
+  min-width: 200px;
+  white-space: nowrap;
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -2596,12 +2639,17 @@ body {
 .chart-tip-row {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
 }
 
 .chart-tip-row span:nth-child(2) {
   flex: 1;
   color: var(--muted);
+}
+
+.chart-tip-row .mono {
+  margin-left: 16px;
+  text-align: right;
 }
 
 /* A controlar */
@@ -2800,6 +2848,7 @@ body {
 
 .comp-seg {
   flex-basis: 0;
+  min-width: 4px;
   background: var(--c);
 }
 
@@ -2892,4 +2941,37 @@ body {
 
 .xsub.bad-text {
   color: var(--bad-text);
+}
+
+.contas-sec {
+  position: relative;
+}
+
+.conta-scrim {
+  z-index: 4;
+}
+
+.conta-card { position: relative; }
+.conta-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: max(100%, 280px);
+  padding: 14px 16px;
+  border: 1px solid var(--wire);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bright) 14%, transparent);
+  z-index: 5;
+  cursor: default;
+}
+.conta-pop table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.conta-pop td { padding: 6px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.conta-pop td + td { padding-left: 12px; text-align: right; font-family: var(--mono); }
+.conta-pop tr.total td { font-weight: 600; color: var(--bright); border-bottom: 0; }
+.conta-pop-foot { margin: 10px 0 0; font-size: 11.5px; color: var(--muted); }
+.conta-pop-close {
+  position: absolute; top: 8px; right: 8px;
+  appearance: none; border: 0; background: none; color: var(--muted);
+  font-size: 16px; cursor: pointer;
 }

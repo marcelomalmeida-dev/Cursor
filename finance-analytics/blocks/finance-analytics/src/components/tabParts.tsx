@@ -324,7 +324,7 @@ export function StackedMonthBars({ stacks, label, height = 190 }: { stacks: Stac
       {h && hover != null ? (
         <div
           className="chart-tip"
-          style={{ left: Math.min(Math.max(padL + slotW * hover + slotW / 2, 90), width - 90) }}
+          style={{ left: Math.min(Math.max(padL + slotW * hover + slotW / 2, 110), width - 110) }}
         >
           <p className="chart-tip-head mono">
             {monthShort(h.key, true)} · {formatEuroWhole(totals[hover])}

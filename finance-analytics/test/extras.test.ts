@@ -52,9 +52,28 @@ test("latest snapshot per conta and património by month", () => {
     { id: "4", date: "2026-10-01", valor: 50, rubrica: "Saldo", contaId: "y" },
   ]
   const snaps = latestSnapshots(saldos)
-  assert.equal(snaps.get("x")?.total, 200)
+  assert.equal(snaps.get("x")?.total, 1100)
+  assert.equal(snaps.get("x")?.byRubrica.get("Saldo"), 200)
+  assert.equal(snaps.get("x")?.byRubrica.get("Poupança"), 900)
+  assert.equal(snaps.get("x")?.date, "2026-11-01")
   assert.equal(snaps.get("y")?.total, 50)
   assert.deepEqual(patrimonioByMonth(saldos, ["2026-09", "2026-10", "2026-11"]), [0, 1050, 250])
+})
+
+test("latestSnapshots keeps rubricas recorded on different days", () => {
+  const saldos = [
+    { id: "1", date: "2026-08-01", valor: 5000, rubrica: "Poupança", contaId: "rev" },
+    { id: "2", date: "2026-08-23", valor: 1200, rubrica: "Saldo", contaId: "rev" },
+    { id: "3", date: "2026-08-23", valor: 800, rubrica: "IRS / SS", contaId: "rev" },
+  ]
+  const snap = latestSnapshots(saldos).get("rev")
+  assert.ok(snap)
+  assert.equal(snap.byRubrica.size, 3)
+  assert.equal(snap.byRubrica.get("Poupança"), 5000)
+  assert.equal(snap.byRubrica.get("Saldo"), 1200)
+  assert.equal(snap.byRubrica.get("IRS / SS"), 800)
+  assert.equal(snap.total, 7000)
+  assert.equal(snap.date, "2026-08-23")
 })
 
 test("juros by conta nets tax and keeps latest rate", () => {

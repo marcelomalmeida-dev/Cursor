@@ -236,25 +236,33 @@ export type ContaSnapshot = {
   byRubrica: Map<string, number>
 }
 
-/** Latest snapshot per conta: all rows sharing that conta's most recent date. */
+/** Latest snapshot per conta: most recent row per (conta, rubrica) before `before`. */
 export function latestSnapshots(saldos: Saldo[], before?: string): Map<string, ContaSnapshot> {
-  const lastDate = new Map<string, string>()
+  const best = new Map<string, Map<string, { date: string; valor: number }>>()
   for (const s of saldos) {
     if (before && s.date >= before) continue
     const k = normId(s.contaId)
     if (!k) continue
-    const cur = lastDate.get(k)
-    if (!cur || s.date > cur) lastDate.set(k, s.date)
+    const r = s.rubrica ?? "Saldo"
+    let byR = best.get(k)
+    if (!byR) {
+      byR = new Map()
+      best.set(k, byR)
+    }
+    const cur = byR.get(r)
+    if (!cur || s.date > cur.date) byR.set(r, { date: s.date, valor: s.valor })
+    else if (s.date === cur.date) byR.set(r, { date: s.date, valor: cur.valor + s.valor })
   }
   const out = new Map<string, ContaSnapshot>()
-  for (const s of saldos) {
-    const k = normId(s.contaId)
-    if (!k || lastDate.get(k) !== s.date) continue
-    if (before && s.date >= before) continue
-    const snap = out.get(k) ?? { contaId: k, date: s.date, total: 0, byRubrica: new Map() }
-    const r = s.rubrica ?? "Saldo"
-    snap.total += s.valor
-    snap.byRubrica.set(r, (snap.byRubrica.get(r) ?? 0) + s.valor)
+  for (const [k, byR] of best) {
+    const snap: ContaSnapshot = { contaId: k, date: "", total: 0, byRubrica: new Map() }
+    let maxDate = ""
+    for (const [r, { date, valor }] of byR) {
+      snap.byRubrica.set(r, valor)
+      snap.total += valor
+      if (date > maxDate) maxDate = date
+    }
+    snap.date = maxDate
     out.set(k, snap)
   }
   return out

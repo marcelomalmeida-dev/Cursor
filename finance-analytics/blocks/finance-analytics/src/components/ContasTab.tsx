@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react"
 import {
   asOf,
   jurosByConta,
@@ -15,6 +15,7 @@ import {
   slotOf,
   sumMap,
   type Alert,
+  type Conta,
   type ContaSnapshot,
 } from "../extrasCalc"
 import { formatEuro, formatEuroWhole, formatPercent, sum } from "../format"
@@ -71,6 +72,188 @@ function CompositionBar({ snap }: { snap: ContaSnapshot }) {
   )
 }
 
+function ContaChevron({ open }: { open: boolean }) {
+  return (
+    <span className={`tile-chevron${open ? " open" : ""}`} aria-hidden>
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+        <path
+          d="M2.5 4.25 L6 7.75 L9.5 4.25"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  )
+}
+
+function ContaCard({
+  conta,
+  now,
+  delta,
+  mov,
+  open,
+  onToggle,
+  onClose,
+  periodLabel,
+  snapsPrev,
+}: {
+  conta: Conta
+  now: ContaSnapshot | null
+  delta: number | null
+  mov: { total: number; count: number } | null
+  open: boolean
+  onToggle: () => void
+  onClose: () => void
+  periodLabel: string
+  snapsPrev: Map<string, ContaSnapshot>
+}) {
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
+  const wasOpen = useRef(false)
+
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      popRef.current?.focus()
+    } else if (!open && wasOpen.current) {
+      btnRef.current?.focus()
+    }
+    wasOpen.current = open
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") onClose()
+    }
+    const onDown = (e: globalThis.MouseEvent) => {
+      const t = e.target as Node
+      if (popRef.current?.contains(t) || btnRef.current?.contains(t)) return
+      onClose()
+    }
+    window.addEventListener("keydown", onKey)
+    window.addEventListener("mousedown", onDown)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("mousedown", onDown)
+    }
+  }, [open, onClose])
+
+  const legend = now
+    ? orderedRubricas(now.byRubrica.keys())
+        .map((r) => ({ r, v: now.byRubrica.get(r) ?? 0 }))
+        .filter((p) => p.v !== 0)
+        .sort((a, b) => b.v - a.v)
+        .slice(0, 2)
+    : []
+
+  const prevSnap = snapsPrev.get(normId(conta.id))
+  const rows = now
+    ? orderedRubricas(now.byRubrica.keys())
+        .map((r) => {
+          const v = now.byRubrica.get(r) ?? 0
+          const prev = prevSnap?.byRubrica.get(r)
+          const d = prevSnap ? v - (prev ?? 0) : null
+          return { r, v, d }
+        })
+        .filter((p) => p.v !== 0)
+    : []
+
+  const stop = (e: MouseEvent | KeyboardEvent) => e.stopPropagation()
+
+  return (
+    <div className="conta-card-slot">
+      <button
+        ref={btnRef}
+        type="button"
+        className="ledger-card conta-card is-clickable"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={onToggle}
+      >
+        <header className="conta-head">
+          <div className="conta-name-row">
+            <h3 className="ledger-title">{conta.nome}</h3>
+            <ContaChevron open={open} />
+          </div>
+          <span className="muted conta-meta">{[conta.tipo, conta.titular].filter(Boolean).join(" · ")}</span>
+        </header>
+        <div className="conta-value">
+          <p className={`conta-total mono ${now && now.total < 0 ? "bad-text" : ""}`}>
+            {now ? formatEuro(now.total) : "—"}
+          </p>
+          {delta != null && Math.abs(delta) >= 0.5 ? (
+            <span className={`mono conta-delta ${toneOf(delta)}-text`}>{signedEuro(delta, formatEuroWhole)}</span>
+          ) : null}
+        </div>
+        {now ? <CompositionBar snap={now} /> : null}
+        {legend.length ? (
+          <p className="conta-legend">
+            {legend.map((p) => (
+              <span key={p.r} className="conta-legend-item">
+                <Swatch slot={slotOf(RUBRICA_SLOT, p.r)} />
+                {p.r} {formatEuroWhole(p.v)}
+              </span>
+            ))}
+          </p>
+        ) : null}
+        <footer className="conta-foot muted">
+          <span>{now ? `registo de ${dateShort(now.date)}` : "sem saldo registado"}</span>
+          <span className="mono">{mov ? `${mov.count} mov. · ${formatEuroWhole(mov.total)}` : "sem gastos"}</span>
+        </footer>
+      </button>
+      {open && now ? (
+        <div
+          ref={popRef}
+          role="dialog"
+          aria-label={`Divisão de ${conta.nome}`}
+          className="conta-pop"
+          tabIndex={-1}
+          onClick={stop}
+          onKeyDown={stop}
+        >
+          <button type="button" className="conta-pop-close" aria-label="Fechar" onClick={onClose}>
+            ×
+          </button>
+          <p className="alert-kicker">Divisão a {dateShort(now.date)}</p>
+          <table>
+            <tbody>
+              {rows.map(({ r, v, d }) => {
+                const t = toneOf(d)
+                return (
+                  <tr key={r}>
+                    <td>
+                      <Swatch slot={slotOf(RUBRICA_SLOT, r)} />
+                      {r}
+                    </td>
+                    <td className={v < 0 ? "bad-text" : undefined}>{formatEuro(v)}</td>
+                    <td>{now.total ? formatPercent(v / now.total) : "—"}</td>
+                    <td className={t ? `${t}-text` : "muted"}>{d != null ? signedEuro(d, formatEuroWhole) : "—"}</td>
+                  </tr>
+                )
+              })}
+              <tr className="total">
+                <td>Total</td>
+                <td className={now.total < 0 ? "bad-text" : undefined}>{formatEuro(now.total)}</td>
+                <td>100%</td>
+                <td className={delta != null ? `${toneOf(delta)}-text` : "muted"}>
+                  {delta != null ? signedEuro(delta, formatEuroWhole) : "—"}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="conta-pop-foot">
+            {mov
+              ? `${mov.count} gastos em ${periodLabel} · ${formatEuroWhole(mov.total)}`
+              : `sem gastos em ${periodLabel}`}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Props) {
   const prev = useMemo(() => previousRange(range), [range])
   const cut = asOf(range, today)
@@ -80,6 +263,7 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
   const contas = useContas()
   const saldos = useSaldos(`${sinceKey}-01`)
   const juros = useJuros()
+  const [openId, setOpenId] = useState<string | null>(null)
 
   const snapsNow = useMemo(() => latestSnapshots(saldos.rows, cut), [saldos.rows, cut])
   const snapsPrev = useMemo(() => latestSnapshots(saldos.rows, prev.endExclusive), [saldos.rows, prev.endExclusive])
@@ -249,29 +433,23 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
             </div>
           </section>
 
-          <section className="bsec">
+          <section className="bsec contas-sec">
+            {openId ? <div className="pop-scrim conta-scrim" onClick={() => setOpenId(null)} aria-hidden /> : null}
             <SectionHead index="02" title="Contas" note={`Saldo a ${dateShort(refDay)}, variação face a ${prevLabel} e gastos em ${periodLabel}.`} />
             <div className="tile-grid conta-grid">
               {busy.map(({ conta, now, delta, mov }) => (
-                <article key={conta.id} className="ledger-card conta-card">
-                  <header className="conta-head">
-                    <h3 className="ledger-title">{conta.nome}</h3>
-                    <span className="muted conta-meta">{[conta.tipo, conta.titular].filter(Boolean).join(" · ")}</span>
-                  </header>
-                  <div className="conta-value">
-                    <p className={`conta-total mono ${now && now.total < 0 ? "bad-text" : ""}`}>
-                      {now ? formatEuro(now.total) : "—"}
-                    </p>
-                    {delta != null && Math.abs(delta) >= 0.5 ? (
-                      <span className={`mono conta-delta ${toneOf(delta)}-text`}>{signedEuro(delta, formatEuroWhole)}</span>
-                    ) : null}
-                  </div>
-                  {now ? <CompositionBar snap={now} /> : null}
-                  <footer className="conta-foot muted">
-                    <span>{now ? `registo de ${dateShort(now.date)}` : "sem saldo registado"}</span>
-                    <span className="mono">{mov ? `${mov.count} mov. · ${formatEuroWhole(mov.total)}` : "sem gastos"}</span>
-                  </footer>
-                </article>
+                <ContaCard
+                  key={conta.id}
+                  conta={conta}
+                  now={now}
+                  delta={delta}
+                  mov={mov}
+                  open={openId === conta.id}
+                  onToggle={() => setOpenId((cur) => (cur === conta.id ? null : conta.id))}
+                  onClose={() => setOpenId(null)}
+                  periodLabel={periodLabel}
+                  snapsPrev={snapsPrev}
+                />
               ))}
             </div>
             {idle.length ? (
