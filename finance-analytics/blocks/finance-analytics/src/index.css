@@ -1,6 +1,5 @@
 @import url("https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap");
 
-/* Light defaults; Notion theme via data-theme. prefers-color-scheme is fallback only. */
 :root {
   color-scheme: light dark;
   --bg: #f6f4f1;
@@ -11,10 +10,12 @@
   --line: #e2ded7;
   --wire: #d3cec6;
   --led-off: #d3cec6;
-  --signal: #e54400;
-  --signal-text: #b63200;
-  --teal: #0d9488;
-  --slate: #2563eb;
+  --data: #8b857b;
+  --data-text: #252320;
+  --good: #16a34a;
+  --good-text: #166534;
+  --bad: #dc2626;
+  --bad-text: #b91c1c;
   --display: "Archivo", "Segoe UI", sans-serif;
   --sans: "IBM Plex Sans", "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -37,10 +38,12 @@
   --line: #e2ded7;
   --wire: #d3cec6;
   --led-off: #d3cec6;
-  --signal: #e54400;
-  --signal-text: #b63200;
-  --teal: #0d9488;
-  --slate: #2563eb;
+  --data: #8b857b;
+  --data-text: #252320;
+  --good: #16a34a;
+  --good-text: #166534;
+  --bad: #dc2626;
+  --bad-text: #b91c1c;
 }
 
 :root[data-theme="dark"],
@@ -54,10 +57,12 @@
   --line: #2e2e2b;
   --wire: #3e3d39;
   --led-off: #353430;
-  --signal: #ff5514;
-  --signal-text: #ff6b33;
-  --teal: #2dd4bf;
-  --slate: #60a5fa;
+  --data: #6f6a62;
+  --data-text: #dcd8cf;
+  --good: #4ade80;
+  --good-text: #4ade80;
+  --bad: #f87171;
+  --bad-text: #f87171;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -70,10 +75,12 @@
     --line: #2e2e2b;
     --wire: #3e3d39;
     --led-off: #353430;
-    --signal: #ff5514;
-    --signal-text: #ff6b33;
-    --teal: #2dd4bf;
-    --slate: #60a5fa;
+    --data: #6f6a62;
+    --data-text: #dcd8cf;
+    --good: #4ade80;
+    --good-text: #4ade80;
+    --bad: #f87171;
+    --bad-text: #f87171;
   }
 }
 
@@ -91,11 +98,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.teal {
-  color: var(--teal);
+.good-text {
+  color: var(--good-text);
 }
-.signal-text {
-  color: var(--signal-text);
+.bad-text {
+  color: var(--bad-text);
+}
+.data-text {
+  color: var(--data-text);
 }
 .muted {
   color: var(--muted);
@@ -103,7 +113,7 @@ body {
 
 .app {
   min-height: 100%;
-  padding: 20px 20px 36px;
+  padding: 20px 32px 36px;
   background: var(--bg);
   color: var(--text);
 }
@@ -113,7 +123,8 @@ body {
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 24px 48px;
   align-items: start;
-  max-width: 1100px;
+  width: 100%;
+  max-width: none;
 }
 
 .rail {
@@ -122,9 +133,11 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  width: 220px;
 }
 
-.rail-kicker {
+.rail-kicker,
+.rail-group-kicker {
   margin: 0;
   font-size: 11px;
   font-weight: 500;
@@ -137,15 +150,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.rail-group-kicker {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 
 .rail-hairline {
@@ -163,9 +167,10 @@ body {
 .pager {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   font-size: 13.5px;
   color: var(--bright);
+  position: relative;
 }
 
 .pager-btn {
@@ -185,16 +190,135 @@ body {
     background var(--ease);
 }
 
-.pager-btn:hover {
+.pager-btn:hover:not(:disabled) {
   color: var(--bright);
   background: color-mix(in srgb, var(--raise) 65%, transparent);
 }
 
-.pager-label {
+.pager-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.period-picker {
   flex: 1;
-  text-align: center;
-  text-transform: capitalize;
+  position: relative;
+  min-width: 0;
+}
+
+.pager-label-btn {
+  appearance: none;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--bright);
+  font: inherit;
   font-weight: 500;
+  text-transform: capitalize;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background var(--ease);
+}
+
+.pager-label-btn:hover {
+  background: color-mix(in srgb, var(--raise) 65%, transparent);
+}
+
+.pager-caret {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.period-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 220px;
+  z-index: 20;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--bright) 16%, transparent);
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.period-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--bright);
+}
+
+.period-month-grid,
+.period-quarter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.period-quarter-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.period-year-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.period-cell {
+  appearance: none;
+  position: relative;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  min-height: 36px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background var(--ease), color var(--ease);
+}
+
+.period-cell:hover:not(:disabled) {
+  color: var(--bright);
+  background: color-mix(in srgb, var(--raise) 65%, transparent);
+}
+
+.period-cell.selected {
+  color: var(--bright);
+  background: color-mix(in srgb, var(--raise) 82%, transparent);
+  box-shadow: inset 0 -2px 0 var(--bright);
+}
+
+.period-cell:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.period-now-dot {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--bright);
+  transform: translateX(-50%);
+}
+
+.period-custom-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .custom-row {
@@ -263,7 +387,7 @@ body {
 .kind.active {
   color: var(--bright);
   font-weight: 500;
-  border-left-color: var(--signal);
+  border-left-color: var(--bright);
   background: color-mix(in srgb, var(--raise) 82%, transparent);
 }
 
@@ -275,7 +399,7 @@ body {
 
 .kind.active .kind-count,
 .utab.active .kind-count {
-  color: var(--signal-text);
+  color: var(--bright);
   font-weight: 600;
 }
 
@@ -297,12 +421,7 @@ body {
 }
 
 .rail-kpis > div > span:last-child {
-  color: var(--bright);
   font-variant-numeric: tabular-nums;
-}
-
-.rail-kpis .teal {
-  color: var(--teal);
 }
 
 .main {
@@ -365,14 +484,13 @@ body {
 .sec-bar {
   width: 16px;
   height: 2px;
-  background: var(--signal);
+  background: var(--bright);
   flex-shrink: 0;
 }
 
-/* Tiles */
 .tile-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 18px 24px;
 }
 
@@ -402,7 +520,7 @@ body {
 }
 
 .ledger-card.is-matched {
-  border-color: var(--signal);
+  border-color: var(--bad);
 }
 
 .ledger-card.muted-card {
@@ -461,10 +579,17 @@ body {
   line-height: 1.2;
 }
 
+.ledger-saldo {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
 .ledger-amounts {
   margin: 0;
   font-size: 12.5px;
-  color: var(--text);
+  color: var(--data-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -472,6 +597,10 @@ body {
   padding: 0 18px 14px;
   font-size: 11px;
   color: var(--muted);
+}
+
+.spot-card {
+  width: 100%;
 }
 
 .spot-body {
@@ -495,7 +624,6 @@ body {
   font-weight: 700;
   font-size: clamp(2rem, 4vw, 2.6rem);
   letter-spacing: -0.035em;
-  color: var(--bright);
   line-height: 1.05;
 }
 
@@ -541,10 +669,24 @@ body {
 
 .spark-line {
   fill: none;
-  stroke: var(--slate);
+  stroke: var(--data-text);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.spark-pace {
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.spark-dot.good {
+  fill: var(--good);
+}
+.spark-dot.bad {
+  fill: var(--bad);
 }
 
 .bay-empty {
@@ -568,15 +710,16 @@ body {
 .wp-dot.led-mid {
   background: var(--bright);
 }
-.wp-dot.led-over {
-  background: var(--signal);
+.wp-dot.led-over,
+.wp-dot.led-bad {
+  background: var(--bad);
 }
-.wp-dot.led-none {
+.wp-dot.led-none,
+.wp-dot.led-off {
   background: var(--led-off);
-  opacity: 0.5;
 }
-.wp-dot.led-teal {
-  background: var(--teal);
+.wp-dot.led-good {
+  background: var(--good);
 }
 
 .stage-meter {
@@ -597,8 +740,8 @@ body {
   background: var(--bright);
 }
 
-.stage-meter.tone-signal .seg.on {
-  background: var(--signal);
+.stage-meter.tone-bad .seg.on {
+  background: var(--bad);
 }
 
 .goal-track {
@@ -610,21 +753,17 @@ body {
   margin-top: 2px;
 }
 
-.goal-track.bare .goal-fill {
-  opacity: 0.7;
-}
-
 .goal-fill {
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
   border-radius: 1.5px;
-  background: color-mix(in srgb, var(--text) 60%, transparent);
+  background: var(--data);
 }
 
-.goal-fill.teal {
-  background: color-mix(in srgb, var(--teal) 70%, transparent);
+.goal-fill.good {
+  background: color-mix(in srgb, var(--good) 80%, transparent);
 }
 
 .goal-excess {
@@ -632,7 +771,7 @@ body {
   top: 0;
   bottom: 0;
   border-radius: 0 1.5px 1.5px 0;
-  background: var(--signal);
+  background: var(--bad);
 }
 
 .goal-marker {
@@ -643,6 +782,26 @@ body {
   height: 10px;
   background: var(--wire);
   transform: translateX(-0.5px);
+}
+
+.mini-cols {
+  width: 100%;
+  height: 48px;
+  display: block;
+}
+
+.mini-bar {
+  fill: var(--data);
+}
+
+.mini-bar.over {
+  fill: var(--bad);
+}
+
+.mini-goal {
+  stroke: var(--wire);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
 }
 
 .cat-mov-list {
@@ -682,11 +841,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Trend */
 .trend-wrap {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  width: 100%;
 }
 
 .chart-legend {
@@ -699,25 +858,54 @@ body {
 
 .swatch {
   display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.swatch.bar {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+}
+
+.swatch.bar.good {
+  background: var(--good);
+}
+.swatch.bar.data {
+  background: var(--data);
+}
+
+.swatch.line {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  vertical-align: 3px;
+}
+
+.swatch.line.data {
+  background: var(--data-text);
+}
+
+.swatch.dash {
+  width: 12px;
+  height: 0;
+  border-top: 2px dashed var(--wire);
+  vertical-align: 3px;
+}
+
+.swatch.dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  margin-right: 6px;
-  vertical-align: 1px;
 }
 
-.swatch.teal {
-  background: var(--teal);
-}
-.swatch.ink {
-  background: color-mix(in srgb, var(--text) 55%, transparent);
-}
-.swatch.slate {
-  background: var(--slate);
+.swatch.dot.good {
+  background: var(--good);
 }
 
 .trend-chart {
   position: relative;
+  width: 100%;
 }
 
 .trend-chart svg {
@@ -741,9 +929,13 @@ body {
   font-size: 10.5px;
 }
 
+.day-bar.in {
+  fill: var(--good);
+}
+
 .day-bar.out {
-  fill: var(--text);
-  opacity: 0.4;
+  fill: var(--data);
+  opacity: 0.85;
 }
 
 .hit {
@@ -751,22 +943,48 @@ body {
   cursor: crosshair;
 }
 
+.saidas-cum-line,
 .saldo-line {
   fill: none;
-  stroke: var(--slate);
+  stroke: var(--data-text);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
+.pace-line {
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.pace-over-fill {
+  fill: color-mix(in srgb, var(--bad) 10%, transparent);
+  stroke: none;
+}
+
 .entrada-mark {
-  fill: var(--teal);
+  fill: var(--good);
   stroke: var(--bg);
   stroke-width: 1.5;
 }
 
-.saldo-end {
-  fill: var(--slate);
+.saldo-dot.good {
+  fill: var(--good);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+
+.saldo-dot.bad {
+  fill: var(--bad);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+}
+
+.saldo-end,
+.pace-end {
+  fill: var(--data-text);
   font-size: 11px;
 }
 
@@ -783,8 +1001,7 @@ body {
 
 .trend-tip {
   position: absolute;
-  top: 8px;
-  transform: translateX(-50%);
+  transform: translate(-50%, -100%);
   padding: 8px 10px;
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--bright) 14%, transparent);
@@ -797,7 +1014,6 @@ body {
   z-index: 2;
 }
 
-/* Categorias */
 .categorias-rich {
   display: flex;
   flex-direction: column;
@@ -836,7 +1052,7 @@ body {
 .utab.active {
   color: var(--bright);
   font-weight: 500;
-  border-bottom-color: var(--signal);
+  border-bottom-color: var(--bright);
 }
 
 .cat-hero.stacked {
@@ -860,11 +1076,6 @@ body {
   font-size: clamp(1.4rem, 2.8vw, 1.85rem);
   font-weight: 600;
   letter-spacing: -0.03em;
-  color: var(--bright);
-}
-
-.cat-hero-value.teal {
-  color: var(--teal);
 }
 
 .cat-stack.full {
@@ -877,16 +1088,16 @@ body {
 }
 
 .stack-seg {
-  background: color-mix(in srgb, var(--text) 45%, transparent);
+  background: var(--data);
   min-width: 3px;
 }
 
 .stack-seg.in {
-  background: color-mix(in srgb, var(--teal) 70%, transparent);
+  background: var(--good);
 }
 
 .stack-seg.over {
-  background: var(--signal);
+  background: var(--bad);
 }
 
 .stack-legend {
@@ -980,12 +1191,16 @@ body {
   padding: 12px 14px;
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--bright) 12%, transparent);
-  border-left: 3px solid var(--signal);
+  border-left: 3px solid var(--bright);
   background: color-mix(in srgb, var(--raise) 70%, transparent);
   font-size: 13.5px;
 }
 
 @media (max-width: 860px) {
+  .app {
+    padding: 16px 16px 28px;
+  }
+
   .shell {
     grid-template-columns: 1fr;
     gap: 20px;
@@ -993,6 +1208,7 @@ body {
 
   .rail {
     position: static;
+    width: auto;
     gap: 14px;
   }
 
@@ -1011,7 +1227,7 @@ body {
   }
 
   .kind-filter .kind.active {
-    border-color: color-mix(in srgb, var(--signal) 45%, transparent);
+    border-color: color-mix(in srgb, var(--bright) 45%, transparent);
   }
 
   .rail-kpis {
@@ -1020,21 +1236,26 @@ body {
     gap: 8px 16px;
   }
 
-  .tile-grid {
+  .spot-body {
     grid-template-columns: 1fr;
   }
 
-  .spot-body {
-    grid-template-columns: 1fr;
+  .period-popover {
+    left: 0;
+    right: 0;
+    width: 100%;
+    transform: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .kind,
   .pager-btn,
+  .pager-label-btn,
   .ledger-card,
   .spot-card,
   .utab,
+  .period-cell,
   .prose-table tbody tr {
     transition: none;
   }

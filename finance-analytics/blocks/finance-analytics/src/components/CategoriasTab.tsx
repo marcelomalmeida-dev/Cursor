@@ -128,7 +128,9 @@ export function CategoriasTab({ data, period }: Props) {
           </span>
           <p
             className={
-              side === "entradas" ? "cat-hero-value teal" : "cat-hero-value"
+              side === "entradas"
+                ? "cat-hero-value good-text"
+                : "cat-hero-value data-text"
             }
           >
             {formatEuro(stackTotal)}
@@ -193,10 +195,7 @@ export function CategoriasTab({ data, period }: Props) {
                 const { fill, excess } =
                   side === "saidas" && b.goal != null
                     ? goalBarWidths(b.ratio, maxRatio)
-                    : {
-                        fill: side === "entradas" ? share * 100 : share * 100,
-                        excess: 0,
-                      }
+                    : { fill: share * 100, excess: 0 }
                 const over = Number.isFinite(b.ratio) && b.ratio > 1
                 const isOpen = open === b.name
                 return (
@@ -210,21 +209,21 @@ export function CategoriasTab({ data, period }: Props) {
                           {side === "saidas" ? (
                             <i className={`wp-dot led-${b.led}`} aria-hidden />
                           ) : (
-                            <i className="wp-dot led-teal" aria-hidden />
+                            <i className="wp-dot led-good" aria-hidden />
                           )}
                           {b.name}
                         </span>
                       </td>
-                      <td className="mono num">
+                      <td className="mono num data-text">
                         {formatEuro(b.total)}
                         {over && b.goal != null ? (
-                          <span className="signal-text excess-inline">
+                          <span className="bad-text excess-inline">
                             {" "}
                             +{formatEuro(b.total - b.goal)}
                           </span>
                         ) : null}
                       </td>
-                      <td className="mono num">
+                      <td className="mono num data-text">
                         {side === "saidas" && b.goal != null
                           ? formatPercent(b.ratio)
                           : formatPercent(share)}
@@ -235,7 +234,7 @@ export function CategoriasTab({ data, period }: Props) {
                           <div
                             className={
                               side === "entradas"
-                                ? "goal-fill teal"
+                                ? "goal-fill good"
                                 : "goal-fill"
                             }
                             style={{ width: `${fill}%` }}

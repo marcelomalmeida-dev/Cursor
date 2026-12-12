@@ -1,5 +1,6 @@
-import { addMonths, rangeLabel, resolveRange } from "../period"
+import { rangeLabel, resolveRange } from "../period"
 import type { PeriodMode, PeriodState } from "../types"
+import { PeriodPicker, shiftPeriod } from "./PeriodPicker"
 
 const MODES: { id: PeriodMode; label: string }[] = [
   { id: "month", label: "Mês" },
@@ -21,21 +22,6 @@ export function FilterBar({ period, onChange }: Props) {
     onChange({ ...period, mode })
   }
 
-  function shift(delta: number) {
-    if (period.mode === "custom") return
-    if (period.mode === "year") {
-      onChange({ ...period, year: period.year + delta })
-      return
-    }
-    if (period.mode === "quarter") {
-      const next = addMonths(period.year, period.month, delta * 3)
-      onChange({ ...period, year: next.year, month: next.month })
-      return
-    }
-    const next = addMonths(period.year, period.month, delta)
-    onChange({ ...period, year: next.year, month: next.month })
-  }
-
   return (
     <div className="filter-stack">
       {period.mode !== "custom" ? (
@@ -44,22 +30,23 @@ export function FilterBar({ period, onChange }: Props) {
             type="button"
             className="pager-btn"
             aria-label="Período anterior"
-            onClick={() => shift(-1)}
+            onClick={() => onChange(shiftPeriod(period, -1))}
           >
             ‹
           </button>
-          <span className="pager-label">{label}</span>
+          <PeriodPicker period={period} label={label} onChange={onChange} />
           <button
             type="button"
             className="pager-btn"
             aria-label="Período seguinte"
-            onClick={() => shift(1)}
+            onClick={() => onChange(shiftPeriod(period, 1))}
           >
             ›
           </button>
         </div>
       ) : (
         <div className="custom-row">
+          <PeriodPicker period={period} label={label} onChange={onChange} />
           <label>
             De
             <input

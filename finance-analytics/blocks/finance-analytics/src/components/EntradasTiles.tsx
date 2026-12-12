@@ -43,7 +43,7 @@ export function EntradasTiles({ entradas, period }: Props) {
         <article key={r.name} className="ledger-card">
           <header className="ledger-spec">
             <span className="spec-left mono">
-              <i className="wp-dot led-teal" aria-hidden />
+              <i className="wp-dot led-good" aria-hidden />
               Entrada
             </span>
             <span className="spec-right mono">
@@ -52,13 +52,13 @@ export function EntradasTiles({ entradas, period }: Props) {
           </header>
           <div className="ledger-body">
             <h3 className="ledger-title">{r.name}</h3>
-            <p className="ledger-amounts mono teal">{formatEuro(r.total)}</p>
+            <p className="ledger-amounts mono good-text">
+              {formatEuro(r.total)}
+            </p>
             <div className="goal-track bare" aria-hidden>
               <div
-                className="goal-fill teal"
-                style={{
-                  width: `${Math.max(2, r.share * 100)}%`,
-                }}
+                className="goal-fill good"
+                style={{ width: `${Math.max(2, r.share * 100)}%` }}
               />
             </div>
           </div>

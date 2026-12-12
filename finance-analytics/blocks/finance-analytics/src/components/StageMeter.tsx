@@ -1,7 +1,7 @@
 type Props = {
   filled: number
   total?: number
-  tone?: "signal" | "normal"
+  tone?: "bad" | "normal"
 }
 
 /** Four-segment progress meter (site StageMeter). */
@@ -16,9 +16,11 @@ export function StageMeter({ filled, total = 4, tone = "normal" }: Props) {
   )
 }
 
-export function meterFromRatio(ratio: number): { filled: number; tone: "signal" | "normal" } {
+export function meterFromRatio(
+  ratio: number,
+): { filled: number; tone: "bad" | "normal" } {
   if (!Number.isFinite(ratio) || ratio <= 0) return { filled: 0, tone: "normal" }
-  if (ratio > 1) return { filled: 4, tone: "signal" }
+  if (ratio > 1) return { filled: 4, tone: "bad" }
   return { filled: Math.max(1, Math.ceil(ratio * 4)), tone: "normal" }
 }
 

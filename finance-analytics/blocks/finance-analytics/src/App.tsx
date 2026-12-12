@@ -5,6 +5,7 @@ import { FilterBar } from "./components/FilterBar"
 import { TabNav } from "./components/TabNav"
 import { ResumoTab } from "./components/ResumoTab"
 import { CategoriasTab } from "./components/CategoriasTab"
+import { saldoClass, taxaClass } from "./colors"
 import {
   defaultPeriod,
   loadPersisted,
@@ -83,19 +84,19 @@ export function App() {
           <div className="rail-kpis mono">
             <div>
               <span>Entradas</span>
-              <span className="teal">{formatEuro(entradas)}</span>
+              <span className="good-text">{formatEuro(entradas)}</span>
             </div>
             <div>
               <span>Saídas</span>
-              <span>{formatEuro(saidas)}</span>
+              <span className="data-text">{formatEuro(saidas)}</span>
             </div>
             <div>
               <span>Saldo</span>
-              <span>{formatEuro(saldo)}</span>
+              <span className={saldoClass(saldo)}>{formatEuro(saldo)}</span>
             </div>
             <div>
               <span>Poupança</span>
-              <span>{formatPercent(taxa)}</span>
+              <span className={taxaClass(taxa)}>{formatPercent(taxa)}</span>
             </div>
           </div>
         </aside>

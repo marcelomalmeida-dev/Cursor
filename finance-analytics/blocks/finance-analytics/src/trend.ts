@@ -11,10 +11,14 @@ import type { DateRange, MonthBucket, MoneyRow, PeriodState } from "./types"
 export type TrendPoint = {
   key: string
   label: string
+  /** Long label for tooltips (e.g. "out 2025") */
+  tipLabel: string
   entradas: number
   saidas: number
-  /** Cumulative net through this point */
+  /** Daily: cumulative net. Monthly grain: that month's saldo (entradas − saídas). */
   saldo: number
+  /** Cumulative saídas from period start through this point */
+  saidasCum: number
 }
 
 export { clipRangeToToday }
@@ -37,15 +41,17 @@ export function buildTrendSeries(
   }
 
   const months = buildMonthlyBuckets(chunks, gastos, entradas)
-  let cum = 0
+  let saidasCum = 0
   const points: TrendPoint[] = months.map((m) => {
-    cum += m.entradas - m.saidas
+    saidasCum += m.saidas
     return {
       key: m.key,
       label: m.label,
+      tipLabel: m.label,
       entradas: m.entradas,
       saidas: m.saidas,
-      saldo: cum,
+      saldo: m.saldo,
+      saidasCum,
     }
   })
   return { points, grain: "month", months }
@@ -65,9 +71,11 @@ function buildDaily(
     byDay.set(key, {
       key,
       label: String(d).padStart(2, "0"),
+      tipLabel: key,
       entradas: 0,
       saidas: 0,
       saldo: 0,
+      saidasCum: 0,
     })
     const next = new Date(y, m - 1, d + 1)
     y = next.getFullYear()
@@ -84,11 +92,14 @@ function buildDaily(
     if (!p) continue
     p.entradas += row.valor
   }
-  let cum = 0
+  let net = 0
+  let saidasCum = 0
   const points = [...byDay.values()]
   for (const p of points) {
-    cum += p.entradas - p.saidas
-    p.saldo = cum
+    net += p.entradas - p.saidas
+    saidasCum += p.saidas
+    p.saldo = net
+    p.saidasCum = saidasCum
   }
   return points
 }
@@ -132,4 +143,15 @@ function buildMonthlyBuckets(
 
 export function monthCountInRange(range: DateRange): number {
   return Math.max(1, monthChunks(range).length)
+}
+
+/** Sum of monthly category objectives (categories without a goal are skipped). */
+export function sumMonthlyGoals(
+  goalsByName: Map<string, number | null>,
+): number {
+  let t = 0
+  for (const v of goalsByName.values()) {
+    if (v != null && v > 0) t += v
+  }
+  return t
 }

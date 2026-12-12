@@ -7,7 +7,8 @@ import {
   statusRank,
   type GoalLed,
 } from "../goalBar"
-import type { MoneyRow } from "../types"
+import { monthChunks, resolveRange } from "../period"
+import type { MoneyRow, PeriodState } from "../types"
 import { aggregateByLabel } from "../usePeriodData"
 import { goalForPeriod } from "../useCategoryGoals"
 import { meterFromRatio, StageMeter } from "./StageMeter"
@@ -16,6 +17,8 @@ type Props = {
   gastos: MoneyRow[]
   goalsByName: Map<string, number | null>
   monthCount: number
+  period: PeriodState
+  multiMonth?: boolean
 }
 
 type Row = {
@@ -25,17 +28,83 @@ type Row = {
   goal: number | null
   ratio: number
   led: GoalLed
+  monthly: number | null
+  byMonth: { key: string; total: number; over: boolean }[]
+  monthsOver: number
 }
 
-export function BudgetTiles({ gastos, goalsByName, monthCount }: Props) {
+function MiniCols({
+  byMonth,
+  monthlyGoal,
+}: {
+  byMonth: { key: string; total: number; over: boolean }[]
+  monthlyGoal: number | null
+}) {
+  const max = Math.max(
+    monthlyGoal ?? 0,
+    ...byMonth.map((m) => m.total),
+    1,
+  )
+  const W = Math.max(120, byMonth.length * 18)
+  const H = 48
+  const barW = Math.min(10, (W / byMonth.length) * 0.55)
+  return (
+    <svg className="mini-cols" viewBox={`0 0 ${W} ${H}`} aria-hidden>
+      {monthlyGoal != null && monthlyGoal > 0 ? (
+        <line
+          className="mini-goal"
+          x1={0}
+          x2={W}
+          y1={H - (monthlyGoal / max) * (H - 4) - 2}
+          y2={H - (monthlyGoal / max) * (H - 4) - 2}
+        />
+      ) : null}
+      {byMonth.map((m, i) => {
+        const h = (m.total / max) * (H - 4)
+        const x = (i + 0.5) * (W / byMonth.length) - barW / 2
+        return (
+          <rect
+            key={m.key}
+            className={m.over ? "mini-bar over" : "mini-bar"}
+            x={x}
+            y={H - h - 2}
+            width={barW}
+            height={Math.max(1, h)}
+          />
+        )
+      })}
+    </svg>
+  )
+}
+
+export function BudgetTiles({
+  gastos,
+  goalsByName,
+  monthCount,
+  period,
+  multiMonth = false,
+}: Props) {
   const [open, setOpen] = useState<string | null>(null)
+  const chunks = useMemo(
+    () => monthChunks(resolveRange(period)),
+    [period],
+  )
 
   const rows = useMemo(() => {
     const buckets = aggregateByLabel(gastos)
     const mapped: Row[] = buckets.map((b) => {
-      const monthly = goalsByName.get(b.name.toLocaleLowerCase("pt-PT"))
-      const goal = goalForPeriod(monthly ?? null, monthCount)
+      const monthly = goalsByName.get(b.name.toLocaleLowerCase("pt-PT")) ?? null
+      const goal = goalForPeriod(monthly, monthCount)
       const ratio = goal && goal > 0 ? b.total / goal : Number.NaN
+      const byMonth = chunks.map((c) => {
+        const key = c.start.slice(0, 7)
+        const total = gastos
+          .filter((r) => r.label === b.name && r.date.startsWith(key))
+          .reduce((s, r) => s + r.valor, 0)
+        const over = monthly != null && monthly > 0 && total > monthly
+        return { key, total, over }
+      })
+      const monthsOver = byMonth.filter((m) => m.over).length
       return {
         name: b.name,
         total: b.total,
@@ -43,6 +112,9 @@ export function BudgetTiles({ gastos, goalsByName, monthCount }: Props) {
         goal,
         ratio,
         led: ledFor(ratio, goal != null),
+        monthly,
+        byMonth,
+        monthsOver,
       }
     })
     mapped.sort((a, b) => {
@@ -53,7 +125,7 @@ export function BudgetTiles({ gastos, goalsByName, monthCount }: Props) {
       return br - ar
     })
     return mapped
-  }, [gastos, goalsByName, monthCount])
+  }, [gastos, goalsByName, monthCount, chunks])
 
   const maxRatio = useMemo(
     () =>
@@ -83,14 +155,18 @@ export function BudgetTiles({ gastos, goalsByName, monthCount }: Props) {
       {rows.map((r) => {
         const hasGoal = r.goal != null
         const { fill, excess } =
-          hasGoal && Number.isFinite(r.ratio)
+          hasGoal && Number.isFinite(r.ratio) && !multiMonth
             ? goalBarWidths(r.ratio, maxRatio)
             : { fill: 0, excess: 0 }
-        const meter = hasGoal && Number.isFinite(r.ratio)
-          ? meterFromRatio(r.ratio)
-          : null
+        const meter =
+          hasGoal && Number.isFinite(r.ratio)
+            ? meterFromRatio(r.ratio)
+            : null
         const over = r.led === "over"
         const isOpen = open === r.name
+        const head = multiMonth && r.monthsOver > 0
+          ? statusLabel("over", `${r.monthsOver}/${chunks.length}`)
+          : statusLabel(r.led)
         return (
           <article
             key={r.name}
@@ -109,9 +185,9 @@ export function BudgetTiles({ gastos, goalsByName, monthCount }: Props) {
               <header className="ledger-spec">
                 <span className="spec-left mono">
                   <i className={`wp-dot led-${r.led}`} aria-hidden />
-                  {statusLabel(r.led)}
+                  {head}
                 </span>
-                {meter ? (
+                {meter && !multiMonth ? (
                   <span className="spec-right mono">
                     <StageMeter filled={meter.filled} tone={meter.tone} />
                   </span>
@@ -126,22 +202,32 @@ export function BudgetTiles({ gastos, goalsByName, monthCount }: Props) {
                       <span>{formatEuro(r.total)}</span>
                       <span className="muted"> / {formatEuro(r.goal!)}</span>
                       {over ? (
-                        <span className="signal-text">
+                        <span className="bad-text">
                           {" "}
                           +{formatEuro(r.total - r.goal!)}
                         </span>
                       ) : null}
                     </p>
-                    <div className="goal-track" aria-hidden>
-                      <div className="goal-fill" style={{ width: `${fill}%` }} />
-                      {excess > 0 ? (
+                    {multiMonth ? (
+                      <MiniCols
+                        byMonth={r.byMonth}
+                        monthlyGoal={r.monthly}
+                      />
+                    ) : (
+                      <div className="goal-track" aria-hidden>
                         <div
-                          className="goal-excess"
-                          style={{ left: "80%", width: `${excess}%` }}
+                          className="goal-fill"
+                          style={{ width: `${fill}%` }}
                         />
-                      ) : null}
-                      <span className="goal-marker" />
-                    </div>
+                        {excess > 0 ? (
+                          <div
+                            className="goal-excess"
+                            style={{ left: "80%", width: `${excess}%` }}
+                          />
+                        ) : null}
+                        <span className="goal-marker" />
+                      </div>
+                    )}
                   </>
                 ) : (
                   <p className="ledger-amounts mono">{formatEuro(r.total)}</p>

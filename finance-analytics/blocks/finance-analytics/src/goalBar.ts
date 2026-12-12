@@ -6,7 +6,10 @@ export function goalBarWidths(
   if (!Number.isFinite(ratio) || ratio <= 0) return { fill: 0, excess: 0 }
   const fill = Math.min(ratio, 1) * 80
   if (ratio <= 1) return { fill, excess: 0 }
-  const maxExcess = Math.max(0, (Number.isFinite(maxRatio) ? maxRatio : ratio) - 1)
+  const maxExcess = Math.max(
+    0,
+    (Number.isFinite(maxRatio) ? maxRatio : ratio) - 1,
+  )
   if (maxExcess <= 0) return { fill, excess: 0 }
   return { fill, excess: Math.min(20, ((ratio - 1) / maxExcess) * 20) }
 }
@@ -20,8 +23,8 @@ export function ledFor(ratio: number, hasGoal: boolean): GoalLed {
   return "off"
 }
 
-export function statusLabel(led: GoalLed): string {
-  if (led === "over") return "PASSOU"
+export function statusLabel(led: GoalLed, overMonths?: string): string {
+  if (led === "over") return overMonths ? `PASSOU ${overMonths}` : "PASSOU"
   if (led === "mid") return "PERTO"
   if (led === "off") return "DENTRO"
   return "SEM OBJETIVO"
