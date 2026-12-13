@@ -55,6 +55,7 @@ function prevDay(ymd: string): string {
 }
 
 export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLabel }: Props) {
+  const future = range.start > today
   const prev = useMemo(() => previousRange(range), [range])
   const cut = asOf(range, today)
   const refDay = prevDay(cut)
@@ -94,7 +95,7 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
   const now = invested(range.start, cut)
   const before = invested(prev.start, prev.endExclusive)
   const vendasNow = vendasIn(range.start, cut)
-  const hasPrev = prevValor > 0
+  const hasPrev = !future && prevValor > 0
   // Market result: change in value not explained by money put in or taken out.
   const rendimento = hasPrev ? totals.valor - prevValor - now.total + vendasNow : null
 
@@ -182,7 +183,7 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
       : invs.status === "loading" || avals.status === "loading"
         ? "loading"
         : "ready"
-  const progress = objetivo > 0 ? now.total / objetivo : Number.NaN
+  const progress = !future && objetivo > 0 ? now.total / objetivo : Number.NaN
 
   const row = (p: Position) => {
     const stale = p.valorDate != null && staleDays(p.valorDate, refDay) > STALE_DAYS
@@ -220,36 +221,47 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
       {status === "ready" && invs.rows.length ? (
         <>
           <AlertStrip alerts={alerts} />
+          {future ? (
+            <p className="tab-state muted">Período futuro: valores de hoje ({dateShort(today)}).</p>
+          ) : null}
 
           <div className="tile-grid kpi-grid">
             <Kpi
               label="Valor da carteira"
               value={formatEuro(totals.valor)}
-              meta={<Delta value={hasPrev ? totals.valor - prevValor : null} vs={prevLabel} fmt={formatEuroWhole} />}
+              meta={
+                future ? null : (
+                  <Delta value={hasPrev ? totals.valor - prevValor : null} vs={prevLabel} fmt={formatEuroWhole} />
+                )
+              }
             />
             <Kpi
               label={`Rendimento · ${periodLabel}`}
-              value={rendimento != null ? signedEuro(rendimento, formatEuro) : "—"}
-              tone={toneOf(rendimento)}
+              value={future || rendimento == null ? "—" : signedEuro(rendimento, formatEuro)}
+              tone={future ? null : toneOf(rendimento)}
               meta={
-                rendimento != null
-                  ? `${formatPercent(rendimento / prevValor)} sem contar compras`
-                  : `sem avaliações antes de ${periodLabel}`
+                future
+                  ? null
+                  : rendimento != null
+                    ? `${formatPercent(rendimento / prevValor)} sem contar compras`
+                    : `sem avaliações antes de ${periodLabel}`
               }
             />
             <Kpi
               label={`Investido · ${periodLabel}`}
-              value={formatEuro(now.total)}
-              tone={objetivo > 0 && now.total >= objetivo ? "good" : null}
+              value={future ? "—" : formatEuro(now.total)}
+              tone={!future && objetivo > 0 && now.total >= objetivo ? "good" : null}
               meta={
-                <>
-                  <span>
-                    {now.novasCount > 0
-                      ? `${now.novasCount} posições novas + ${formatEuroWhole(now.compras)} em compras`
-                      : `${formatEuroWhole(now.compras)} em compras`}
-                  </span>
-                  <Delta value={now.total - before.total} vs={prevLabel} fmt={formatEuroWhole} />
-                </>
+                future ? null : (
+                  <>
+                    <span>
+                      {now.novasCount > 0
+                        ? `${now.novasCount} posições novas + ${formatEuroWhole(now.compras)} em compras`
+                        : `${formatEuroWhole(now.compras)} em compras`}
+                    </span>
+                    <Delta value={now.total - before.total} vs={prevLabel} fmt={formatEuroWhole} />
+                  </>
+                )
               }
             />
           </div>
@@ -258,7 +270,11 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
             <SectionHead
               index="01"
               title="Plano"
-              note="Compras registadas e posições novas, face ao objetivo de investimento."
+              note={
+                future
+                  ? "Valores de hoje face ao objetivo de investimento."
+                  : "Compras registadas e posições novas, face ao objetivo de investimento."
+              }
             />
             <div className="plan-row">
               <div className="plan-bar">
@@ -270,14 +286,16 @@ export function InvestimentosTab({ range, monthKeys, today, periodLabel, prevLab
                 </div>
                 <p className="plan-legend mono">
                   <span>
-                    {formatEuroWhole(now.total)} de {objetivo > 0 ? formatEuroWhole(objetivo) : "—"}
+                    {future ? "—" : formatEuroWhole(now.total)} de {objetivo > 0 ? formatEuroWhole(objetivo) : "—"}
                   </span>
                   <span className={progress >= 1 ? "good-text" : "muted"}>
-                    {objetivo > 0
-                      ? progress >= 1
-                        ? "objetivo cumprido"
-                        : `faltam ${formatEuroWhole(objetivo - now.total)}`
-                      : "sem objetivo"}
+                    {future
+                      ? "período futuro"
+                      : objetivo > 0
+                        ? progress >= 1
+                          ? "objetivo cumprido"
+                          : `faltam ${formatEuroWhole(objetivo - now.total)}`
+                        : "sem objetivo"}
                   </span>
                 </p>
               </div>

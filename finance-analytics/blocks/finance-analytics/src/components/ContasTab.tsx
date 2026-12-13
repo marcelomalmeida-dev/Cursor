@@ -98,6 +98,7 @@ function ContaCard({
   onClose,
   periodLabel,
   snapsPrev,
+  hideDeltas,
 }: {
   conta: Conta
   now: ContaSnapshot | null
@@ -108,6 +109,7 @@ function ContaCard({
   onClose: () => void
   periodLabel: string
   snapsPrev: Map<string, ContaSnapshot>
+  hideDeltas: boolean
 }) {
   const btnRef = useRef<HTMLButtonElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
@@ -148,7 +150,7 @@ function ContaCard({
         .slice(0, 2)
     : []
 
-  const prevSnap = snapsPrev.get(normId(conta.id))
+  const prevSnap = hideDeltas ? undefined : snapsPrev.get(normId(conta.id))
   const rows = now
     ? orderedRubricas(now.byRubrica.keys())
         .map((r) => {
@@ -159,6 +161,7 @@ function ContaCard({
         })
         .filter((p) => p.v !== 0)
     : []
+  const showDelta = !hideDeltas && delta != null && Math.abs(delta) >= 0.5
 
   const stop = (e: MouseEvent | KeyboardEvent) => e.stopPropagation()
 
@@ -183,8 +186,8 @@ function ContaCard({
           <p className={`conta-total mono ${now && now.total < 0 ? "bad-text" : ""}`}>
             {now ? formatEuro(now.total) : "—"}
           </p>
-          {delta != null && Math.abs(delta) >= 0.5 ? (
-            <span className={`mono conta-delta ${toneOf(delta)}-text`}>{signedEuro(delta, formatEuroWhole)}</span>
+          {showDelta ? (
+            <span className={`mono conta-delta ${toneOf(delta)}-text`}>{signedEuro(delta!, formatEuroWhole)}</span>
           ) : null}
         </div>
         {now ? <CompositionBar snap={now} /> : null}
@@ -229,7 +232,9 @@ function ContaCard({
                     </td>
                     <td className={v < 0 ? "bad-text" : undefined}>{formatEuro(v)}</td>
                     <td>{now.total ? formatPercent(v / now.total) : "—"}</td>
-                    <td className={t ? `${t}-text` : "muted"}>{d != null ? signedEuro(d, formatEuroWhole) : "—"}</td>
+                    <td className={t ? `${t}-text` : "muted"}>
+                      {!hideDeltas && d != null ? signedEuro(d, formatEuroWhole) : "—"}
+                    </td>
                   </tr>
                 )
               })}
@@ -237,8 +242,8 @@ function ContaCard({
                 <td>Total</td>
                 <td className={now.total < 0 ? "bad-text" : undefined}>{formatEuro(now.total)}</td>
                 <td>100%</td>
-                <td className={delta != null ? `${toneOf(delta)}-text` : "muted"}>
-                  {delta != null ? signedEuro(delta, formatEuroWhole) : "—"}
+                <td className={!hideDeltas && delta != null ? `${toneOf(delta)}-text` : "muted"}>
+                  {!hideDeltas && delta != null ? signedEuro(delta, formatEuroWhole) : "—"}
                 </td>
               </tr>
             </tbody>
@@ -255,6 +260,7 @@ function ContaCard({
 }
 
 export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Props) {
+  const future = range.start > today
   const prev = useMemo(() => previousRange(range), [range])
   const cut = asOf(range, today)
   const refDay = prevDay(cut)
@@ -270,14 +276,14 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
   const rubNow = useMemo(() => rubricaTotals(snapsNow), [snapsNow])
   const rubPrev = useMemo(() => rubricaTotals(snapsPrev), [snapsPrev])
   const total = sumMap(rubNow)
-  const totalPrev = snapsPrev.size ? sumMap(rubPrev) : null
+  const totalPrev = !future && snapsPrev.size ? sumMap(rubPrev) : null
   const poup = sum(POUPANCA.map((r) => rubNow.get(r) ?? 0))
-  const poupPrev = snapsPrev.size ? sum(POUPANCA.map((r) => rubPrev.get(r) ?? 0)) : null
+  const poupPrev = !future && snapsPrev.size ? sum(POUPANCA.map((r) => rubPrev.get(r) ?? 0)) : null
 
   const jurosIn = (start: string, end: string) =>
     juros.rows.filter((j) => j.date >= start && j.date < end)
-  const jurosNow = sum(jurosIn(range.start, cut).map(jurosLiquidos))
-  const jurosPrev = sum(jurosIn(prev.start, prev.endExclusive).map(jurosLiquidos))
+  const jurosNow = future ? null : sum(jurosIn(range.start, cut).map(jurosLiquidos))
+  const jurosPrev = future ? null : sum(jurosIn(prev.start, prev.endExclusive).map(jurosLiquidos))
 
   const contaNome = useMemo(() => new Map(contas.rows.map((c) => [normId(c.id), c.nome])), [contas.rows])
 
@@ -320,13 +326,13 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
         .filter((c) => c.ativa)
         .map((c) => {
           const now = snapsNow.get(normId(c.id)) ?? null
-          const before = snapsPrev.get(normId(c.id)) ?? null
+          const before = !future ? snapsPrev.get(normId(c.id)) ?? null : null
           const delta = now && before ? now.total - before.total : null
           const mov = movByConta.get(fold(c.nome)) ?? null
           return { conta: c, now, delta, mov }
         })
         .sort((a, b) => (b.now?.total ?? -Infinity) - (a.now?.total ?? -Infinity)),
-    [contas.rows, snapsNow, snapsPrev, movByConta],
+    [contas.rows, snapsNow, snapsPrev, movByConta, future],
   )
 
   const alerts = useMemo(() => {
@@ -372,23 +378,38 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
       {status === "ready" && contas.rows.length ? (
         <>
           <AlertStrip alerts={alerts} />
+          {future ? (
+            <p className="tab-state muted">Período futuro: valores de hoje ({dateShort(today)}).</p>
+          ) : null}
 
           <div className="tile-grid kpi-grid">
             <Kpi
               label="Património"
               value={formatEuro(total)}
-              meta={<Delta value={totalPrev != null ? total - totalPrev : null} vs={prevLabel} fmt={formatEuroWhole} />}
+              meta={
+                future ? null : (
+                  <Delta value={totalPrev != null ? total - totalPrev : null} vs={prevLabel} fmt={formatEuroWhole} />
+                )
+              }
             />
             <Kpi
               label="Poupança e férias"
               value={formatEuro(poup)}
-              meta={<Delta value={poupPrev != null ? poup - poupPrev : null} vs={prevLabel} fmt={formatEuroWhole} />}
+              meta={
+                future ? null : (
+                  <Delta value={poupPrev != null ? poup - poupPrev : null} vs={prevLabel} fmt={formatEuroWhole} />
+                )
+              }
             />
             <Kpi
               label={`Juros · ${periodLabel}`}
-              value={formatEuro(jurosNow)}
-              tone={jurosNow > 0 ? "good" : null}
-              meta={<Delta value={juros.status === "ready" ? jurosNow - jurosPrev : null} vs={prevLabel} fmt={formatEuroWhole} />}
+              value={jurosNow == null ? "—" : formatEuro(jurosNow)}
+              tone={jurosNow != null && jurosNow > 0 ? "good" : null}
+              meta={
+                future || juros.status !== "ready" || jurosNow == null || jurosPrev == null ? null : (
+                  <Delta value={jurosNow - jurosPrev} vs={prevLabel} fmt={formatEuroWhole} />
+                )
+              }
             />
           </div>
 
@@ -402,7 +423,7 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
               <dl className="rubrica-list">
                 {rubricas.map((r) => {
                   const v = rubNow.get(r) ?? 0
-                  const d = snapsPrev.size ? v - (rubPrev.get(r) ?? 0) : null
+                  const d = !future && snapsPrev.size ? v - (rubPrev.get(r) ?? 0) : null
                   const t = toneOf(d)
                   return (
                     <div key={r}>
@@ -423,7 +444,7 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
                   <dt>Total</dt>
                   <dd>
                     <span className="mono">{formatEuroWhole(total)}</span>
-                    <span className="mono rub-delta muted">vs {prevLabel}</span>
+                    <span className="mono rub-delta muted">{future ? "valores de hoje" : `vs ${prevLabel}`}</span>
                   </dd>
                 </div>
               </dl>
@@ -432,7 +453,15 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
 
           <section className="bsec contas-sec">
             {openId ? <div className="conta-scrim" onClick={() => setOpenId(null)} aria-hidden /> : null}
-            <SectionHead index="02" title="Contas" note={`Saldo a ${dateShort(refDay)}, variação face a ${prevLabel} e gastos em ${periodLabel}.`} />
+            <SectionHead
+              index="02"
+              title="Contas"
+              note={
+                future
+                  ? `Saldo a ${dateShort(refDay)}, valores de hoje e gastos em ${periodLabel}.`
+                  : `Saldo a ${dateShort(refDay)}, variação face a ${prevLabel} e gastos em ${periodLabel}.`
+              }
+            />
             <div className="tile-grid conta-grid">
               {cards.map(({ conta, now, delta, mov }) => (
                 <ContaCard
@@ -446,6 +475,7 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
                   onClose={() => setOpenId(null)}
                   periodLabel={periodLabel}
                   snapsPrev={snapsPrev}
+                  hideDeltas={future}
                 />
               ))}
             </div>
@@ -483,7 +513,9 @@ export function ContasTab({ range, today, periodLabel, prevLabel, gastos }: Prop
                             <span className="xname">{contaNome.get(c.contaId) ?? "Sem conta"}</span>
                           </td>
                           <td className="num mono">{c.taxa != null ? formatPercent(c.taxa) : "—"}</td>
-                          <td className={`num mono ${c.periodo > 0 ? "good-text" : "muted"}`}>{formatEuro(c.periodo)}</td>
+                          <td className={`num mono ${!future && c.periodo > 0 ? "good-text" : "muted"}`}>
+                            {future ? "—" : formatEuro(c.periodo)}
+                          </td>
                           <td className="num mono hide-sm">{formatEuro(c.imposto)}</td>
                           <td className="num mono">{formatEuro(c.liquido)}</td>
                         </tr>

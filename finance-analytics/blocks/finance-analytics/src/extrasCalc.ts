@@ -217,11 +217,14 @@ export function investidoNoPeriodo(
   end: string,
 ): { compras: number; novas: number; novasCount: number; total: number } {
   const firstDate = new Map<string, string>()
+  let dataStart = ""
   for (const a of avals) {
     const k = normId(a.investimentoId)
     if (!k) continue
     const cur = firstDate.get(k)
     if (!cur || a.date < cur) firstDate.set(k, a.date)
+    const mk = monthKeyOf(a.date)
+    if (!dataStart || mk < dataStart) dataStart = mk
   }
   const novasIds = new Set<string>()
   let novas = 0
@@ -229,6 +232,8 @@ export function investidoNoPeriodo(
     const k = normId(inv.id)
     const first = firstDate.get(k)
     if (!first || first < start || first >= end) continue
+    // First month of history is the dataset start, not a new position.
+    if (dataStart && monthKeyOf(first) <= dataStart) continue
     novasIds.add(k)
     if (inv.compra != null) novas += inv.compra
   }

@@ -99,6 +99,26 @@ test("investidoNoPeriodo counts new positions and Compra rows without double-cou
   assert.equal(r.total, 3075)
 })
 
+test("investidoNoPeriodo ignores positions that appear on the first month of data", () => {
+  const invs = [
+    { id: "a", nome: "A", classe: "ETF", compra: 1000, emCarteira: true, contaId: null },
+    { id: "b", nome: "B", classe: "ETF", compra: 2000, emCarteira: true, contaId: null },
+    { id: "c", nome: "C", classe: "Ação", compra: 3000, emCarteira: true, contaId: null },
+  ]
+  const avals = [
+    { id: "1", date: "2026-08-15", valor: 1000, tipo: "Atualização", investimentoId: "a", contaId: null },
+    { id: "2", date: "2026-08-20", valor: 2000, tipo: "Atualização", investimentoId: "b", contaId: null },
+    { id: "3", date: "2026-12-10", valor: 3000, tipo: "Atualização", investimentoId: "c", contaId: null },
+  ]
+  const year = investidoNoPeriodo(invs, avals, "2026-01-01", "2027-01-01")
+  assert.equal(year.novasCount, 1)
+  assert.equal(year.novas, 3000)
+  const ago = investidoNoPeriodo(invs, avals, "2026-08-01", "2026-09-01")
+  assert.equal(ago.novasCount, 0)
+  assert.equal(ago.novas, 0)
+  assert.equal(ago.total, 0)
+})
+
 test("juros by conta nets tax and keeps latest rate", () => {
   const rows = [
     { id: "1", date: "2026-10-01", registo: "", bruto: 10, imposto: 2.8, comissoes: 0, taxa: 0.02, rubrica: null, tipo: null, contaIds: ["c"] },
