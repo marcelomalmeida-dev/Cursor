@@ -2,10 +2,19 @@
 
 export type Estado = "ligado" | "espera" | "sem-sinal" | "avariado"
 
+export type Piso = "cave" | "rc" | "andar"
+
+export const PISOS: { id: Piso; nome: string }[] = [
+  { id: "cave", nome: "Cave" },
+  { id: "rc", nome: "R/C" },
+  { id: "andar", nome: "1.º andar" },
+]
+
 export type Room = {
   id: string
   nome: string
-  /** Retângulo na planta, em unidades do viewBox (1000 × 620). */
+  piso: Piso
+  /** Retângulo na planta, em unidades do viewBox (1020 × 1090, ~98 por metro). */
   x: number
   y: number
   w: number

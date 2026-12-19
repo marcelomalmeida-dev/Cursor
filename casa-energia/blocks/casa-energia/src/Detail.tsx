@@ -5,6 +5,7 @@ import { data, euro, kwh, watts } from "./format"
 type Props = {
   a: Appliance
   room?: Room
+  pisoNome: string
   dias: number
   periodoLabel: string
   tarifa: number
@@ -13,7 +14,7 @@ type Props = {
   onToggleAvaria: () => void
 }
 
-export function Detail({ a, room, dias, periodoLabel, tarifa, alertas, onBack, onToggleAvaria }: Props) {
+export function Detail({ a, room, pisoNome, dias, periodoLabel, tarifa, alertas, onBack, onToggleAvaria }: Props) {
   const k = kwhPeriodo(a.diario, dias)
   const ult30 = a.diario.slice(-30)
   const media = ult30.reduce((s, v) => s + v, 0) / ult30.length
@@ -29,7 +30,7 @@ export function Detail({ a, room, dias, periodoLabel, tarifa, alertas, onBack, o
       <div className="sub">
         <span className={`dot ${a.estado}`} />
         {ESTADO_LABEL[a.estado]}
-        {room && <span>· {room.nome}</span>}
+        {room && <span>· {room.nome}, {pisoNome}</span>}
       </div>
 
       <div className="facts">

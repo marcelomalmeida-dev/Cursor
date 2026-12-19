@@ -232,7 +232,41 @@ body {
 .plan svg {
   width: 100%;
   height: auto;
+  max-width: 720px;
   display: block;
+}
+.plan .outline {
+  fill: none;
+  stroke: var(--wall);
+  stroke-width: 6;
+}
+.pisos {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.pisos button {
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.pisos button[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--text);
+  font-weight: 600;
+}
+.pisos .mono {
+  font-size: 11px;
+  color: var(--faint);
+  font-weight: 400;
 }
 .room rect {
   stroke: var(--wall);
@@ -245,14 +279,14 @@ body {
 }
 .room .rn {
   font-family: var(--sans);
-  font-size: 15px;
+  font-size: 22px;
   font-weight: 600;
   fill: var(--muted);
   pointer-events: none;
 }
 .room .rk {
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: 18px;
   fill: var(--faint);
   pointer-events: none;
 }
@@ -289,7 +323,7 @@ body {
 }
 .mk text {
   font-family: var(--sans);
-  font-size: 12.5px;
+  font-size: 18px;
   fill: var(--text);
   pointer-events: none;
   paint-order: stroke;

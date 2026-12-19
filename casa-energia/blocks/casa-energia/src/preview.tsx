@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client"
 import { App } from "./App"
 import "./index.css"
 
-import type { Periodo } from "./model"
+import type { Periodo, Piso } from "./model"
 
 const q = new URLSearchParams(location.search)
 const theme = q.get("theme") === "dark" ? "dark" : "light"
@@ -11,6 +11,7 @@ const initial = {
   periodo: (q.get("periodo") as Periodo | null) ?? undefined,
   sel: q.get("sel") ?? undefined,
   divisao: q.get("divisao") ?? undefined,
+  piso: (q.get("piso") as Piso | null) ?? undefined,
 }
 document.body.style.background = theme === "dark" ? "#191919" : "#ffffff"
 ReactDOM.createRoot(document.getElementById("root")!).render(<App theme={theme} storageKey="preview" initial={initial} />)

@@ -3,6 +3,7 @@ import { FloorPlan } from "./FloorPlan"
 import { Detail } from "./Detail"
 import { euro, kwh, pct, watts } from "./format"
 import {
+  PISOS,
   ESTADO_LABEL,
   PERIODO_DIAS,
   alertas as calcAlertas,
@@ -11,7 +12,9 @@ import {
   variacao,
   type Estado,
   type Periodo,
+  type Piso,
 } from "./model"
+import { CONTORNO } from "./sample"
 import { useCasaData } from "./useCasaData"
 
 const PERIODOS: { id: Periodo; label: string; texto: string; anterior: string }[] = [
@@ -38,7 +41,7 @@ type Props = {
   theme: "light" | "dark"
   storageKey: string
   /** Estado inicial, usado pela pré-visualização. */
-  initial?: { periodo?: Periodo; sel?: string; divisao?: string }
+  initial?: { periodo?: Periodo; sel?: string; divisao?: string; piso?: Piso }
 }
 
 export function App({ theme, storageKey, initial }: Props) {
@@ -47,6 +50,16 @@ export function App({ theme, storageKey, initial }: Props) {
   const [divisao, setDivisao] = useState<string | null>(initial?.divisao ?? null)
   const [sel, setSel] = useState<string | null>(initial?.sel ?? null)
   const [todos, setTodos] = useState(false)
+  const pisoDe = (roomId: string) => rooms.find((r) => r.id === roomId)?.piso ?? "rc"
+  const [piso, setPiso] = useState<Piso>(
+    initial?.piso ?? (initial?.divisao ? pisoDe(initial.divisao) : initial?.sel ? pisoDe(aparelhos.find((a) => a.id === initial.sel)?.divisao ?? "") : "rc"),
+  )
+  /** Seleciona um aparelho e mostra o piso dele. */
+  const pick = (id: string | null) => {
+    setSel(id)
+    const a = id ? aparelhos.find((x) => x.id === id) : undefined
+    if (a) setPiso(pisoDe(a.divisao))
+  }
 
   const p = PERIODOS.find((x) => x.id === periodo)!
   const dias = PERIODO_DIAS[periodo]
@@ -70,6 +83,9 @@ export function App({ theme, storageKey, initial }: Props) {
   const somaLista = lista.reduce((s, x) => s + x.k, 0)
   const atual = sel ? aparelhos.find((a) => a.id === sel) : undefined
   const roomNome = (id: string) => rooms.find((r) => r.id === id)?.nome ?? id
+  const pisoNome = (p: Piso) => PISOS.find((x) => x.id === p)?.nome ?? p
+  const kwhPiso = (p: Piso) =>
+    aparelhos.filter((a) => pisoDe(a.divisao) === p).reduce((s, a) => s + kwhPeriodo(a.diario, dias), 0)
 
   return (
     <div className="app" data-theme={theme}>
@@ -113,7 +129,7 @@ export function App({ theme, storageKey, initial }: Props) {
               key={i}
               onClick={() => {
                 setDivisao(null)
-                setSel(al.id)
+                pick(al.id)
               }}
             >
               <span className={`dot ${al.tom}`} />
@@ -127,7 +143,25 @@ export function App({ theme, storageKey, initial }: Props) {
 
       <div className="body">
         <div>
+          <div className="pisos" role="group" aria-label="Piso">
+            {PISOS.map((x) => (
+              <button
+                key={x.id}
+                aria-pressed={piso === x.id}
+                onClick={() => {
+                  setPiso(x.id)
+                  setDivisao(null)
+                  setSel(null)
+                }}
+              >
+                {x.nome}
+                <span className="mono">{kwh(kwhPiso(x.id))}</span>
+              </button>
+            ))}
+          </div>
           <FloorPlan
+            piso={piso}
+            contorno={CONTORNO[piso]}
             rooms={rooms}
             aparelhos={aparelhos}
             dias={dias}
@@ -138,7 +172,7 @@ export function App({ theme, storageKey, initial }: Props) {
               setDivisao((d) => (d === id ? null : id))
               setSel(null)
             }}
-            onPick={(id) => setSel((s) => (s === id ? null : id))}
+            onPick={(id) => pick(sel === id ? null : id)}
           />
           <div className="legend">
             {ESTADOS.map((e) => (
@@ -156,6 +190,7 @@ export function App({ theme, storageKey, initial }: Props) {
             <Detail
               a={atual}
               room={rooms.find((r) => r.id === atual.divisao)}
+              pisoNome={pisoNome(pisoDe(atual.divisao))}
               dias={dias}
               periodoLabel={p.texto}
               tarifa={tarifa}
@@ -179,11 +214,11 @@ export function App({ theme, storageKey, initial }: Props) {
               <ul className="rank">
                 {(todos || divisao ? lista : lista.slice(0, TOP)).map(({ a, k }) => (
                   <li key={a.id}>
-                    <button onClick={() => setSel(a.id)}>
+                    <button onClick={() => pick(a.id)}>
                       <span className={`dot ${a.estado}`} />
                       <span className="nm">
                         {a.nome}
-                        {!divisao && <small>{roomNome(a.divisao)}</small>}
+                        {!divisao && <small>{roomNome(a.divisao)} · {pisoNome(pisoDe(a.divisao))}</small>}
                       </span>
                       <span className="mono">{kwh(k)}</span>
                       <span className="bar">

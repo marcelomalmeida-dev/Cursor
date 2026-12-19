@@ -1,8 +1,10 @@
-import type { Appliance, Room } from "./model"
+import type { Appliance, Piso, Room } from "./model"
 import { kwhPeriodo, raio } from "./model"
 import { kwh } from "./format"
 
 type Props = {
+  piso: Piso
+  contorno: { x: number; y: number; w: number; h: number }
   rooms: Room[]
   aparelhos: Appliance[]
   dias: number
@@ -13,17 +15,23 @@ type Props = {
   onPick: (id: string) => void
 }
 
-export const W = 1000
-export const H = 620
+export const W = 1020
+export const H = 1090
 
-export function FloorPlan({ rooms, aparelhos, dias, porDivisao, divisao, selecionado, onRoom, onPick }: Props) {
+export function FloorPlan(props: Props) {
+  const { piso, contorno, dias, porDivisao, divisao, selecionado, onRoom, onPick } = props
+  const rooms = props.rooms.filter((r) => r.piso === piso)
+  const noPiso = new Set(rooms.map((r) => r.id))
+  // Tamanho das bolas à escala da casa toda, para os pisos serem comparáveis.
+  const max = Math.max(...props.aparelhos.map((a) => kwhPeriodo(a.diario, dias)), 0.001)
+  const aparelhos = props.aparelhos.filter((a) => noPiso.has(a.divisao))
   const consumos = aparelhos.map((a) => kwhPeriodo(a.diario, dias))
-  const max = Math.max(...consumos, 0.001)
-  const maxRoom = Math.max(...porDivisao.values(), 0.001)
+  const maxRoom = Math.max(...[...porDivisao.values()], 0.001)
 
   return (
     <div className="plan">
-      <svg viewBox={`-4 -4 ${W + 8} ${H + 8}`} role="img" aria-label="Planta da casa">
+      <svg viewBox={`0 0 ${W} ${piso === "cave" ? contorno.h + 40 : H}`} role="img" aria-label="Planta da casa">
+        <rect className="outline" x={contorno.x} y={contorno.y} width={contorno.w} height={contorno.h} />
         {rooms.map((r) => {
           const k = porDivisao.get(r.id) ?? 0
           const alpha = Math.round((k / maxRoom) * 16)
@@ -51,7 +59,7 @@ export function FloorPlan({ rooms, aparelhos, dias, porDivisao, divisao, selecio
         })}
         {aparelhos.map((a, i) => {
           const r = raio(consumos[i], max)
-          const below = a.y < H - 80
+          const below = a.y < contorno.y + contorno.h - 90
           const anchor = a.x > W - 70 ? "end" : a.x < 70 ? "start" : "middle"
           const dim = divisao !== null && a.divisao !== divisao
           return (
