@@ -4,10 +4,10 @@ import { ledPlanta, nomesPlanta } from "../blocks/casa-energia/src/planLabels.ts
 
 const room = { id: "cave-wc", x: 725, y: 470, w: 245, h: 130 }
 
-function caixa(n: { x: number; y: number; anchor: string; texto: string }) {
-  const w = n.texto.length * 12
+function caixa(n: { x: number; y: number; anchor: string; texto: string; tam?: number }) {
+  const w = n.texto.length * 12 * (n.tam ?? 1)
   const left = n.anchor === "end" ? n.x - w : n.anchor === "start" ? n.x : n.x - w / 2
-  return { left, right: left + w, top: n.y - 22, bottom: n.y }
+  return { left, right: left + w, top: n.y - 22 * (n.tam ?? 1), bottom: n.y }
 }
 
 function cruzam(a: ReturnType<typeof caixa>, b: ReturnType<typeof caixa>) {
@@ -108,4 +108,35 @@ test("o LED da planta mede 7 px no ecrã e fica logo a seguir ao nome, sem o cob
     const folga = (led.cx - led.r - (62 + 180)) * escala
     assert.ok(folga >= 4 && folga <= 8, `folga ${folga}px`)
   }
+})
+
+function cruzaCirculo(c: ReturnType<typeof caixa>, m: { x: number; y: number; r: number }) {
+  const px = Math.min(Math.max(m.x, c.left), c.right)
+  const py = Math.min(Math.max(m.y, c.top), c.bottom)
+  return (px - m.x) ** 2 + (py - m.y) ** 2 < m.r ** 2
+}
+
+test("nenhum nome de aparelho cobre o seu marcador nem o de outro aparelho", () => {
+  const marcadores = [
+    { id: "bomba-calor", nome: "Bomba de calor (AQS)", x: 930, y: 522, r: 16 },
+    { id: "bomba-agua", nome: "Bomba de água", x: 845, y: 572, r: 12 },
+  ]
+  const nomes = nomesPlanta({
+    aparelhos: marcadores.map((m) => ({ ...m, divisao: "cave-wc" })),
+    rooms: [zona],
+    viewW: 1020,
+    viewH: 652,
+    contorno: { x: 18, y: 18, w: 982, h: 612 },
+  })
+  nomes.forEach((n, i) => {
+    const c = caixa(n)
+    for (const m of marcadores) {
+      assert.equal(cruzaCirculo(c, m), false, `${marcadores[i].nome} cobre o marcador de ${m.nome}`)
+    }
+    assert.ok(c.left >= zona.x && c.right <= zona.x + zona.w)
+    assert.ok(c.top >= zona.y && c.bottom <= zona.y + zona.h)
+    assert.equal(cruzam(c, titulo(zona)), false)
+    assert.equal(cruzam(c, consumo(zona)), false)
+  })
+  assert.equal(cruzam(caixa(nomes[0]), caixa(nomes[1])), false)
 })

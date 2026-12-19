@@ -155,7 +155,7 @@ export function FloorPlan(props: Props) {
             >
               <circle className="ring" cx={cx} cy={a.y} r={r + 5} />
               <circle className="f" cx={cx} cy={a.y} r={r} />
-              <text x={n.x} y={n.y} textAnchor={n.anchor}>
+              <text x={n.x} y={n.y} textAnchor={n.anchor} style={n.tam && n.tam < 1 ? { fontSize: 22 * n.tam } : undefined}>
                 {n.texto}
               </text>
             </g>
