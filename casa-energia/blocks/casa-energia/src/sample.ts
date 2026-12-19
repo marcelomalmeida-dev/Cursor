@@ -184,7 +184,7 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     { tipo: "estante", x: 542, y: 800, rot: -90, len: 0.9 },
     // Quarto da Lídia: roupeiro ao lado da porta, cama de solteiro com gavetas, mesa de brincar
     { tipo: "roupeiro", x: 805, y: 652, len: 2.1 },
-    { tipo: "cama", x: 919, y: 790, rot: 0, len: 0.95 },
+    { tipo: "cama", x: 919, y: 900, rot: 0, len: 0.95 },
     { tipo: "tampo", x: 614, y: 820, rot: 90, len: 1.4, cor: "branco" },
     // Escadas em U (lanço de subida a nascente, de descida a poente)
     { tipo: "escada", x: 846, y: 258, len: 2.1, larg: 2.45, sobe: false },
