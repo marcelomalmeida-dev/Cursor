@@ -17,6 +17,8 @@ export type Tipo =
   | "consola"
   | "ac"
   | "monitor"
+  | "bomba-calor"
+  | "bomba-agua"
 
 export type Mats = ReturnType<typeof makeMats>
 
@@ -45,6 +47,9 @@ export function makeMats(theme: "light" | "dark") {
     curtain: std(dark ? "#a39d90" : "#ebe5d8", 0.95),
     sofa: std(dark ? "#55595f" : "#80858c", 0.95),
     wardrobe: std(dark ? "#4a3f38" : "#6a5a50", 0.7),
+    pumpBlue: std(dark ? "#2e5d8f" : "#2f6fb3", 0.4),
+    stair: std(dark ? "#6f6a63" : "#bdb6ab", 0.6),
+    stairLight: std(dark ? "#86807a" : "#d8d2c7", 0.6),
     deskTop: std(dark ? "#9a9b9d" : "#d9dadc", 0.5),
     glassPane: new THREE.MeshStandardMaterial({ color: dark ? "#7fa6c4" : "#a9cde6", transparent: true, opacity: 0.45, roughness: 0.05, metalness: 0.1 }),
     fire: new THREE.MeshStandardMaterial({ color: "#2a0d05", emissive: "#d2460f", emissiveIntensity: 0.9, roughness: 0.6 }),
@@ -208,6 +213,38 @@ export function buildModel(tipo: Tipo, M: Mats): { group: THREE.Group; altura: n
       raio = 0.35
       break
     }
+    case "bomba-calor": {
+      // Termoacumulador com bomba de calor: depósito cilíndrico e unidade em cima
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.45, 32), M.white)
+      tank.position.set(0, 0.725, 0)
+      tank.castShadow = true
+      g.add(tank)
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.38, 32), M.darkGrey)
+      top.position.set(0, 1.64, 0)
+      top.castShadow = true
+      g.add(top)
+      g.add(box(0.2, 0.08, 0.02, M.black, 0, 1.2, 0.3))
+      altura = 1.83
+      raio = 0.4
+      break
+    }
+    case "bomba-agua": {
+      // Grupo de pressão: bomba e vaso de expansão azul
+      const vaso = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 16), M.pumpBlue)
+      vaso.position.set(-0.15, 0.45, 0)
+      vaso.castShadow = true
+      g.add(vaso)
+      g.add(box(0.1, 0.28, 0.1, M.darkGrey, -0.15, 0, 0))
+      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.32, 20), M.pumpBlue)
+      motor.rotation.z = Math.PI / 2
+      motor.position.set(0.18, 0.14, 0)
+      motor.castShadow = true
+      g.add(motor)
+      g.add(box(0.5, 0.04, 0.25, M.darkGrey, 0, 0, 0))
+      altura = 0.64
+      raio = 0.35
+      break
+    }
     case "ac": {
       // Unidade de parede, encostada à parede (atrás = -Z), a 0,85 m
       const body = roundBox(0.85, 0.28, 0.2, 0.06, M.white, 0, 0.85, 0)
@@ -242,6 +279,7 @@ export type Movel = {
     | "cortina"
     | "roupeiro"
     | "tampo"
+    | "escada"
   x: number
   y: number
   rot?: number
@@ -250,6 +288,9 @@ export type Movel = {
   /** Roupeiro: centro do nicho da TV, a partir do meio, em metros (ao longo do comprimento). */
   nicho?: number
   cor?: "branco"
+  /** Escada: largura total (os dois lanços) e se há lanço a subir a partir deste piso. */
+  larg?: number
+  sobe?: boolean
 }
 
 export function buildMovel(m: Movel, M: Mats): THREE.Group {
@@ -286,6 +327,28 @@ export function buildMovel(m: Movel, M: Mats): THREE.Group {
         const n = Math.max(1, Math.round((b - a) / 0.9))
         for (let i = 1; i < n; i++) g.add(box(0.012, h - 0.04, 0.005, M.chrome, a + ((b - a) * i) / n, 0.02, d / 2 + 0.003))
       }
+      break
+    }
+    case "escada": {
+      // Escada em U: lanços ao longo de Z (sobem para -Z), separados por uma parede
+      // a meio. O lanço a nascente (+X) sobe até ao corte; o outro desce e vê-se
+      // só como degraus no chão.
+      const len = m.len ?? 2.4
+      const w = m.larg ?? 2.4
+      const lw = w / 2 - 0.08
+      const n = 12
+      const prof = len / n
+      for (let i = 0; i < n; i++) {
+        const z = len / 2 - (i + 0.5) * prof
+        if (m.sobe !== false) {
+          const h = ((i + 1) / n) * 1.05
+          g.add(box(lw, h, prof, i % 2 ? M.stair : M.stairLight, w / 4 + 0.04, 0, z))
+        } else g.add(box(lw, 0.02, prof - 0.01, i % 2 ? M.stair : M.stairLight, w / 4 + 0.04, 0, z))
+        g.add(box(lw, 0.02, prof - 0.01, i % 2 ? M.stairLight : M.stair, -w / 4 - 0.04, 0, z))
+      }
+      g.add(box(0.16, 1.1, len, M.white, 0, 0, 0))
+      // Seta de descida no lanço de poente
+      g.add(box(0.05, 0.03, len * 0.5, M.darkGrey, -w / 4 - 0.04, 0.02, 0))
       break
     }
     case "tampo": {

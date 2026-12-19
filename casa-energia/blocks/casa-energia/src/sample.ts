@@ -30,8 +30,8 @@ export const ROOMS: Room[] = [
   room("banho", "Quarto de banho", "andar", 436, 47, 699, 465),
   room("andar-esc", "Escadas", "andar", 724, 47, 967, 465),
   room("andar-circ", "Circulação", "andar", 429, 480, 967, 607),
-  room("quarto2", "Quarto da Lídia", "andar", 174, 622, 564, 1042),
-  room("quarto3", "Escritório", "andar", 579, 622, 967, 1042),
+  room("quarto2", "Escritório", "andar", 174, 622, 564, 1042),
+  room("quarto3", "Quarto da Lídia", "andar", 579, 622, 967, 1042),
 ]
 
 /** Contorno exterior de cada piso (a cave só ocupa a parte de trás). */
@@ -87,10 +87,12 @@ const SPECS: Spec[] = [
   // 1.º andar
   { id: "ac-principal", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto1", x: 235, y: 157, potencia: 1800, kwhDia: 1.2, uso: 0.8, estado: "ligado", agora: 640 },
   { id: "tv-principal", tipo: "tv", rot: 90, nome: "TV", divisao: "quarto1", x: 66, y: 330, potencia: 90, kwhDia: 0.25, uso: 0.85, ruido: 0.15, estado: "espera", agora: 0.4 },
-  { id: "ac-quarto", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 500, y: 634, potencia: 1800, kwhDia: 1.0, uso: 0.7, estado: "espera", agora: 3 },
-  { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto3", x: 642, y: 634, potencia: 1800, kwhDia: 1.1, uso: 0.75, fds: 0.4, estado: "ligado", agora: 520 },
-  { id: "monitor", tipo: "monitor", rot: 90, nome: "Monitor", divisao: "quarto3", x: 600, y: 985, potencia: 30, kwhDia: 0.18, uso: 0.7, fds: 0.3, ruido: 0.15, estado: "ligado", agora: 22 },
-  { id: "frigo-escritorio", tipo: "frigobar", rot: -90, nome: "Frigorífico", divisao: "quarto3", x: 940, y: 1005, potencia: 70, kwhDia: 0.55, uso: 1, ruido: 0.08, estado: "ligado", agora: 48 },
+  { id: "ac-quarto", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto3", x: 642, y: 634, potencia: 1800, kwhDia: 1.0, uso: 0.7, estado: "espera", agora: 3 },
+  { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 500, y: 634, potencia: 1800, kwhDia: 1.1, uso: 0.75, fds: 0.4, estado: "ligado", agora: 520 },
+  { id: "bomba-calor", tipo: "bomba-calor", rot: -90, nome: "Bomba de calor", divisao: "cave-wc", x: 930, y: 522, potencia: 500, kwhDia: 1.9, uso: 1, ruido: 0.08, estado: "ligado", agora: 380 },
+  { id: "bomba-agua", tipo: "bomba-agua", rot: 180, nome: "Bomba de água", divisao: "cave-wc", x: 845, y: 572, potencia: 750, kwhDia: 0.3, uso: 1, ruido: 0.1, estado: "espera", agora: 2 },
+  { id: "monitor", tipo: "monitor", rot: 90, nome: "Monitor", divisao: "quarto2", x: 195, y: 985, potencia: 30, kwhDia: 0.18, uso: 0.7, fds: 0.3, ruido: 0.15, estado: "ligado", agora: 22 },
+  { id: "frigo-escritorio", tipo: "frigobar", rot: -90, nome: "Frigorífico", divisao: "quarto2", x: 540, y: 1005, potencia: 70, kwhDia: 0.55, uso: 1, ruido: 0.08, estado: "ligado", agora: 48 },
 ]
 
 function hash(s: string): number {
@@ -130,10 +132,10 @@ function serie(s: Spec, hoje: Date): number[] {
 /** Mobília de contexto (não é medida), por piso. */
 export const MOBILIA: Record<Piso, Movel[]> = {
   cave: [
+    { tipo: "escada", x: 845, y: 282, len: 2.6, larg: 2.4 },
     { tipo: "estante", x: 200, y: 67, len: 2.4 },
     { tipo: "estante", x: 480, y: 67, len: 2.4 },
     { tipo: "estante", x: 68, y: 400, rot: 90, len: 2.0 },
-    { tipo: "sanita", x: 940, y: 560, rot: -90 },
   ],
   rc: [
     // Cozinha: L antracite (parede esquerda + parede de trás), colunas no fim
@@ -146,6 +148,7 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     { tipo: "mesa", x: 215, y: 480 },
     // Despensa: estante de madeira na parede da direita
     { tipo: "estante", x: 555, y: 228, rot: 180, len: 1.5 },
+    { tipo: "escada", x: 848, y: 275, len: 2.3, larg: 2.4 },
     { tipo: "duche", x: 478, y: 305 },
     { tipo: "lavatorio", x: 500, y: 445, rot: 180 },
     { tipo: "sanita", x: 672, y: 400, rot: -90 },
@@ -163,14 +166,16 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     { tipo: "duche", x: 485, y: 100 },
     { tipo: "lavatorio", x: 485, y: 230, rot: 90 },
     { tipo: "sanita", x: 672, y: 400, rot: -90 },
-    // Quarto da Lídia: roupeiro na parede do fundo, cama de solteiro com gavetas, mesa de brincar
-    { tipo: "roupeiro", x: 534, y: 750, rot: -90, len: 2.1 },
-    { tipo: "cama", x: 458, y: 997, rot: -90, len: 0.95 },
-    { tipo: "tampo", x: 210, y: 760, rot: 90, len: 1.4, cor: "branco" },
     // Escritório: secretária em L no canto, estante baixa
-    { tipo: "tampo", x: 614, y: 950, rot: 90, len: 1.8 },
-    { tipo: "tampo", x: 735, y: 1007, len: 1.7 },
-    { tipo: "estante", x: 945, y: 800, rot: -90, len: 0.9 },
+    { tipo: "tampo", x: 209, y: 950, rot: 90, len: 1.8 },
+    { tipo: "tampo", x: 330, y: 1007, len: 1.7 },
+    { tipo: "estante", x: 542, y: 800, rot: -90, len: 0.9 },
+    // Quarto da Lídia: roupeiro ao lado da porta, cama de solteiro com gavetas, mesa de brincar
+    { tipo: "roupeiro", x: 805, y: 652, len: 2.1 },
+    { tipo: "cama", x: 919, y: 790, rot: 0, len: 0.95 },
+    { tipo: "tampo", x: 614, y: 820, rot: 90, len: 1.4, cor: "branco" },
+    // Escadas em U (lanço de subida a nascente, de descida a poente)
+    { tipo: "escada", x: 846, y: 258, len: 2.1, larg: 2.45, sobe: false },
   ],
 }
 
