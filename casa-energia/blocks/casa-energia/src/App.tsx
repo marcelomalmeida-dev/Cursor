@@ -1,0 +1,219 @@
+import { useMemo, useState } from "react"
+import { FloorPlan } from "./FloorPlan"
+import { Detail } from "./Detail"
+import { euro, kwh, pct, watts } from "./format"
+import {
+  ESTADO_LABEL,
+  PERIODO_DIAS,
+  alertas as calcAlertas,
+  kwhPeriodo,
+  porDivisao as calcPorDivisao,
+  variacao,
+  type Estado,
+  type Periodo,
+} from "./model"
+import { useCasaData } from "./useCasaData"
+
+const PERIODOS: { id: Periodo; label: string; texto: string; anterior: string }[] = [
+  { id: "hoje", label: "Hoje", texto: "hoje", anterior: "ontem" },
+  { id: "7d", label: "7 dias", texto: "7 dias", anterior: "7 dias antes" },
+  { id: "30d", label: "30 dias", texto: "30 dias", anterior: "30 dias antes" },
+]
+
+const ESTADOS: Estado[] = ["ligado", "espera", "sem-sinal", "avariado"]
+
+function Delta({ v, anterior }: { v: number | null; anterior: string }) {
+  if (v === null) return <span className="cmp">sem comparação</span>
+  return (
+    <span className="cmp">
+      <span className={v > 0.02 ? "up" : v < -0.02 ? "down" : ""}>{pct(v)}</span> vs {anterior}
+    </span>
+  )
+}
+
+const TOP = 8
+const tarifaFmt = (v: number) => v.toLocaleString("pt-PT", { minimumFractionDigits: 4 })
+
+type Props = {
+  theme: "light" | "dark"
+  storageKey: string
+  /** Estado inicial, usado pela pré-visualização. */
+  initial?: { periodo?: Periodo; sel?: string; divisao?: string }
+}
+
+export function App({ theme, storageKey, initial }: Props) {
+  const { rooms, aparelhos, setEstado, tarifa, faturaKwh } = useCasaData(storageKey)
+  const [periodo, setPeriodo] = useState<Periodo>(initial?.periodo ?? "7d")
+  const [divisao, setDivisao] = useState<string | null>(initial?.divisao ?? null)
+  const [sel, setSel] = useState<string | null>(initial?.sel ?? null)
+  const [todos, setTodos] = useState(false)
+
+  const p = PERIODOS.find((x) => x.id === periodo)!
+  const dias = PERIODO_DIAS[periodo]
+
+  const total = useMemo(() => aparelhos.reduce((s, a) => s + kwhPeriodo(a.diario, dias), 0), [aparelhos, dias])
+  const totalAnt = useMemo(() => aparelhos.reduce((s, a) => s + kwhPeriodo(a.diario, dias, 1), 0), [aparelhos, dias])
+  const agora = aparelhos.reduce((s, a) => s + (a.estado === "sem-sinal" ? 0 : a.agora), 0)
+  const ligados = aparelhos.filter((a) => a.estado === "ligado").length
+  const alertas = useMemo(() => calcAlertas(aparelhos), [aparelhos])
+  const porDivisao = useMemo(() => calcPorDivisao(aparelhos, dias), [aparelhos, dias])
+
+  const lista = useMemo(
+    () =>
+      aparelhos
+        .filter((a) => divisao === null || a.divisao === divisao)
+        .map((a) => ({ a, k: kwhPeriodo(a.diario, dias) }))
+        .sort((x, y) => y.k - x.k),
+    [aparelhos, divisao, dias],
+  )
+  const maxK = Math.max(...lista.map((x) => x.k), 0.001)
+  const somaLista = lista.reduce((s, x) => s + x.k, 0)
+  const atual = sel ? aparelhos.find((a) => a.id === sel) : undefined
+  const roomNome = (id: string) => rooms.find((r) => r.id === id)?.nome ?? id
+
+  return (
+    <div className="app" data-theme={theme}>
+      <div className="head">
+        <h1>Casa · energia</h1>
+        <span className="pill">Dados de exemplo</span>
+        <div className="seg" role="group" aria-label="Período">
+          {PERIODOS.map((x) => (
+            <button key={x.id} aria-pressed={periodo === x.id} onClick={() => setPeriodo(x.id)}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="kpis">
+        <div className="kpi">
+          <div className="lbl">Consumo, {p.texto}</div>
+          <div className="val mono">{kwh(total)}</div>
+          <Delta v={variacao(total, totalAnt)} anterior={p.anterior} />
+        </div>
+        <div className="kpi">
+          <div className="lbl">Custo estimado</div>
+          <div className="val mono">{euro(total * tarifa)}</div>
+          <span className="cmp">tarifa de exemplo, {tarifaFmt(tarifa)} €/kWh</span>
+        </div>
+        <div className="kpi">
+          <div className="lbl">Potência agora</div>
+          <div className="val mono">{watts(agora)}</div>
+          <span className="cmp">
+            {ligados} de {aparelhos.length} aparelhos a funcionar
+          </span>
+        </div>
+      </div>
+
+      {alertas.length > 0 && (
+        <div className="watch">
+          <span className="t">A controlar</span>
+          {alertas.map((al, i) => (
+            <button
+              key={i}
+              onClick={() => {
+                setDivisao(null)
+                setSel(al.id)
+              }}
+            >
+              <span className={`dot ${al.tom}`} />
+              <span>
+                <b>{al.aparelho}</b> {al.texto}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="body">
+        <div>
+          <FloorPlan
+            rooms={rooms}
+            aparelhos={aparelhos}
+            dias={dias}
+            porDivisao={porDivisao}
+            divisao={divisao}
+            selecionado={sel}
+            onRoom={(id) => {
+              setDivisao((d) => (d === id ? null : id))
+              setSel(null)
+            }}
+            onPick={(id) => setSel((s) => (s === id ? null : id))}
+          />
+          <div className="legend">
+            {ESTADOS.map((e) => (
+              <span key={e}>
+                <span className={`dot ${e}`} />
+                {ESTADO_LABEL[e]}
+              </span>
+            ))}
+            <span>Tamanho = consumo no período · cor da divisão = consumo da divisão</span>
+          </div>
+        </div>
+
+        <div className="side">
+          {atual ? (
+            <Detail
+              a={atual}
+              room={rooms.find((r) => r.id === atual.divisao)}
+              dias={dias}
+              periodoLabel={p.texto}
+              tarifa={tarifa}
+              alertas={alertas.filter((x) => x.id === atual.id)}
+              onBack={() => setSel(null)}
+              onToggleAvaria={() => setEstado(atual.id, atual.estado === "avariado" ? "espera" : "avariado")}
+            />
+          ) : (
+            <>
+              <h2>
+                {divisao ? roomNome(divisao) : "Quem gasta mais"}
+                <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>
+                  {p.texto}
+                </span>
+                {divisao && (
+                  <button className="clear" onClick={() => setDivisao(null)}>
+                    Ver a casa toda
+                  </button>
+                )}
+              </h2>
+              <ul className="rank">
+                {(todos || divisao ? lista : lista.slice(0, TOP)).map(({ a, k }) => (
+                  <li key={a.id}>
+                    <button onClick={() => setSel(a.id)}>
+                      <span className={`dot ${a.estado}`} />
+                      <span className="nm">
+                        {a.nome}
+                        {!divisao && <small>{roomNome(a.divisao)}</small>}
+                      </span>
+                      <span className="mono">{kwh(k)}</span>
+                      <span className="bar">
+                        <i style={{ width: `${(k / maxK) * 100}%` }} />
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {!divisao && lista.length > TOP && (
+                <button className="more" onClick={() => setTodos((t) => !t)}>
+                  {todos ? "Mostrar menos" : `Ver todos (${lista.length})`}
+                </button>
+              )}
+              <div className="total">
+                <span>{divisao ? "Total da divisão" : "Soma dos aparelhos"}</span>
+                <span className="mono">{kwh(somaLista)}</span>
+                {!divisao && periodo === "30d" && (
+                  <>
+                    <span className="muted">Última fatura (exemplo)</span>
+                    <span className="mono muted">{kwh(faturaKwh)}</span>
+                    <span className="muted">Sem tomada medida</span>
+                    <span className="mono muted">{kwh(Math.max(0, faturaKwh - somaLista))}</span>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

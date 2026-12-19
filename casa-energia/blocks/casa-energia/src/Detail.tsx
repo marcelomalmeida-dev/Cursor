@@ -1,0 +1,86 @@
+import type { Alerta, Appliance, Room } from "./model"
+import { ESTADO_LABEL, kwhPeriodo } from "./model"
+import { data, euro, kwh, watts } from "./format"
+
+type Props = {
+  a: Appliance
+  room?: Room
+  dias: number
+  periodoLabel: string
+  tarifa: number
+  alertas: Alerta[]
+  onBack: () => void
+  onToggleAvaria: () => void
+}
+
+export function Detail({ a, room, dias, periodoLabel, tarifa, alertas, onBack, onToggleAvaria }: Props) {
+  const k = kwhPeriodo(a.diario, dias)
+  const ult30 = a.diario.slice(-30)
+  const media = ult30.reduce((s, v) => s + v, 0) / ult30.length
+  const max = Math.max(...ult30, 0.001)
+  const bw = 100 / ult30.length
+
+  return (
+    <div className="card">
+      <button className="back" onClick={onBack}>
+        ← Todos os aparelhos
+      </button>
+      <h3>{a.nome}</h3>
+      <div className="sub">
+        <span className={`dot ${a.estado}`} />
+        {ESTADO_LABEL[a.estado]}
+        {room && <span>· {room.nome}</span>}
+      </div>
+
+      <div className="facts">
+        <div>
+          <div className="lbl">Agora</div>
+          <div className="v">{a.estado === "sem-sinal" ? "—" : watts(a.agora)}</div>
+        </div>
+        <div>
+          <div className="lbl">Potência nominal</div>
+          <div className="v">{watts(a.potencia)}</div>
+        </div>
+        <div>
+          <div className="lbl">Consumo, {periodoLabel}</div>
+          <div className="v">{kwh(k)}</div>
+        </div>
+        <div>
+          <div className="lbl">Custo, {periodoLabel}</div>
+          <div className="v">{euro(k * tarifa)}</div>
+        </div>
+        <div>
+          <div className="lbl">Média por dia</div>
+          <div className="v">{kwh(media)}</div>
+        </div>
+        <div>
+          <div className="lbl">Última manutenção</div>
+          <div className="v">{a.ultimaManutencao ? data(a.ultimaManutencao) : "—"}</div>
+        </div>
+      </div>
+
+      <svg className="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Consumo nos últimos 30 dias">
+        {ult30.map((v, i) => {
+          const h = v > 0 ? Math.max(1.5, (v / max) * 40) : 1.5
+          return <rect key={i} className={v > 0 ? "" : "z"} x={i * bw + 0.3} y={40 - h} width={bw - 0.6} height={h} />
+        })}
+      </svg>
+      <div className="spark-lbl">
+        <span>há 30 dias</span>
+        <span>hoje</span>
+      </div>
+
+      {alertas.map((al, i) => (
+        <p key={i} className={`alert ${al.tom}`}>
+          <span className={`dot ${al.tom}`} />
+          {al.texto[0].toUpperCase() + al.texto.slice(1)}
+        </p>
+      ))}
+      {a.nota && <p className="note">{a.nota}</p>}
+
+      <button className="btn" onClick={onToggleAvaria}>
+        {a.estado === "avariado" ? "Marcar como reparado" : "Marcar como avariado"}
+      </button>
+    </div>
+  )
+}
