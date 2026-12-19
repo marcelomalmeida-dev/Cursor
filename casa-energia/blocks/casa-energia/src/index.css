@@ -695,3 +695,9 @@ body {
     margin-left: 0;
   }
 }
+.room-led.avariado {
+  fill: var(--signal);
+}
+.room-led.sem-sinal {
+  fill: var(--heat);
+}

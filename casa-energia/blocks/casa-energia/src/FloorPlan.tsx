@@ -1,5 +1,5 @@
 import type { Appliance, Piso, Room } from "./model"
-import { kwhPeriodo, raio } from "./model"
+import { estadoDivisao, kwhPeriodo, raio } from "./model"
 import { kwh } from "./format"
 
 type Props = {
@@ -53,6 +53,7 @@ export function FloorPlan(props: Props) {
         {rooms.map((r) => {
           const k = porDivisao.get(r.id) ?? 0
           const alpha = Math.round((k / maxRoom) * 28)
+          const estado = estadoDivisao(props.aparelhos, r.id)
           return (
             <g key={r.id} className={`room${divisao === r.id ? " sel" : ""}`} onClick={() => onRoom(r.id)}>
               <rect
@@ -67,6 +68,14 @@ export function FloorPlan(props: Props) {
               <text className="rn" x={r.x + 14} y={r.y + 32}>
                 {r.nome}
               </text>
+              {estado && (
+                <circle
+                  className={`room-led ${estado}`}
+                  cx={r.x + 14 + r.nome.length * 15 + 10}
+                  cy={r.y + 24}
+                  r={3.5}
+                />
+              )}
               {k > 0 && (
                 <text className="rk" x={r.x + 14} y={r.y + 52}>
                   {kwh(k)}
