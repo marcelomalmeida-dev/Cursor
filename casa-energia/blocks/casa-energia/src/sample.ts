@@ -170,9 +170,12 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     // Quarto principal: roupeiro de parede a parede na parede da esquerda, com a TV num nicho
     { tipo: "roupeiro", x: 76, y: 374, rot: 90, len: 4.48, nicho: 0.17 },
     { tipo: "cama", x: 323, y: 357, rot: -90 },
-    // Quarto de banho do andar, como na planta: banheira normal no nicho, encostada à parede poente, móvel de 1,5 m, bidé e sanita
+    // Quarto de banho do andar, como na planta: banheira normal no nicho, encostada à parede poente, base de duche no outro canto do nicho, parede fina e lavatório do outro lado, bidé e sanita
     { tipo: "banheira", x: 476, y: 128, rot: 90, len: 1.55, larg: 0.75 },
-    { tipo: "lavatorio", x: 515, y: 262, len: 1.5 },
+    { tipo: "duche", x: 554, y: 87, len: 0.75 },
+    // Parede fina entre o nicho (banheira + duche) e o resto, com o lavatório do lado de fora
+    { tipo: "murete", x: 515, y: 220, rot: 90, len: 1.56, larg: 0.1 },
+    { tipo: "lavatorio", x: 515, y: 247, len: 1.0 },
     { tipo: "bide", x: 672, y: 350, rot: -90 },
     { tipo: "sanita", x: 670, y: 432, rot: -90 },
     // Escritório: secretária em L no canto, estante baixa

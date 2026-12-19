@@ -464,7 +464,7 @@ export function buildMovel(m: Movel, M: Mats): THREE.Group {
     }
     case "murete": {
       // Murete do duche, à altura das paredes cortadas; len ao longo de Z
-      g.add(box(0.2, 1.1, m.len ?? 1, M.white))
+      g.add(box(m.larg ?? 0.2, 1.1, m.len ?? 1, M.white))
       break
     }
     case "bide": {
@@ -489,9 +489,10 @@ export function buildMovel(m: Movel, M: Mats): THREE.Group {
       break
     }
     case "duche": {
-      g.add(box(0.9, 0.06, 0.9, M.white))
+      const d = m.len ?? 0.9
+      g.add(box(d, 0.06, d, M.white))
       const glass = new THREE.MeshStandardMaterial({ color: "#cfe3ea", transparent: true, opacity: 0.25, roughness: 0.05 })
-      g.add(box(0.9, 1.1, 0.01, glass, 0, 0.06, 0.45))
+      g.add(box(d, 1.1, 0.01, glass, 0, 0.06, d / 2))
       break
     }
   }
