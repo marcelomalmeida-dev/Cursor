@@ -85,7 +85,7 @@ const SPECS: Spec[] = [
   { id: "tv-sala", tipo: "tv", rot: -90, nome: "TV", divisao: "sala", x: 745, y: 705, potencia: 140, kwhDia: 0.42, uso: 0.95, ruido: 0.15, fds: 1.6, estado: "ligado", agora: 96 },
   { id: "ps4", tipo: "consola", rot: 0, nome: "PS4", divisao: "sala", x: 680, y: 645, potencia: 160, kwhDia: 0.35, uso: 0.5, fds: 2, estado: "sem-sinal", agora: 0 },
   // 1.º andar
-  { id: "ac-principal", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto1", x: 235, y: 157, potencia: 1800, kwhDia: 1.2, uso: 0.8, estado: "ligado", agora: 640 },
+  { id: "ac-principal", tipo: "ac", rot: -90, nome: "Ar condicionado", divisao: "quarto1", x: 410, y: 543, potencia: 1800, kwhDia: 1.2, uso: 0.8, estado: "ligado", agora: 640 },
   { id: "tv-principal", tipo: "tv", rot: 90, nome: "TV", divisao: "quarto1", x: 66, y: 330, potencia: 90, kwhDia: 0.25, uso: 0.85, ruido: 0.15, estado: "espera", agora: 0.4 },
   { id: "ac-quarto", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto3", x: 642, y: 634, potencia: 1800, kwhDia: 1.0, uso: 0.7, estado: "espera", agora: 3 },
   { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 500, y: 634, potencia: 1800, kwhDia: 1.1, uso: 0.75, fds: 0.4, estado: "ligado", agora: 520 },
@@ -151,10 +151,11 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     // Despensa: estante de madeira na parede da direita
     { tipo: "estante", x: 555, y: 228, rot: 180, len: 1.5 },
     { tipo: "escada", x: 848, y: 275, len: 2.3, larg: 2.4 },
-    // WC do r/c, como na planta: base de duche e móvel do lavatório a poente, bidé e sanita a nascente
-    { tipo: "duche", x: 480, y: 310 },
+    // WC do r/c: base de duche no canto em frente à porta, a nascente (Marcelo);
+    // o bidé passa para o canto a poente
+    { tipo: "duche", x: 655, y: 310 },
     { tipo: "lavatorio", x: 466, y: 417, rot: 90, len: 0.9 },
-    { tipo: "bide", x: 672, y: 330, rot: -90 },
+    { tipo: "bide", x: 462, y: 310, rot: 90 },
     { tipo: "sanita", x: 670, y: 417, rot: -90 },
     // Sala: lareira, canto da TV com parede escura, sofá em L de costas para a janela (sem mesa)
     { tipo: "lareira", x: 390, y: 643 },
