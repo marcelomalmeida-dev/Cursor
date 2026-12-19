@@ -4,6 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { Appliance, Estado, Piso, Room } from "./model"
 import { estadoDivisao, kwhPeriodo, PISOS } from "./model"
 import { kwh } from "./format"
+import { logoMarca } from "./logos"
 import { buildModel, buildMovel, floorTexture, makeMats, type Movel } from "./models"
 import type { ALPENDRE, Janela, POLIGONO, Porta } from "./sample"
 
@@ -116,6 +117,48 @@ function estadoTexture(estado: Estado, theme: "light" | "dark") {
   t.colorSpace = THREE.SRGBColorSpace
   iconCache.set(key, t)
   return t
+}
+
+type LogoEntry = { tex: THREE.Texture; w: number; h: number; espera: (() => void)[] }
+const logoCache = new Map<string, LogoEntry>()
+const LOGO_W = 0.22
+const LOGO_H = 0.08
+
+// Plano do logótipo: mantém a proporção do ficheiro oficial e cabe numa caixa
+// LOGO_W x LOGO_H sem deformar. Fica escondido até a imagem carregar.
+function logoPlaca(src: string, onReady: () => void) {
+  let e = logoCache.get(src)
+  if (!e) {
+    const entry: LogoEntry = { tex: new THREE.Texture(), w: 0, h: 0, espera: [] }
+    entry.tex = new THREE.TextureLoader().load(src, (t) => {
+      const im = t.image as { width: number; height: number }
+      entry.w = im.width
+      entry.h = im.height
+      for (const f of entry.espera.splice(0)) f()
+    })
+    entry.tex.colorSpace = THREE.SRGBColorSpace
+    logoCache.set(src, entry)
+    e = entry
+  }
+  const placa = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: e.tex, transparent: true, depthWrite: false }),
+  )
+  const entry = e
+  const ajustar = () => {
+    const k = Math.min(LOGO_W / entry.w, LOGO_H / entry.h)
+    placa.scale.set(entry.w * k, entry.h * k, 1)
+    placa.visible = true
+  }
+  if (entry.w) ajustar()
+  else {
+    placa.visible = false
+    entry.espera.push(() => {
+      ajustar()
+      onReady()
+    })
+  }
+  return placa
 }
 
 type Stage = {
@@ -599,6 +642,7 @@ export function House3D(props: Props) {
       const x = toX(a.x)
       const z = toZ(a.y)
       const { group, altura, raio } = buildModel(a.tipo, M)
+      const caixa = new THREE.Box3().setFromObject(group)
       group.position.set(x, y, z)
       group.rotation.y = ((a.rot ?? 0) * Math.PI) / 180
       group.userData = { kind: "aparelho", id: a.id, piso }
@@ -613,6 +657,13 @@ export function House3D(props: Props) {
             })
           }
         })
+      }
+      const src = logoMarca(a.marca, theme)
+      if (src && vista !== "todos") {
+        const placa = logoPlaca(src, () => stage.current === s && s.render())
+        const py = Math.max(Math.min(altura * 0.55, altura - 0.08), caixa.min.y + 0.08)
+        placa.position.set(0, Math.min(py, caixa.max.y - 0.08), caixa.max.z + 0.005)
+        group.add(placa)
       }
       s.estado.add(group)
       s.pickables.push(group)

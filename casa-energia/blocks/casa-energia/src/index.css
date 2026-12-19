@@ -543,6 +543,16 @@ body {
   font-family: var(--mono);
   font-size: 14px;
 }
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logo-marca {
+  height: 16px;
+  width: auto;
+  display: block;
+}
 .facts .wide {
   grid-column: 1 / -1;
 }

@@ -2,6 +2,7 @@ import { useState } from "react"
 import type { Alerta, Appliance, Room } from "./model"
 import { ESTADO_LABEL, kwhPeriodo } from "./model"
 import { data, euro, kwh, watts } from "./format"
+import { logoMarca } from "./logos"
 
 type Props = {
   a: Appliance
@@ -10,6 +11,7 @@ type Props = {
   dias: number
   periodoLabel: string
   tarifa: number
+  theme: "light" | "dark"
   alertas: Alerta[]
   onBack: () => void
   onToggleAvaria: () => void
@@ -26,8 +28,9 @@ function Campo({ label, value, wide }: { label: string; value?: string; wide?: b
   )
 }
 
-export function Detail({ a, room, pisoNome, dias, periodoLabel, tarifa, alertas, onBack, onToggleAvaria }: Props) {
+export function Detail({ a, room, pisoNome, dias, periodoLabel, tarifa, theme, alertas, onBack, onToggleAvaria }: Props) {
   const [aba, setAba] = useState<Aba>("consumo")
+  const logo = logoMarca(a.marca, theme)
   const k = kwhPeriodo(a.diario, dias)
   const ult30 = a.diario.slice(-30)
   const media = ult30.reduce((s, v) => s + v, 0) / ult30.length
@@ -105,7 +108,13 @@ export function Detail({ a, room, pisoNome, dias, periodoLabel, tarifa, alertas,
         </>
       ) : (
         <div className="facts">
-          <Campo label="Marca" value={a.marca} />
+          <div>
+            <div className="lbl">Marca</div>
+            <div className="v marca">
+              {logo && <img className="logo-marca" src={logo} alt="" />}
+              <span>{a.marca?.trim() ? a.marca : "—"}</span>
+            </div>
+          </div>
           <Campo label="Modelo" value={a.modelo} />
           <Campo label="Número de série" value={a.serie} wide />
         </div>
