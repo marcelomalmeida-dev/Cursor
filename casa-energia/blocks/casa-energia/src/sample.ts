@@ -132,7 +132,8 @@ function serie(s: Spec, hoje: Date): number[] {
 /** Mobília de contexto (não é medida), por piso. */
 export const MOBILIA: Record<Piso, Movel[]> = {
   cave: [
-    { tipo: "escada", x: 845, y: 282, len: 2.6, larg: 2.4 },
+    // Planta: um lanço reto encostado à parede nascente, patamar a norte
+    { tipo: "escada", x: 915, y: 300, len: 3.0, larg: 1.0, reto: true },
     { tipo: "estante", x: 200, y: 67, len: 2.4 },
     { tipo: "estante", x: 480, y: 67, len: 2.4 },
     { tipo: "estante", x: 68, y: 400, rot: 90, len: 2.0 },

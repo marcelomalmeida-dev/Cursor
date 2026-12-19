@@ -289,6 +289,8 @@ export type Movel = {
   /** Escada: largura total (os dois lanços) e se há lanço a subir a partir deste piso. */
   larg?: number
   sobe?: boolean
+  /** Escada: um só lanço reto (sobe para -Z), sem parede a meio. */
+  reto?: boolean
 }
 
 export function buildMovel(m: Movel, M: Mats): THREE.Group {
@@ -333,6 +335,15 @@ export function buildMovel(m: Movel, M: Mats): THREE.Group {
       // só como degraus no chão.
       const len = m.len ?? 2.4
       const w = m.larg ?? 2.4
+      if (m.reto) {
+        const n = 14
+        const prof = len / n
+        for (let i = 0; i < n; i++) {
+          const h = ((i + 1) / n) * 1.05
+          g.add(box(w, h, prof, i % 2 ? M.stair : M.stairLight, 0, 0, len / 2 - (i + 0.5) * prof))
+        }
+        break
+      }
       const lw = w / 2 - 0.08
       const n = 12
       const prof = len / n
