@@ -73,8 +73,8 @@ const SPECS: Spec[] = [
   { id: "microondas", nome: "Micro-ondas", divisao: "cozinha", x: 370, y: 340, potencia: 1200, kwhDia: 0.12, uso: 0.95, estado: "espera", agora: 3 },
   { id: "tv-cozinha", nome: "TV", divisao: "cozinha", x: 250, y: 500, potencia: 80, kwhDia: 0.22, uso: 0.9, ruido: 0.15, estado: "espera", agora: 0.5 },
   // Despensa
-  { id: "roupa", nome: "Máquina de lavar roupa", divisao: "despensa", x: 520, y: 150, potencia: 2100, kwhDia: 0.85, uso: 0.45, fds: 1.6, estado: "espera", agora: 0.5 },
-  { id: "secar", nome: "Máquina de secar roupa", divisao: "despensa", x: 630, y: 150, potencia: 2500, kwhDia: 2.2, uso: 0.4, fds: 1.6, estado: "avariado", agora: 0, paradoDias: 6, nota: "Avaria de exemplo." },
+  { id: "roupa", nome: "Máquina de lavar roupa", divisao: "despensa", x: 520, y: 105, potencia: 2100, kwhDia: 0.85, uso: 0.45, fds: 1.6, estado: "espera", agora: 0.5 },
+  { id: "secar", nome: "Máquina de secar roupa", divisao: "despensa", x: 630, y: 205, potencia: 2500, kwhDia: 2.2, uso: 0.4, fds: 1.6, estado: "avariado", agora: 0, paradoDias: 6, nota: "Avaria de exemplo." },
   // Sala
   { id: "ac-sala", nome: "Ar condicionado", divisao: "sala", x: 330, y: 690, potencia: 2600, kwhDia: 2.4, uso: 0.85, fds: 1.5, estado: "espera", agora: 4 },
   { id: "tv-sala", nome: "TV", divisao: "sala", x: 600, y: 700, potencia: 140, kwhDia: 0.42, uso: 0.95, ruido: 0.15, fds: 1.6, estado: "espera", agora: 0.4 },
