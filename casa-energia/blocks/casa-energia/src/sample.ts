@@ -18,7 +18,7 @@ function room(id: string, nome: string, piso: Piso, x1: number, y1: number, x2: 
 export const ROOMS: Room[] = [
   room("arrumos", "Arrumos", "cave", 48, 47, 700, 600),
   room("cave-esc", "Escadas", "cave", 725, 47, 970, 460),
-  room("cave-wc", "WC", "cave", 725, 470, 970, 600),
+  room("cave-wc", "Zona técnica", "cave", 725, 470, 970, 600),
   room("cozinha", "Cozinha e copa", "rc", 48, 47, 425, 598),
   room("despensa", "Despensa", "rc", 432, 47, 700, 250),
   room("rc-wc", "WC", "rc", 432, 260, 700, 470),
@@ -89,7 +89,7 @@ const SPECS: Spec[] = [
   { id: "tv-principal", tipo: "tv", rot: 90, nome: "TV", divisao: "quarto1", x: 66, y: 330, potencia: 90, kwhDia: 0.25, uso: 0.85, ruido: 0.15, estado: "espera", agora: 0.4 },
   { id: "ac-quarto", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto3", x: 642, y: 634, potencia: 1800, kwhDia: 1.0, uso: 0.7, estado: "espera", agora: 3 },
   { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 500, y: 634, potencia: 1800, kwhDia: 1.1, uso: 0.75, fds: 0.4, estado: "ligado", agora: 520 },
-  { id: "bomba-calor", tipo: "bomba-calor", rot: -90, nome: "Bomba de calor", divisao: "cave-wc", x: 930, y: 522, potencia: 500, kwhDia: 1.9, uso: 1, ruido: 0.08, estado: "ligado", agora: 380 },
+  { id: "bomba-calor", tipo: "bomba-calor", rot: -90, nome: "Bomba de calor (AQS)", divisao: "cave-wc", x: 930, y: 522, potencia: 500, kwhDia: 1.9, uso: 1, ruido: 0.08, estado: "ligado", agora: 380 },
   { id: "bomba-agua", tipo: "bomba-agua", rot: 180, nome: "Bomba de água", divisao: "cave-wc", x: 845, y: 572, potencia: 750, kwhDia: 0.3, uso: 1, ruido: 0.1, estado: "espera", agora: 2 },
   { id: "monitor", tipo: "monitor", rot: 90, nome: "Monitor", divisao: "quarto2", x: 195, y: 985, potencia: 30, kwhDia: 0.18, uso: 0.7, fds: 0.3, ruido: 0.15, estado: "ligado", agora: 22 },
   { id: "frigo-escritorio", tipo: "frigobar", rot: -90, nome: "Frigorífico", divisao: "quarto2", x: 540, y: 1005, potencia: 70, kwhDia: 0.55, uso: 1, ruido: 0.08, estado: "ligado", agora: 48 },
