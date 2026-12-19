@@ -98,7 +98,18 @@ export function App({ theme, storageKey, initial }: Props) {
   return (
     <div className="app" data-theme={theme}>
       <div className="head">
-        <h1>Casa · energia</h1>
+        <div className="brand">
+          <svg className="mark" width="22" height="22" viewBox="10 70 432 372" aria-hidden="true">
+            <g fill="var(--bright)">
+              <rect x="36" y="132" width="328" height="24" />
+              <rect x="116" y="244" width="252" height="24" />
+              <rect x="20" y="356" width="344" height="24" />
+              <rect x="388" y="80" width="24" height="352" />
+            </g>
+            <rect x="368" y="224" width="64" height="64" fill="var(--signal)" />
+          </svg>
+          <h1>Casa · energia</h1>
+        </div>
         <div className="seg" role="group" aria-label="Período">
           {PERIODOS.map((x) => (
             <button key={x.id} aria-pressed={periodo === x.id} onClick={() => setPeriodo(x.id)}>

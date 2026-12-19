@@ -43,15 +43,13 @@ type Props = {
 }
 
 const PALETTE = {
-  light: { wall: "#f7f5f1", cap: "#8f887d", outer: "#efebe4", slab: "#d8d2c8", heat: "#257de0", sel: "#252320" },
-  dark: { wall: "#5c5853", cap: "#2a2826", outer: "#55514c", slab: "#2f2d2a", heat: "#338ced", sel: "#f2efe9" },
+  light: { wall: "#f6f4f1", cap: "#8b857b", outer: "#eceae6", slab: "#d3cec6", heat: "#3b5b76", sel: "#e54400" },
+  dark: { wall: "#21211f", cap: "#6f6a62", outer: "#1b1b19", slab: "#2e2e2b", heat: "#7fa1be", sel: "#ff5514" },
 }
 
-const ESTADO_COR: Record<Estado, string> = {
-  ligado: "#22c55e",
-  espera: "#9a958c",
-  "sem-sinal": "#f2a600",
-  avariado: "#ef4444",
+const ESTADO_COR: Record<"light" | "dark", Record<Estado, string>> = {
+  light: { ligado: "#2e6f52", espera: "#a8a298", "sem-sinal": "#3b5b76", avariado: "#e54400" },
+  dark: { ligado: "#5cb085", espera: "#65625a", "sem-sinal": "#7fa1be", avariado: "#ff5514" },
 }
 
 const toX = (u: number) => (u - CX) / U
@@ -75,25 +73,27 @@ function haloTexture() {
 }
 
 // Ícone de estado: um botão redondo com o símbolo de ligar. Ligado = cheio a
-// verde; em espera = contorno cinzento; sem sinal = âmbar com "?"; avariado =
-// vermelho com "!".
+// verde industrial; em espera = contorno; sem sinal = aço com "?"; avariado =
+// laranja de sinal com "!".
 const iconCache = new Map<string, THREE.CanvasTexture>()
-function estadoTexture(estado: Estado) {
-  const hit = iconCache.get(estado)
+function estadoTexture(estado: Estado, theme: "light" | "dark") {
+  const key = `${theme}:${estado}`
+  const hit = iconCache.get(key)
   if (hit) return hit
   const c = document.createElement("canvas")
   c.width = c.height = 128
   const ctx = c.getContext("2d")!
-  const cor = ESTADO_COR[estado]
+  const cor = ESTADO_COR[theme][estado]
   const cheio = estado !== "espera"
+  const papel = theme === "dark" ? "#21211f" : "#f6f4f1"
   ctx.beginPath()
   ctx.arc(64, 64, 54, 0, Math.PI * 2)
-  ctx.fillStyle = cheio ? cor : "#ffffff"
+  ctx.fillStyle = cheio ? cor : papel
   ctx.fill()
   ctx.lineWidth = 8
-  ctx.strokeStyle = cheio ? "rgba(255,255,255,0.95)" : cor
+  ctx.strokeStyle = cheio ? "rgba(246,244,241,0.95)" : cor
   ctx.stroke()
-  const fg = cheio ? "#ffffff" : cor
+  const fg = cheio ? "#f6f4f1" : cor
   ctx.strokeStyle = fg
   ctx.fillStyle = fg
   ctx.lineCap = "round"
@@ -114,7 +114,7 @@ function estadoTexture(estado: Estado) {
   }
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
-  iconCache.set(estado, t)
+  iconCache.set(key, t)
   return t
 }
 
@@ -561,7 +561,7 @@ export function House3D(props: Props) {
       s.pickables.push(group)
 
       const dim = divisao !== null && a.divisao !== divisao
-      const cor = new THREE.Color(ESTADO_COR[a.estado])
+      const cor = new THREE.Color(ESTADO_COR[theme][a.estado])
       if (a.estado !== "espera" && !dim) {
         const d = new THREE.Mesh(
           new THREE.PlaneGeometry(raio * 2.6, raio * 2.6),
@@ -579,7 +579,7 @@ export function House3D(props: Props) {
       }
       const led = new THREE.Sprite(
         new THREE.SpriteMaterial({
-          map: estadoTexture(a.estado),
+          map: estadoTexture(a.estado, theme),
           transparent: true,
           opacity: dim ? 0.3 : 1,
           depthTest: false,
