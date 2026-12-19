@@ -237,7 +237,8 @@ export function App({ theme, storageKey, initial }: Props) {
                 {ESTADO_LABEL[e]}
               </span>
             ))}
-            <span>{modo === "3d" ? "Ícone = ligado, em espera, sem sinal ou avariado" : "Tamanho = consumo no período"} · cor da divisão = consumo da divisão</span>
+            <span>{modo === "3d" ? "Cor da divisão = consumo" : "Tamanho = consumo no período · cor da divisão = consumo"}</span>
+            {modo === "3d" && <span className="hint">Arrasta para rodar · roda para zoom</span>}
           </div>
         </div>
 

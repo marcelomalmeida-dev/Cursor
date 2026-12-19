@@ -221,19 +221,40 @@ body {
   .body {
     grid-template-columns: minmax(0, 1fr);
   }
-  .kpis {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .app {
     padding: 16px;
   }
 }
 
+/* A planta cabe sempre no mesmo quadro que a maquete 3D */
+.plan {
+  height: 600px;
+  border-radius: 10px;
+  background: var(--raise);
+  padding: 12px;
+  box-sizing: border-box;
+}
 .plan svg {
   width: 100%;
-  height: auto;
-  max-width: 720px;
+  height: 100%;
   display: block;
+}
+@media (max-width: 520px) {
+  .kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .kpi .val {
+    font-size: 19px;
+  }
+  .kpi .lbl {
+    font-size: 10px;
+  }
+  .h3d,
+  .plan {
+    height: 460px;
+  }
 }
 .plan .outline {
   fill: none;
@@ -279,14 +300,14 @@ body {
 }
 .room .rn {
   font-family: var(--sans);
-  font-size: 22px;
+  font-size: 28px;
   font-weight: 600;
   fill: var(--muted);
   pointer-events: none;
 }
 .room .rk {
   font-family: var(--mono);
-  font-size: 18px;
+  font-size: 22px;
   fill: var(--faint);
   pointer-events: none;
 }
@@ -323,7 +344,7 @@ body {
 }
 .mk text {
   font-family: var(--sans);
-  font-size: 18px;
+  font-size: 22px;
   fill: var(--text);
   pointer-events: none;
   paint-order: stroke;
@@ -570,6 +591,10 @@ body {
 }
 .l3.room {
   transform-origin: left;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  border-radius: 4px;
+  padding: 1px 6px;
+  text-shadow: none;
 }
 .l3.room b {
   font-weight: 600;
@@ -597,13 +622,9 @@ body {
 .l3.ap.sel b {
   font-weight: 700;
 }
-.h3d-hint {
-  position: absolute;
-  right: 12px;
-  bottom: 10px;
-  font-size: 11px;
+.legend .hint {
+  margin-left: auto;
   color: var(--faint);
-  pointer-events: none;
 }
 .view-bar {
   display: flex;

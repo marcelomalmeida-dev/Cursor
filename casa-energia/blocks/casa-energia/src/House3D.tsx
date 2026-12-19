@@ -534,6 +534,7 @@ export function House3D(props: Props) {
     }
 
     const halo = haloTexture()
+    const iconesPostos: THREE.Vector3[] = []
     for (const a of aparelhos) {
       const piso = roomPiso.get(a.divisao)
       if (!piso || !pisos.includes(piso) || !a.tipo) continue
@@ -585,9 +586,16 @@ export function House3D(props: Props) {
           sizeAttenuation: false,
         }),
       )
-      led.scale.set(0.026, 0.026, 1)
-      led.renderOrder = 10
-      led.position.set(x, y + altura + 0.18, z)
+      // Exceções em grande; o normal fica discreto para não encher a maquete
+      const base = a.estado === "avariado" || a.estado === "sem-sinal" ? 0.028 : a.estado === "ligado" ? 0.02 : 0.017
+      const sc = base * (vista === "todos" ? 0.85 : 1)
+      led.scale.set(sc, sc, 1)
+      led.renderOrder = a.estado === "avariado" || a.estado === "sem-sinal" ? 12 : 10
+      // Aparelhos no mesmo sítio (placa + exaustor, forno + micro-ondas): empilhar os ícones
+      let ly = y + altura + 0.18
+      while (iconesPostos.some((q) => Math.hypot(q.x - x, q.z - z) < 0.4 && Math.abs(q.y - ly) < 0.32)) ly += 0.32
+      iconesPostos.push(new THREE.Vector3(x, ly, z))
+      led.position.set(x, ly, z)
       led.userData = { kind: "aparelho", id: a.id, piso }
       s.group.add(led)
       s.pickables.push(led)
@@ -601,7 +609,7 @@ export function House3D(props: Props) {
         ring.position.set(x, y + 0.015, z)
         s.group.add(ring)
       }
-      addLabel(a.nome, kwh(kwhPeriodo(a.diario, dias)), new THREE.Vector3(x, y + altura + 0.38, z), "ap", a.id)
+      addLabel(a.nome, kwh(kwhPeriodo(a.diario, dias)), new THREE.Vector3(x, ly + 0.2, z), "ap", a.id)
     }
 
     if (s.lastVista !== vista) {
@@ -649,7 +657,6 @@ export function House3D(props: Props) {
     <div className="h3d">
       <div ref={hostRef} className="h3d-canvas" />
       <div ref={labelsRef} className="h3d-labels" />
-      <div className="h3d-hint">Arrasta para rodar · roda do rato para zoom · passa o rato por um aparelho</div>
     </div>
   )
 }

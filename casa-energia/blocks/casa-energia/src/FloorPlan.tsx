@@ -29,6 +29,18 @@ export function FloorPlan(props: Props) {
   const aparelhos = props.aparelhos.filter((a) => noPiso.has(a.divisao))
   const consumos = aparelhos.map((a) => kwhPeriodo(a.diario, dias))
   const maxRoom = Math.max(...[...porDivisao.values()], 0.001)
+  // Aparelhos no mesmo sítio (placa + exaustor, forno + micro-ondas) ficam lado a lado,
+  // com os nomes alternados por cima e por baixo para não se sobreporem.
+  const grupos = new Map<string, string[]>()
+  for (const a of aparelhos) {
+    const k = `${Math.round(a.x / 30)},${Math.round(a.y / 30)}`
+    grupos.set(k, [...(grupos.get(k) ?? []), a.id])
+  }
+  const desvio = (a: Appliance) => {
+    const g = grupos.get(`${Math.round(a.x / 30)},${Math.round(a.y / 30)}`)!
+    const i = g.indexOf(a.id)
+    return { dx: (i - (g.length - 1) / 2) * 40, cima: g.length > 1 && i % 2 === 1 }
+  }
 
   return (
     <div className="plan">
@@ -52,11 +64,11 @@ export function FloorPlan(props: Props) {
               >
                 <title>{`${r.nome}: ${kwh(k)}`}</title>
               </rect>
-              <text className="rn" x={r.x + 14} y={r.y + 26}>
+              <text className="rn" x={r.x + 14} y={r.y + 32}>
                 {r.nome}
               </text>
               {k > 0 && (
-                <text className="rk" x={r.x + 14} y={r.y + 44}>
+                <text className="rk" x={r.x + 14} y={r.y + 52}>
                   {kwh(k)}
                 </text>
               )}
@@ -65,8 +77,10 @@ export function FloorPlan(props: Props) {
         })}
         {aparelhos.map((a, i) => {
           const r = raio(consumos[i], max)
-          const below = a.y < contorno.y + contorno.h - 90
-          const anchor = a.x > W - 70 ? "end" : a.x < 70 ? "start" : "middle"
+          const { dx, cima } = desvio(a)
+          const cx = a.x + dx
+          const below = !cima && a.y < contorno.y + contorno.h - 90
+          const anchor = a.x > W - 70 ? "end" : a.x < 110 ? "start" : "middle"
           const dim = divisao !== null && a.divisao !== divisao
           return (
             <g
@@ -79,9 +93,9 @@ export function FloorPlan(props: Props) {
               role="button"
               aria-label={a.nome}
             >
-              <circle className="ring" cx={a.x} cy={a.y} r={r + 5} />
-              <circle className="f" cx={a.x} cy={a.y} r={r} />
-              <text x={a.x} y={below ? a.y + r + 15 : a.y - r - 7} textAnchor={anchor}>
+              <circle className="ring" cx={cx} cy={a.y} r={r + 5} />
+              <circle className="f" cx={cx} cy={a.y} r={r} />
+              <text x={cx} y={below ? a.y + r + 15 : a.y - r - 7} textAnchor={anchor}>
                 {a.nome}
               </text>
             </g>
