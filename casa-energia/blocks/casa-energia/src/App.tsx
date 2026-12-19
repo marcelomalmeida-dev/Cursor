@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import { FloorPlan } from "./FloorPlan"
+import { House3D, type Vista } from "./House3D"
 import { Detail } from "./Detail"
 import { euro, kwh, pct, watts } from "./format"
 import {
@@ -41,7 +42,7 @@ type Props = {
   theme: "light" | "dark"
   storageKey: string
   /** Estado inicial, usado pela pré-visualização. */
-  initial?: { periodo?: Periodo; sel?: string; divisao?: string; piso?: Piso }
+  initial?: { periodo?: Periodo; sel?: string; divisao?: string; piso?: Piso; vista?: Vista; modo?: "3d" | "planta" }
 }
 
 export function App({ theme, storageKey, initial }: Props) {
@@ -54,7 +55,14 @@ export function App({ theme, storageKey, initial }: Props) {
   const [piso, setPiso] = useState<Piso>(
     initial?.piso ?? (initial?.divisao ? pisoDe(initial.divisao) : initial?.sel ? pisoDe(aparelhos.find((a) => a.id === initial.sel)?.divisao ?? "") : "rc"),
   )
-  /** Seleciona um aparelho e mostra o piso dele. */
+  const [modo, setModo] = useState<"3d" | "planta">(initial?.modo ?? "3d")
+  const [todosPisos, setTodosPisos] = useState(initial?.vista === "todos" || (!initial?.piso && !initial?.sel && !initial?.divisao))
+  const vista: Vista = modo === "3d" && todosPisos ? "todos" : piso
+  const verPiso = (p: Piso) => {
+    setPiso(p)
+    setTodosPisos(false)
+  }
+  /** Seleciona um aparelho e mostra o piso dele (na casa toda, fica na casa toda). */
   const pick = (id: string | null) => {
     setSel(id)
     const a = id ? aparelhos.find((x) => x.id === id) : undefined
@@ -143,37 +151,79 @@ export function App({ theme, storageKey, initial }: Props) {
 
       <div className="body">
         <div>
-          <div className="pisos" role="group" aria-label="Piso">
-            {PISOS.map((x) => (
-              <button
-                key={x.id}
-                aria-pressed={piso === x.id}
-                onClick={() => {
-                  setPiso(x.id)
-                  setDivisao(null)
-                  setSel(null)
-                }}
-              >
-                {x.nome}
-                <span className="mono">{kwh(kwhPiso(x.id))}</span>
+          <div className="view-bar">
+            <div className="pisos" role="group" aria-label="Piso">
+              {modo === "3d" && (
+                <button
+                  aria-pressed={vista === "todos"}
+                  onClick={() => {
+                    setTodosPisos(true)
+                    setDivisao(null)
+                  }}
+                >
+                  Casa toda
+                  <span className="mono">{kwh(total)}</span>
+                </button>
+              )}
+              {PISOS.map((x) => (
+                <button
+                  key={x.id}
+                  aria-pressed={vista === x.id}
+                  onClick={() => {
+                    verPiso(x.id)
+                    setDivisao(null)
+                    setSel(null)
+                  }}
+                >
+                  {x.nome}
+                  <span className="mono">{kwh(kwhPiso(x.id))}</span>
+                </button>
+              ))}
+            </div>
+            <div className="seg" role="group" aria-label="Vista">
+              <button aria-pressed={modo === "3d"} onClick={() => setModo("3d")}>
+                3D
               </button>
-            ))}
+              <button aria-pressed={modo === "planta"} onClick={() => setModo("planta")}>
+                Planta
+              </button>
+            </div>
           </div>
-          <FloorPlan
-            piso={piso}
-            contorno={CONTORNO[piso]}
-            rooms={rooms}
-            aparelhos={aparelhos}
-            dias={dias}
-            porDivisao={porDivisao}
-            divisao={divisao}
-            selecionado={sel}
-            onRoom={(id) => {
-              setDivisao((d) => (d === id ? null : id))
-              setSel(null)
-            }}
-            onPick={(id) => pick(sel === id ? null : id)}
-          />
+          {modo === "3d" ? (
+            <House3D
+              vista={vista}
+              theme={theme}
+              rooms={rooms}
+              contorno={CONTORNO}
+              aparelhos={aparelhos}
+              dias={dias}
+              porDivisao={porDivisao}
+              divisao={divisao}
+              selecionado={sel}
+              onRoom={(id) => {
+                setDivisao((d) => (d === id ? null : id))
+                setSel(null)
+              }}
+              onPick={(id) => pick(sel === id ? null : id)}
+              onPiso={verPiso}
+            />
+          ) : (
+            <FloorPlan
+              piso={piso}
+              contorno={CONTORNO[piso]}
+              rooms={rooms}
+              aparelhos={aparelhos}
+              dias={dias}
+              porDivisao={porDivisao}
+              divisao={divisao}
+              selecionado={sel}
+              onRoom={(id) => {
+                setDivisao((d) => (d === id ? null : id))
+                setSel(null)
+              }}
+              onPick={(id) => pick(sel === id ? null : id)}
+            />
+          )}
           <div className="legend">
             {ESTADOS.map((e) => (
               <span key={e}>

@@ -527,3 +527,85 @@ body {
 .btn:hover {
   background: var(--raise);
 }
+
+/* Maquete 3D */
+.h3d {
+  position: relative;
+  height: 600px;
+  border-radius: 10px;
+  background: var(--raise);
+  overflow: hidden;
+}
+.h3d-canvas {
+  position: absolute;
+  inset: 0;
+}
+.h3d-canvas canvas {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.h3d-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.l3 {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--text);
+  text-shadow: 0 0 3px var(--raise), 0 0 3px var(--raise), 0 0 2px var(--raise);
+}
+.l3 b {
+  font-weight: 500;
+}
+.l3 span {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--faint);
+}
+.l3.room {
+  transform-origin: left;
+}
+.l3.room b {
+  font-weight: 600;
+  color: var(--muted);
+}
+.l3.floor {
+  font-size: 13px;
+  transform-origin: right;
+}
+.l3.floor b {
+  font-family: var(--display);
+  font-weight: 600;
+}
+.l3.ap.dim {
+  opacity: 0.3;
+}
+.l3.ap.sel b {
+  font-weight: 700;
+}
+.h3d-hint {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  font-size: 11px;
+  color: var(--faint);
+  pointer-events: none;
+}
+.view-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.view-bar .pisos {
+  margin: 0;
+}
+.view-bar .seg {
+  margin-left: auto;
+}

@@ -1,9 +1,10 @@
-// Dados de exemplo. Aparelhos e valores típicos (ainda não são os da casa), gerados de forma
+// Dados de exemplo. Os aparelhos são os da casa (lista do Marcelo, 19 dez 2026);
+// os consumos e estados são valores típicos, gerados de forma
 // determinística (a mesma casa em cada abertura). Substituir por leituras reais.
 import type { Appliance, Estado, Piso, Room } from "./model"
 
 export const TARIFA_EXEMPLO = 0.1658 // €/kWh, simples, valor de exemplo
-export const FATURA_EXEMPLO_KWH = 352 // último mês, valor de exemplo
+export const FATURA_EXEMPLO_KWH = 410 // último mês, valor de exemplo
 export const DIAS_SERIE = 60
 
 // Planta traçada a partir das plantas do projeto (escala 1/100, ~98 unidades
@@ -23,12 +24,12 @@ export const ROOMS: Room[] = [
   room("rc-circ", "Circulação", "rc", 432, 480, 970, 610),
   room("sala", "Sala", "rc", 175, 620, 765, 1045),
   room("hall", "Hall", "rc", 780, 620, 970, 1045),
-  room("quarto1", "Quarto 1", "andar", 46, 47, 421, 598),
+  room("quarto1", "Quarto principal", "andar", 46, 47, 421, 598),
   room("banho", "Quarto de banho", "andar", 436, 47, 699, 465),
   room("andar-esc", "Escadas", "andar", 724, 47, 967, 465),
   room("andar-circ", "Circulação", "andar", 429, 480, 967, 607),
-  room("quarto2", "Quarto 2", "andar", 174, 622, 564, 1042),
-  room("quarto3", "Quarto 3", "andar", 579, 622, 967, 1042),
+  room("quarto2", "Quarto", "andar", 174, 622, 564, 1042),
+  room("quarto3", "Escritório", "andar", 579, 622, 967, 1042),
 ]
 
 /** Contorno exterior de cada piso (a cave só ocupa a parte de trás). */
@@ -64,31 +65,26 @@ type Spec = {
 }
 
 const SPECS: Spec[] = [
-  // Cave
-  { id: "termo", nome: "Termoacumulador", divisao: "arrumos", x: 610, y: 130, potencia: 2000, kwhDia: 3.1, uso: 1, fds: 1.2, estado: "ligado", agora: 2000, ultimaManutencao: "2024-11-02", nota: "Ânodo por verificar." },
-  { id: "arca", nome: "Arca congeladora", divisao: "arrumos", x: 180, y: 140, potencia: 120, kwhDia: 0.8, uso: 1, ruido: 0.08, estado: "ligado", agora: 85 },
   // Cozinha e copa
-  { id: "placa", nome: "Placa de indução", divisao: "cozinha", x: 110, y: 170, potencia: 7200, kwhDia: 1.3, uso: 0.9, fds: 1.4, estado: "espera", agora: 2 },
+  { id: "placa", nome: "Placa", divisao: "cozinha", x: 110, y: 170, potencia: 7200, kwhDia: 1.3, uso: 0.9, fds: 1.4, estado: "espera", agora: 2 },
   { id: "loica", nome: "Máquina da loiça", divisao: "cozinha", x: 250, y: 150, potencia: 1900, kwhDia: 0.95, uso: 0.75, estado: "ligado", agora: 1840 },
-  { id: "frigorifico", nome: "Frigorífico", divisao: "cozinha", x: 370, y: 160, potencia: 150, kwhDia: 1.05, uso: 1, ruido: 0.08, estado: "ligado", agora: 96, subida: 1.55, ultimaManutencao: "2025-03-10", nota: "Vedante da porta com 9 anos." },
-  { id: "forno", nome: "Forno", divisao: "cozinha", x: 110, y: 330, potencia: 3400, kwhDia: 1.1, uso: 0.35, fds: 1.8, estado: "espera", agora: 1 },
-  { id: "microondas", nome: "Micro-ondas", divisao: "cozinha", x: 350, y: 420, potencia: 1200, kwhDia: 0.12, uso: 0.95, estado: "espera", agora: 3 },
+  { id: "frigorifico", nome: "Frigorífico", divisao: "cozinha", x: 370, y: 160, potencia: 150, kwhDia: 1.05, uso: 1, ruido: 0.08, estado: "ligado", agora: 96, subida: 1.55, nota: "Bosch." },
+  { id: "forno", nome: "Forno", divisao: "cozinha", x: 110, y: 340, potencia: 3400, kwhDia: 1.1, uso: 0.35, fds: 1.8, estado: "espera", agora: 1 },
+  { id: "microondas", nome: "Micro-ondas", divisao: "cozinha", x: 370, y: 340, potencia: 1200, kwhDia: 0.12, uso: 0.95, estado: "espera", agora: 3 },
+  { id: "tv-cozinha", nome: "TV", divisao: "cozinha", x: 250, y: 500, potencia: 80, kwhDia: 0.22, uso: 0.9, ruido: 0.15, estado: "espera", agora: 0.5 },
   // Despensa
-  { id: "roupa", nome: "Máquina de lavar roupa", divisao: "despensa", x: 566, y: 105, potencia: 2100, kwhDia: 0.85, uso: 0.45, fds: 1.6, estado: "espera", agora: 0.5 },
-  { id: "secar", nome: "Máquina de secar", divisao: "despensa", x: 566, y: 185, potencia: 2500, kwhDia: 2.2, uso: 0.4, fds: 1.6, estado: "avariado", agora: 0, paradoDias: 6, nota: "Não aquece. Técnico marcado." },
-  // Sala e hall
-  { id: "ac-sala", nome: "Ar condicionado", divisao: "sala", x: 330, y: 690, potencia: 2600, kwhDia: 2.4, uso: 0.85, fds: 1.5, estado: "espera", agora: 4, ultimaManutencao: "2026-05-20" },
-  { id: "tv", nome: "Televisão", divisao: "sala", x: 600, y: 700, potencia: 140, kwhDia: 0.42, uso: 0.95, ruido: 0.15, fds: 1.6, estado: "espera", agora: 0.4 },
-  { id: "router", nome: "Router e box", divisao: "hall", x: 875, y: 760, potencia: 25, kwhDia: 0.38, uso: 1, estado: "ligado", agora: 17 },
+  { id: "roupa", nome: "Máquina de lavar roupa", divisao: "despensa", x: 520, y: 150, potencia: 2100, kwhDia: 0.85, uso: 0.45, fds: 1.6, estado: "espera", agora: 0.5 },
+  { id: "secar", nome: "Máquina de secar roupa", divisao: "despensa", x: 630, y: 150, potencia: 2500, kwhDia: 2.2, uso: 0.4, fds: 1.6, estado: "avariado", agora: 0, paradoDias: 6, nota: "Avaria de exemplo." },
+  // Sala
+  { id: "ac-sala", nome: "Ar condicionado", divisao: "sala", x: 330, y: 690, potencia: 2600, kwhDia: 2.4, uso: 0.85, fds: 1.5, estado: "espera", agora: 4 },
+  { id: "tv-sala", nome: "TV", divisao: "sala", x: 600, y: 700, potencia: 140, kwhDia: 0.42, uso: 0.95, ruido: 0.15, fds: 1.6, estado: "espera", agora: 0.4 },
+  { id: "ps4", nome: "PS4", divisao: "sala", x: 600, y: 900, potencia: 160, kwhDia: 0.35, uso: 0.5, fds: 2, estado: "sem-sinal", agora: 0 },
   // 1.º andar
-  { id: "ac-quarto", nome: "Ar condicionado", divisao: "quarto1", x: 235, y: 200, potencia: 1800, kwhDia: 1.2, uso: 0.8, estado: "espera", agora: 3, ultimaManutencao: "2026-05-20" },
-  { id: "toalheiro", nome: "Toalheiro elétrico", divisao: "banho", x: 600, y: 300, potencia: 300, kwhDia: 0.6, uso: 0.9, estado: "ligado", agora: 290 },
-  { id: "secador", nome: "Secador de cabelo", divisao: "banho", x: 520, y: 170, potencia: 2000, kwhDia: 0.1, uso: 0.6, estado: "espera", agora: 0 },
-  { id: "aquecedor", nome: "Aquecedor a óleo", divisao: "quarto2", x: 370, y: 760, potencia: 1500, kwhDia: 1.6, uso: 0.9, estado: "ligado", agora: 1500 },
-  { id: "presenca", nome: "Luz de presença", divisao: "quarto2", x: 260, y: 940, potencia: 3, kwhDia: 0.03, uso: 1, estado: "ligado", agora: 3 },
-  { id: "pc", nome: "Computador", divisao: "quarto3", x: 690, y: 760, potencia: 450, kwhDia: 0.95, uso: 0.75, fds: 0.3, estado: "ligado", agora: 112 },
-  { id: "monitor", nome: "Monitor", divisao: "quarto3", x: 830, y: 760, potencia: 60, kwhDia: 0.3, uso: 0.75, fds: 0.3, estado: "ligado", agora: 38 },
-  { id: "impressora", nome: "Impressora", divisao: "quarto3", x: 830, y: 940, potencia: 30, kwhDia: 0.03, uso: 0.3, estado: "sem-sinal", agora: 0 },
+  { id: "ac-principal", nome: "Ar condicionado", divisao: "quarto1", x: 235, y: 220, potencia: 1800, kwhDia: 1.2, uso: 0.8, estado: "ligado", agora: 640 },
+  { id: "tv-principal", nome: "TV", divisao: "quarto1", x: 235, y: 470, potencia: 90, kwhDia: 0.25, uso: 0.85, ruido: 0.15, estado: "espera", agora: 0.4 },
+  { id: "ac-quarto", nome: "Ar condicionado", divisao: "quarto2", x: 370, y: 760, potencia: 1800, kwhDia: 1.0, uso: 0.7, estado: "espera", agora: 3 },
+  { id: "ac-escritorio", nome: "Ar condicionado", divisao: "quarto3", x: 700, y: 740, potencia: 1800, kwhDia: 1.1, uso: 0.75, fds: 0.4, estado: "ligado", agora: 520 },
+  { id: "frigo-escritorio", nome: "Frigorífico", divisao: "quarto3", x: 860, y: 940, potencia: 70, kwhDia: 0.55, uso: 1, ruido: 0.08, estado: "ligado", agora: 48 },
 ]
 
 function hash(s: string): number {

@@ -12,6 +12,8 @@ const initial = {
   sel: q.get("sel") ?? undefined,
   divisao: q.get("divisao") ?? undefined,
   piso: (q.get("piso") as Piso | null) ?? undefined,
+  vista: q.get("vista") === "todos" ? ("todos" as const) : undefined,
+  modo: q.get("modo") === "planta" ? ("planta" as const) : undefined,
 }
 document.body.style.background = theme === "dark" ? "#191919" : "#ffffff"
 ReactDOM.createRoot(document.getElementById("root")!).render(<App theme={theme} storageKey="preview" initial={initial} />)

@@ -48,7 +48,7 @@ test("dados de exemplo: só os alertas pensados, em qualquer dia da semana", () 
   for (let d = 0; d < 7; d++) {
     const hoje = new Date(2026, 11, 14 + d, 12)
     const ids = alertas(sampleAppliances(hoje)).map((a) => a.id).sort()
-    assert.deepEqual(ids, ["frigorifico", "impressora", "secar"], hoje.toDateString())
+    assert.deepEqual(ids, ["frigorifico", "ps4", "secar"], hoje.toDateString())
   }
 })
 
