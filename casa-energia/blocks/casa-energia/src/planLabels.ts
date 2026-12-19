@@ -15,6 +15,7 @@ type Caixa = { left: number; right: number; top: number; bottom: number }
 const LED_PX = 7
 const FOLGA_LED_PX = 6
 const MARGEM = 2
+const BORDA = 4
 
 /** Raio e centro do LED da divisão na planta: 7 px no ecrã, logo a seguir ao nome. */
 export function ledPlanta(input: { x: number; larguraNome: number; escala: number }) {
@@ -40,6 +41,10 @@ function cruzaCirculo(c: Caixa, m: { x: number; y: number; r: number }) {
   const px = Math.min(Math.max(m.x, c.left), c.right)
   const py = Math.min(Math.max(m.y, c.top), c.bottom)
   return (px - m.x) ** 2 + (py - m.y) ** 2 < m.r ** 2
+}
+
+function distancia(c: Caixa, p: { x: number; y: number }) {
+  return Math.hypot(p.x - Math.min(Math.max(p.x, c.left), c.right), p.y - Math.min(Math.max(p.y, c.top), c.bottom))
 }
 
 function cruzaCaixa(a: Caixa, b: Caixa) {
@@ -96,15 +101,12 @@ export function nomesPlanta(input: {
     const cx = centroX(a)
     const cima = g.length > 1 && i % 2 === 1
     const anchor: NomePlanta["anchor"] = a.x > input.viewW - 70 ? "end" : a.x < 110 ? "start" : "middle"
-    const room = rooms.get(a.divisao)
     const zona = zonaDe(a)
     const w = largura(a.nome, tam)
 
     const abaixo = a.y + a.r + 15
     const acima = a.y - a.r - 7
-    const fundo = room ? room.y + room.h - 8 : abaixo
     const linhas = [cima ? acima : abaixo, cima ? abaixo : acima]
-    const fora = [abaixo + 8, abaixo + 16, abaixo + 26, acima - 26, abaixo + 52, abaixo + 78, fundo, fundo - 28, fundo - 56]
     const lado = a.y + 7
 
     // Se o nome saía da divisão, desliza para dentro dela.
@@ -120,7 +122,6 @@ export function nomesPlanta(input: {
       ...linhas.map((y) => novo(cx, y, anchor)),
       novo(cx + a.r + 10, lado, "start"),
       novo(cx - a.r - 10, lado, "end"),
-      ...fora.map((y) => novo(cx, y, anchor)),
     ]
 
     // Procura geral: qualquer linha da divisão, o mais perto possível do marcador.
@@ -137,14 +138,23 @@ export function nomesPlanta(input: {
         livres.push(novo(x, y, an))
       }
     }
-    livres.sort((p, q) => Math.hypot(p.x - cx, p.y - a.y) - Math.hypot(q.x - cx, q.y - a.y))
+    const perto = (n: NomePlanta) => distancia(caixa(n), { x: cx, y: a.y })
+    livres.sort((p, q) => perto(p) - perto(q))
     return tam === 1 ? [...candidatos, ...livres] : livres
   }
 
   const cabe = (a: AparelhoNome, n: NomePlanta) => {
     const zona = zonaDe(a)
     const c = caixa(n)
-    return c.left >= zona.left && c.right <= zona.right && c.top >= zona.top && n.y <= zona.bottom
+    return c.left >= zona.left && c.right <= zona.right && c.top >= zona.top && c.bottom <= zona.bottom - BORDA
+  }
+  // O nome tem de ficar mais perto do seu marcador do que do de qualquer outro aparelho da divisão.
+  const doSeuMarcador = (a: AparelhoNome, n: NomePlanta, folga: number) => {
+    const c = caixa(n)
+    const meu = distancia(c, { x: centroX(a), y: a.y })
+    return input.aparelhos.every(
+      (o) => o.id === a.id || o.divisao !== a.divisao || meu < folga * distancia(c, { x: centroX(o), y: o.y }),
+    )
   }
   const livre = (n: NomePlanta, ocupados: NomePlanta[]) => {
     const c = caixa(n)
@@ -160,18 +170,22 @@ export function nomesPlanta(input: {
 
   for (const lista of porDivisao.values()) {
     let escolhido: NomePlanta[] | null = null
-    for (const tam of TAMANHOS) {
-      const tentativa: NomePlanta[] = []
-      const ocupados = () => [...postos.values(), ...tentativa]
-      for (const a of lista) {
-        const n = candidatosDe(a, tam).find((c) => cabe(a, c) && livre(c, ocupados()))
-        if (!n) break
-        tentativa.push(n)
+    // Primeiro com margem clara; depois só mais perto do que qualquer outro; por fim sem exigência.
+    for (const folga of [0.8, 1, null]) {
+      for (const tam of TAMANHOS) {
+        const tentativa: NomePlanta[] = []
+        const ocupados = () => [...postos.values(), ...tentativa]
+        for (const a of lista) {
+          const n = candidatosDe(a, tam).find((c) => cabe(a, c) && livre(c, ocupados()) && (folga === null || doSeuMarcador(a, c, folga)))
+          if (!n) break
+          tentativa.push(n)
+        }
+        if (tentativa.length === lista.length) {
+          escolhido = tentativa
+          break
+        }
       }
-      if (tentativa.length === lista.length) {
-        escolhido = tentativa
-        break
-      }
+      if (escolhido) break
     }
     if (escolhido) {
       for (const n of escolhido) postos.set(n.id, n)

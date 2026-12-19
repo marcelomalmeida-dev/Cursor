@@ -140,3 +140,90 @@ test("nenhum nome de aparelho cobre o seu marcador nem o de outro aparelho", () 
   })
   assert.equal(cruzam(caixa(nomes[0]), caixa(nomes[1])), false)
 })
+
+function distCaixa(c: ReturnType<typeof caixa>, p: { x: number; y: number }) {
+  return Math.hypot(p.x - Math.min(Math.max(p.x, c.left), c.right), p.y - Math.min(Math.max(p.y, c.top), c.bottom))
+}
+
+type Ap = { id: string; nome: string; divisao: string; x: number; y: number; r: number }
+
+function centrosMarcadores(aparelhos: Ap[]) {
+  const chave = (a: Ap) => `${Math.round(a.x / 30)},${Math.round(a.y / 30)}`
+  return aparelhos.map((a) => {
+    const g = aparelhos.filter((o) => chave(o) === chave(a))
+    return { id: a.id, x: a.x + (g.indexOf(a) - (g.length - 1) / 2) * 40, y: a.y }
+  })
+}
+
+function verificaPertoDoSeu(aparelhos: Ap[], nomes: ReturnType<typeof nomesPlanta>) {
+  const centros = centrosMarcadores(aparelhos)
+  aparelhos.forEach((a, i) => {
+    const c = caixa(nomes[i])
+    const meu = distCaixa(c, centros[i])
+    centros.forEach((o, j) => {
+      if (j === i || aparelhos[j].divisao !== a.divisao) return
+      assert.ok(meu < distCaixa(c, o), `«${a.nome}» (${meu.toFixed(0)} px) está mais perto do marcador de «${aparelhos[j].nome}» (${distCaixa(c, o).toFixed(0)} px)`)
+    })
+  })
+}
+
+const cozinha = { id: "cozinha", nome: "Cozinha e copa", consumo: "27 kWh", x: 48, y: 47, w: 377, h: 551 }
+const aparelhosRc: Ap[] = [
+  { id: "placa", nome: "Placa", divisao: "cozinha", x: 78, y: 137, r: 22 },
+  { id: "exaustor", nome: "Exaustor", divisao: "cozinha", x: 78, y: 137, r: 10 },
+  { id: "forno", nome: "Forno", divisao: "cozinha", x: 78, y: 255, r: 14 },
+  { id: "microondas", nome: "Micro-ondas", divisao: "cozinha", x: 78, y: 255, r: 11 },
+  { id: "loica", nome: "Máquina da loiça", divisao: "cozinha", x: 288, y: 77, r: 18 },
+  { id: "frigorifico", nome: "Frigorífico", divisao: "cozinha", x: 78, y: 315, r: 20 },
+  { id: "tv-cozinha", nome: "TV", divisao: "cozinha", x: 405, y: 330, r: 11 },
+  { id: "roupa", nome: "Máquina de lavar roupa", divisao: "despensa", x: 670, y: 168, r: 18 },
+  { id: "secar", nome: "Máquina de secar roupa", divisao: "despensa", x: 670, y: 105, r: 18 },
+]
+
+function nomesRc(aparelhos: Ap[]) {
+  return nomesPlanta({
+    aparelhos,
+    rooms: [{ ...cozinha }, { ...despensa }],
+    viewW: 1020,
+    viewH: 1090,
+    contorno: { x: 18, y: 18, w: 982, h: 1057 },
+  })
+}
+
+test("despensa: cada nome fica junto da sua máquina, a de secar não troca com a de lavar", () => {
+  const aparelhos = aparelhosRc.filter((a) => a.divisao === "despensa")
+  const nomes = nomesRc(aparelhos)
+  const [roupa, secar] = nomes.map(caixa)
+  const marcRoupa = { x: 670, y: 168 }
+  const marcSecar = { x: 670, y: 105 }
+  assert.ok(distCaixa(secar, marcSecar) < distCaixa(secar, marcRoupa), "«secar» mais perto da máquina de lavar")
+  assert.ok(distCaixa(roupa, marcRoupa) < distCaixa(roupa, marcSecar), "«lavar» mais perto da máquina de secar")
+  verificaPertoDoSeu(aparelhos, nomes)
+})
+
+test("nenhum nome fica mais perto do marcador de outro aparelho da mesma divisão", () => {
+  verificaPertoDoSeu(aparelhosRc, nomesRc(aparelhosRc))
+})
+
+test("o nome da máquina da loiça fica ao lado do seu marcador, dentro da cozinha", () => {
+  const nomes = nomesRc(aparelhosRc)
+  const loica = caixa(nomes[aparelhosRc.findIndex((a) => a.id === "loica")])
+  assert.ok(distCaixa(loica, { x: 288, y: 77 }) <= 30, `a ${distCaixa(loica, { x: 288, y: 77 }).toFixed(0)} px do marcador`)
+  assert.ok(loica.left >= cozinha.x && loica.right <= cozinha.x + cozinha.w)
+  assert.ok(loica.top >= cozinha.y && loica.bottom <= cozinha.y + cozinha.h)
+})
+
+test("a bomba de água não assenta na borda de baixo da zona técnica", () => {
+  const nomes = nomesPlanta({
+    aparelhos: [
+      { id: "bomba-calor", nome: "Bomba de calor (AQS)", divisao: "cave-wc", x: 930, y: 522, r: 16 },
+      { id: "bomba-agua", nome: "Bomba de água", divisao: "cave-wc", x: 845, y: 572, r: 12 },
+    ],
+    rooms: [zona],
+    viewW: 1020,
+    viewH: 652,
+    contorno: { x: 18, y: 18, w: 982, h: 612 },
+  })
+  const agua = nomes[1]
+  assert.ok(agua.y + 2 * (agua.tam ?? 1) <= zona.y + zona.h - 4, `base do texto em ${agua.y}`)
+})
