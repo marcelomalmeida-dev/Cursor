@@ -229,20 +229,18 @@ export function buildModel(tipo: Tipo, M: Mats): { group: THREE.Group; altura: n
       break
     }
     case "bomba-agua": {
-      // Grupo de pressão: bomba e vaso de expansão azul
-      const vaso = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 16), M.pumpBlue)
-      vaso.position.set(-0.15, 0.45, 0)
+      // A bomba é submersível; aqui vê-se o autoclave de 200 L com o pressóstato
+      const vaso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.0, 28), M.pumpBlue)
+      vaso.position.set(0, 0.62, 0)
       vaso.castShadow = true
       g.add(vaso)
-      g.add(box(0.1, 0.28, 0.1, M.darkGrey, -0.15, 0, 0))
-      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.32, 20), M.pumpBlue)
-      motor.rotation.z = Math.PI / 2
-      motor.position.set(0.18, 0.14, 0)
-      motor.castShadow = true
-      g.add(motor)
-      g.add(box(0.5, 0.04, 0.25, M.darkGrey, 0, 0, 0))
-      altura = 0.64
-      raio = 0.35
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.pumpBlue)
+      cap.position.set(0, 1.12, 0)
+      g.add(cap)
+      for (const [x, z] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) g.add(box(0.03, 0.12, 0.03, M.darkGrey, x, 0, z))
+      g.add(box(0.1, 0.1, 0.06, M.darkGrey, 0, 0.9, 0.3))
+      altura = 1.4
+      raio = 0.4
       break
     }
     case "ac": {
