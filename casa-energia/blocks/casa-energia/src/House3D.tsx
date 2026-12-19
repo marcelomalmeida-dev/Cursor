@@ -451,7 +451,25 @@ export function House3D(props: Props) {
 
       // Folhas das portas, abertas a 90°
       const folhaMat = new THREE.MeshStandardMaterial({ color: theme === "dark" ? "#7a5a3c" : "#c08a4e", roughness: 0.6 })
+      const portaoMat = new THREE.MeshStandardMaterial({ color: theme === "dark" ? "#5b6066" : "#a7adb3", roughness: 0.5, metalness: 0.2 })
       for (const d of vaos) {
+        if (d.portao) {
+          // Portão seccionado fechado: painéis horizontais até ao corte da parede
+          const w = d.w / U
+          const hp = WALL_H + 0.15
+          const n = 4
+          for (let i = 0; i < n; i++) {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(w, hp / n - 0.02, 0.05), portaoMat)
+            if (d.eixo === "h") p.position.set(toX(d.x), y + (i + 0.5) * (hp / n), toZ(d.y))
+            else {
+              p.rotation.y = Math.PI / 2
+              p.position.set(toX(d.x), y + (i + 0.5) * (hp / n), toZ(d.y))
+            }
+            p.castShadow = true
+            s.group.add(p)
+          }
+          continue
+        }
         if (d.vao) continue
         const w = d.w / U - 0.04
         const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.02, w), folhaMat)

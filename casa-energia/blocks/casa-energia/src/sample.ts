@@ -134,8 +134,9 @@ export const MOBILIA: Record<Piso, Movel[]> = {
   cave: [
     // Planta: um lanço reto encostado à parede nascente, patamar a norte
     { tipo: "escada", x: 915, y: 300, len: 3.0, larg: 1.0, reto: true },
-    { tipo: "estante", x: 200, y: 67, len: 2.4 },
-    { tipo: "estante", x: 480, y: 67, len: 2.4 },
+    // As duas estantes ficam na parede em frente ao portão
+    { tipo: "estante", x: 200, y: 581, rot: 180, len: 2.4 },
+    { tipo: "estante", x: 480, y: 581, rot: 180, len: 2.4 },
     { tipo: "estante", x: 68, y: 400, rot: 90, len: 2.0 },
   ],
   rc: [
@@ -212,6 +213,8 @@ export type Porta = {
   vao?: boolean
   /** Lado para onde abre a folha (1 = +y/+x, -1 = -y/-x). */
   abre?: 1 | -1
+  /** Portão seccionado (de garagem), fechado, à altura da parede. */
+  portao?: boolean
 }
 
 /** Contorno exterior quando não é um retângulo (r/c e andar: falta o canto do alpendre). */
@@ -227,7 +230,6 @@ export type Janela = {
 /** Janelas traçadas das plantas. */
 export const JANELAS: Record<Piso, Janela[]> = {
   cave: [
-    { x: 226, y: 18, w: 247, eixo: "h", peitoril: 1.0 },
     { x: 845, y: 18, w: 80, eixo: "h", peitoril: 1.0 },
     { x: 18, y: 219, w: 150, eixo: "v", peitoril: 0.9 },
     { x: 18, y: 459, w: 150, eixo: "v", peitoril: 0.9 },
@@ -268,6 +270,8 @@ export const ALPENDRE: Partial<Record<Piso, { areas: { x: number; y: number; w: 
 /** Portas traçadas das plantas. */
 export const PORTAS: Record<Piso, Porta[]> = {
   cave: [
+    // O vão grande a norte é o portão (para o pátio), não uma janela
+    { x: 226, y: 18, w: 247, eixo: "h", vao: true, portao: true },
     { x: 712, y: 410, w: 77, eixo: "v", abre: 1 },
     { x: 712, y: 514, w: 70, eixo: "v", abre: 1 },
   ],
