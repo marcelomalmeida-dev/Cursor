@@ -8,6 +8,7 @@ export type Tipo =
   | "frigobar"
   | "forno"
   | "placa"
+  | "exaustor"
   | "microondas"
   | "loica"
   | "roupa"
@@ -121,6 +122,16 @@ export function buildModel(tipo: Tipo, M: Mats): { group: THREE.Group; altura: n
         g.add(c)
       }
       raio = 0.45
+      break
+    }
+    case "exaustor": {
+      // Chaminé de parede por cima da placa (atrás = -Z); fica abaixo do
+      // corte das paredes para não esconder nada.
+      g.add(box(0.6, 0.08, 0.5, M.steel, 0, 1.32, -0.05))
+      g.add(box(0.56, 0.006, 0.46, M.darkGrey, 0, 1.317, -0.05))
+      g.add(box(0.28, 0.42, 0.24, M.steel, 0, 1.4, -0.18))
+      altura = 1.82
+      raio = 0.4
       break
     }
     case "microondas": {

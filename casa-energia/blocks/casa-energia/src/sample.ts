@@ -71,6 +71,7 @@ type Spec = {
 const SPECS: Spec[] = [
   // Cozinha e copa: bancada em L (parede esquerda e parede de trás)
   { id: "placa", tipo: "placa", rot: 90, nome: "Placa", divisao: "cozinha", x: 77, y: 140, potencia: 7200, kwhDia: 1.3, uso: 0.9, fds: 1.4, estado: "espera", agora: 2 },
+  { id: "exaustor", tipo: "exaustor", rot: 90, nome: "Exaustor", divisao: "cozinha", x: 77, y: 140, potencia: 250, kwhDia: 0.15, uso: 0.85, fds: 1.4, estado: "espera", agora: 0.5, nota: "Bosch DHL885C." },
   { id: "forno", tipo: "forno", rot: 90, nome: "Forno", divisao: "cozinha", x: 77, y: 199, potencia: 3400, kwhDia: 1.1, uso: 0.35, fds: 1.8, estado: "espera", agora: 1 },
   { id: "microondas", tipo: "microondas", rot: 0, nome: "Micro-ondas", divisao: "cozinha", x: 137, y: 76, potencia: 1200, kwhDia: 0.12, uso: 0.95, estado: "espera", agora: 3 },
   { id: "loica", tipo: "loica", rot: 0, nome: "Máquina da loiça", divisao: "cozinha", x: 294, y: 76, potencia: 1900, kwhDia: 0.95, uso: 0.75, estado: "ligado", agora: 1840 },
