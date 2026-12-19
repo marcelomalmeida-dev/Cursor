@@ -17,7 +17,7 @@
 - A lista «Quem gasta mais» fica com o mesmo conteúdo e sem destaque novo.
 - O cartão, os separadores Consumo e Dados, e o símbolo da marca ficam como estão.
 - Logótipo sem alteração de forma, cor ou proporção. Tema claro: versão oficial para fundo claro. Tema escuro: versão oficial negativa ou branca da mesma origem, quando existir.
-- Na vista da casa inteira o logótipo 3D fica escondido. Num piso, ou com o aparelho escolhido, aparece.
+- Na vista da casa inteira o logótipo 3D fica escondido, mesmo com um aparelho escolhido. Num piso, o logótipo aparece. Decisão do Marcelo, 19 dez 2026.
 - Insuatherm e Alanol ficam só com o nome. Se o ficheiro oficial de Bosch, LG ou Beko não estiver disponível, essa marca fica só com o nome.
 - Não se usam ficheiros de sítios de download livres, nem os SVG do Simple Icons.
 - Se o browser não mostrar 3D, a mensagem atual mantém-se: «Este browser não mostra 3D. Usa a vista Planta.»
@@ -706,11 +706,11 @@ const logo = logoMarca(a.marca, theme)
 
 - [ ] **Step 4: Show it on the 3D appliance**
 
-Depois de `buildModel`, se `logoMarca(a.marca, theme)` não for `null` e (`vista !== "todos"` ou `selecionado === a.id`):
+Depois de `buildModel`, se `logoMarca(a.marca, theme)` não for `null` e `vista !== "todos"`. Na casa toda o logótipo fica escondido, mesmo com o aparelho escolhido:
 
 ```ts
 const src = logoMarca(a.marca, theme)
-if (src && (vista !== "todos" || selecionado === a.id)) {
+if (src && vista !== "todos") {
   const tex = new THREE.TextureLoader().load(src)
   tex.colorSpace = THREE.SRGBColorSpace
   const placa = new THREE.Mesh(

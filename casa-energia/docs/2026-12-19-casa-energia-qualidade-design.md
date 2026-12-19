@@ -24,7 +24,7 @@ O cartão, os separadores Consumo e Dados, e o símbolo da marca ficam como est�
 
 ## Logótipos das marcas
 
-No separador Dados, Bosch, LG e Beko mostram o logótipo oficial ao lado do nome. O ficheiro entra sem alteração de forma, cor ou proporção, e fica guardado no bloco. No tema claro usa-se a versão oficial para fundo claro. No tema escuro usa-se a versão oficial negativa ou branca da mesma origem, quando essa versão existir. Na maquete, o mesmo logótipo vai na frente do aparelho, pequeno. O logótipo aparece quando está escolhido um piso, ou quando esse aparelho está escolhido. Na vista da casa inteira o logótipo fica escondido, para não competir com os LEDs de estado.
+No separador Dados, Bosch, LG e Beko mostram o logótipo oficial ao lado do nome. O ficheiro entra sem alteração de forma, cor ou proporção, e fica guardado no bloco. No tema claro usa-se a versão oficial para fundo claro. No tema escuro usa-se a versão oficial negativa ou branca da mesma origem, quando essa versão existir. Na maquete, o mesmo logótipo vai na frente do aparelho, pequeno. O logótipo aparece quando está escolhido um piso. Na vista da casa inteira o logótipo fica escondido, mesmo com um aparelho escolhido, para não competir com os LEDs de estado.
 
 Insuatherm e Alanol ficam só com o nome, salvo se Marcelo entregar o ficheiro oficial. Se o ficheiro oficial de Bosch, LG ou Beko não estiver disponível no momento da implementação, essa marca fica só com o nome. Sem logótipo, o aparelho 3D fica como está. A planta continua com o ponto de estado, sem logótipo.
 
