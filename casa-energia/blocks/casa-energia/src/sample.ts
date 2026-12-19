@@ -151,11 +151,13 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     // Despensa: estante de madeira na parede da direita
     { tipo: "estante", x: 555, y: 228, rot: 180, len: 1.5 },
     { tipo: "escada", x: 848, y: 275, len: 2.3, larg: 2.4 },
-    // WC do r/c, pela foto do Marcelo: duche no canto nordeste com murete e porta de vidro,
-    // móvel do lavatório à esquerda do murete, sanita junto à porta; sem bidé
-    { tipo: "duche", x: 661, y: 312 },
-    { tipo: "murete", x: 606, y: 312, len: 1.0 },
-    { tipo: "lavatorio", x: 535, y: 287, len: 0.9 },
+    // WC do r/c, pelas fotos tiradas da porta: duche no canto noroeste atrás de um murete,
+    // com a porta de vidro virada a nascente; móvel do lavatório na parede poente junto à porta;
+    // radiador e tijolo de vidro na parede do fundo; bidé e sanita na parede nascente
+    { tipo: "duche", x: 486, y: 314, rot: 90 },
+    { tipo: "murete", x: 486, y: 366, rot: 90, len: 1.0 },
+    { tipo: "lavatorio", x: 462, y: 420, rot: 90, len: 0.9 },
+    { tipo: "bide", x: 672, y: 330, rot: -90 },
     { tipo: "sanita", x: 670, y: 417, rot: -90 },
     // Sala: lareira, canto da TV com parede escura, sofá em L de costas para a janela (sem mesa)
     { tipo: "lareira", x: 390, y: 643 },
