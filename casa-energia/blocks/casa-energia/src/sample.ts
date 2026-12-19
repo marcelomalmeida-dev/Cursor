@@ -151,9 +151,11 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     // Despensa: estante de madeira na parede da direita
     { tipo: "estante", x: 555, y: 228, rot: 180, len: 1.5 },
     { tipo: "escada", x: 848, y: 275, len: 2.3, larg: 2.4 },
-    { tipo: "duche", x: 478, y: 305 },
-    { tipo: "lavatorio", x: 500, y: 445, rot: 180 },
-    { tipo: "sanita", x: 672, y: 400, rot: -90 },
+    // WC do r/c, como na planta: base de duche e móvel do lavatório a poente, bidé e sanita a nascente
+    { tipo: "duche", x: 480, y: 310 },
+    { tipo: "lavatorio", x: 466, y: 417, rot: 90, len: 0.9 },
+    { tipo: "bide", x: 672, y: 330, rot: -90 },
+    { tipo: "sanita", x: 670, y: 417, rot: -90 },
     // Sala: lareira, canto da TV com parede escura, sofá em L de costas para a janela (sem mesa)
     { tipo: "lareira", x: 390, y: 643 },
     { tipo: "painel", x: 702, y: 622, len: 1.25 },
@@ -165,9 +167,11 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     // Quarto principal: roupeiro de parede a parede na parede da esquerda, com a TV num nicho
     { tipo: "roupeiro", x: 76, y: 374, rot: 90, len: 4.48, nicho: 0.17 },
     { tipo: "cama", x: 323, y: 357, rot: -90 },
-    { tipo: "duche", x: 485, y: 100 },
-    { tipo: "lavatorio", x: 485, y: 230, rot: 90 },
-    { tipo: "sanita", x: 672, y: 400, rot: -90 },
+    // Quarto de banho do andar, como na planta: banheira redonda no nicho, móvel de 1,5 m, bidé e sanita
+    { tipo: "banheira", x: 519, y: 126, len: 1.5 },
+    { tipo: "lavatorio", x: 515, y: 262, len: 1.5 },
+    { tipo: "bide", x: 672, y: 350, rot: -90 },
+    { tipo: "sanita", x: 670, y: 432, rot: -90 },
     // Escritório: secretária em L no canto, estante baixa
     { tipo: "tampo", x: 209, y: 950, rot: 90, len: 1.8 },
     { tipo: "tampo", x: 330, y: 1007, len: 1.7 },

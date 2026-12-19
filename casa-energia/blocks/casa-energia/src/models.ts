@@ -270,6 +270,8 @@ export type Movel = {
     | "superiores"
     | "estante"
     | "sanita"
+    | "bide"
+    | "banheira"
     | "lavatorio"
     | "duche"
     | "painel"
@@ -459,9 +461,27 @@ export function buildMovel(m: Movel, M: Mats): THREE.Group {
       g.add(box(0.38, 0.4, 0.16, M.white, 0, 0.4, -0.2))
       break
     }
+    case "bide": {
+      g.add(roundBox(0.36, 0.4, 0.52, 0.12, M.white))
+      break
+    }
     case "lavatorio": {
-      g.add(box(0.7, 0.8, 0.45, M.cabinet))
-      g.add(box(0.72, 0.06, 0.48, M.white, 0, 0.8, 0))
+      // len = largura do móvel (as plantas têm um de 0,9 m no r/c e um de 1,5 m no andar)
+      const w = m.len ?? 0.7
+      g.add(box(w, 0.8, 0.45, M.cabinet))
+      g.add(box(w + 0.02, 0.06, 0.48, M.white, 0, 0.8, 0))
+      break
+    }
+    case "banheira": {
+      // Banheira redonda; len = diâmetro
+      const r = (m.len ?? 1.5) / 2
+      const casco = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.55, 48), M.white)
+      casco.position.y = 0.275
+      casco.castShadow = casco.receiveShadow = true
+      g.add(casco)
+      const agua = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.1, r - 0.1, 0.02, 48), M.glassPane)
+      agua.position.y = 0.55
+      g.add(agua)
       break
     }
     case "duche": {
