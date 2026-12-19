@@ -30,7 +30,7 @@ export const ROOMS: Room[] = [
   room("banho", "Quarto de banho", "andar", 436, 47, 699, 465),
   room("andar-esc", "Escadas", "andar", 724, 47, 967, 465),
   room("andar-circ", "Circulação", "andar", 429, 480, 967, 607),
-  room("quarto2", "Quarto", "andar", 174, 622, 564, 1042),
+  room("quarto2", "Quarto da Lídia", "andar", 174, 622, 564, 1042),
   room("quarto3", "Escritório", "andar", 579, 622, 967, 1042),
 ]
 
@@ -87,8 +87,9 @@ const SPECS: Spec[] = [
   // 1.º andar
   { id: "ac-principal", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto1", x: 235, y: 157, potencia: 1800, kwhDia: 1.2, uso: 0.8, estado: "ligado", agora: 640 },
   { id: "tv-principal", tipo: "tv", rot: 90, nome: "TV", divisao: "quarto1", x: 66, y: 330, potencia: 90, kwhDia: 0.25, uso: 0.85, ruido: 0.15, estado: "espera", agora: 0.4 },
-  { id: "ac-quarto", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 370, y: 632, potencia: 1800, kwhDia: 1.0, uso: 0.7, estado: "espera", agora: 3 },
-  { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto3", x: 760, y: 632, potencia: 1800, kwhDia: 1.1, uso: 0.75, fds: 0.4, estado: "ligado", agora: 520 },
+  { id: "ac-quarto", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 500, y: 634, potencia: 1800, kwhDia: 1.0, uso: 0.7, estado: "espera", agora: 3 },
+  { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto3", x: 642, y: 634, potencia: 1800, kwhDia: 1.1, uso: 0.75, fds: 0.4, estado: "ligado", agora: 520 },
+  { id: "monitor", tipo: "monitor", rot: 90, nome: "Monitor", divisao: "quarto3", x: 600, y: 985, potencia: 30, kwhDia: 0.18, uso: 0.7, fds: 0.3, ruido: 0.15, estado: "ligado", agora: 22 },
   { id: "frigo-escritorio", tipo: "frigobar", rot: -90, nome: "Frigorífico", divisao: "quarto3", x: 940, y: 1005, potencia: 70, kwhDia: 0.55, uso: 1, ruido: 0.08, estado: "ligado", agora: 48 },
 ]
 
@@ -156,12 +157,20 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     { tipo: "cortina", x: 470, y: 1040, len: 5.8 },
   ],
   andar: [
-    { tipo: "cama", x: 316, y: 330, rot: -90 },
+    // Quarto principal: roupeiro de parede a parede na parede da esquerda, com a TV num nicho
+    { tipo: "roupeiro", x: 76, y: 374, rot: 90, len: 4.48, nicho: 0.17 },
+    { tipo: "cama", x: 323, y: 357, rot: -90 },
     { tipo: "duche", x: 485, y: 100 },
     { tipo: "lavatorio", x: 485, y: 230, rot: 90 },
     { tipo: "sanita", x: 672, y: 400, rot: -90 },
-    { tipo: "cama", x: 278, y: 860, rot: 90 },
-    { tipo: "secretaria", x: 930, y: 800, rot: -90 },
+    // Quarto da Lídia: roupeiro na parede do fundo, cama de solteiro com gavetas, mesa de brincar
+    { tipo: "roupeiro", x: 534, y: 750, rot: -90, len: 2.1 },
+    { tipo: "cama", x: 458, y: 997, rot: -90, len: 0.95 },
+    { tipo: "tampo", x: 210, y: 760, rot: 90, len: 1.4, cor: "branco" },
+    // Escritório: secretária em L no canto, estante baixa
+    { tipo: "tampo", x: 614, y: 950, rot: 90, len: 1.8 },
+    { tipo: "tampo", x: 735, y: 1007, len: 1.7 },
+    { tipo: "estante", x: 945, y: 800, rot: -90, len: 0.9 },
   ],
 }
 
@@ -200,6 +209,40 @@ export type Porta = {
 }
 
 /** Contorno exterior quando não é um retângulo (r/c e andar: falta o canto do alpendre). */
+export type Janela = {
+  x: number
+  y: number
+  w: number
+  eixo: "h" | "v"
+  /** Altura do peitoril, em metros (0 = porta de vidro até ao chão). */
+  peitoril: number
+}
+
+/** Janelas traçadas das plantas. */
+export const JANELAS: Record<Piso, Janela[]> = {
+  cave: [
+    { x: 226, y: 18, w: 247, eixo: "h", peitoril: 1.0 },
+    { x: 845, y: 18, w: 80, eixo: "h", peitoril: 1.0 },
+    { x: 18, y: 219, w: 150, eixo: "v", peitoril: 0.9 },
+    { x: 18, y: 459, w: 150, eixo: "v", peitoril: 0.9 },
+  ],
+  rc: [
+    { x: 213, y: 30, w: 100, eixo: "h", peitoril: 1.0 },
+    { x: 573, y: 30, w: 100, eixo: "h", peitoril: 1.0 },
+    { x: 30, y: 460, w: 150, eixo: "v", peitoril: 0.9 },
+    { x: 168, y: 837, w: 140, eixo: "v", peitoril: 0.9 },
+    { x: 370, y: 1060, w: 145, eixo: "h", peitoril: 0 },
+    { x: 647, y: 1060, w: 120, eixo: "h", peitoril: 0 },
+  ],
+  andar: [
+    { x: 239, y: 30, w: 150, eixo: "h", peitoril: 0 },
+    { x: 571, y: 30, w: 100, eixo: "h", peitoril: 1.1 },
+    { x: 846, y: 30, w: 80, eixo: "h", peitoril: 1.1 },
+    { x: 369, y: 1060, w: 150, eixo: "h", peitoril: 0 },
+    { x: 780, y: 1060, w: 148, eixo: "h", peitoril: 0 },
+  ],
+}
+
 export const POLIGONO: Partial<Record<Piso, [number, number][]>> = {
   rc: [[18, 18], [1000, 18], [1000, 1075], [163, 1075], [163, 610], [18, 610]],
   andar: [[18, 18], [1000, 18], [1000, 1075], [163, 1075], [163, 610], [18, 610]],

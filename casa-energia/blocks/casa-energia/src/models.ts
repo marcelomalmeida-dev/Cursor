@@ -16,6 +16,7 @@ export type Tipo =
   | "tv"
   | "consola"
   | "ac"
+  | "monitor"
 
 export type Mats = ReturnType<typeof makeMats>
 
@@ -43,6 +44,9 @@ export function makeMats(theme: "light" | "dark") {
     navy: std(dark ? "#1b2433" : "#26324a", 0.8),
     curtain: std(dark ? "#a39d90" : "#ebe5d8", 0.95),
     sofa: std(dark ? "#55595f" : "#80858c", 0.95),
+    wardrobe: std(dark ? "#4a3f38" : "#6a5a50", 0.7),
+    deskTop: std(dark ? "#9a9b9d" : "#d9dadc", 0.5),
+    glassPane: new THREE.MeshStandardMaterial({ color: dark ? "#7fa6c4" : "#a9cde6", transparent: true, opacity: 0.45, roughness: 0.05, metalness: 0.1 }),
     fire: new THREE.MeshStandardMaterial({ color: "#2a0d05", emissive: "#d2460f", emissiveIntensity: 0.9, roughness: 0.6 }),
   }
 }
@@ -192,6 +196,18 @@ export function buildModel(tipo: Tipo, M: Mats): { group: THREE.Group; altura: n
       raio = 0.5
       break
     }
+    case "monitor": {
+      // Monitor em cima da secretária (tampo a 0,76 m)
+      g.add(box(0.22, 0.015, 0.16, M.black, 0, 0.76, -0.05))
+      g.add(box(0.04, 0.16, 0.03, M.black, 0, 0.775, -0.08))
+      g.add(box(0.6, 0.36, 0.03, M.black, 0, 0.9, -0.05))
+      const scr = box(0.57, 0.33, 0.005, M.screen, 0, 0.915, -0.033)
+      scr.userData.screen = true
+      g.add(scr)
+      altura = 1.26
+      raio = 0.35
+      break
+    }
     case "ac": {
       // Unidade de parede, encostada à parede (atrás = -Z), a 0,85 m
       const body = roundBox(0.85, 0.28, 0.2, 0.06, M.white, 0, 0.85, 0)
@@ -224,23 +240,60 @@ export type Movel = {
     | "painel"
     | "lareira"
     | "cortina"
+    | "roupeiro"
+    | "tampo"
   x: number
   y: number
   rot?: number
-  /** Comprimento (bancadas, estantes), em metros. */
+  /** Comprimento (bancadas, estantes, roupeiros) ou largura da cama, em metros. */
   len?: number
+  /** Roupeiro: centro do nicho da TV, a partir do meio, em metros (ao longo do comprimento). */
+  nicho?: number
+  cor?: "branco"
 }
 
 export function buildMovel(m: Movel, M: Mats): THREE.Group {
   const g = new THREE.Group()
   switch (m.tipo) {
     case "cama": {
-      g.add(box(1.6, 0.3, 2.0, M.wood, 0, 0, 0))
-      g.add(box(1.56, 0.2, 1.96, M.fabricLight, 0, 0.3, 0))
-      g.add(box(1.6, 0.9, 0.06, M.wood, 0, 0, -1.0))
-      g.add(roundBox(0.6, 0.12, 0.35, 0.05, M.pillow, -0.38, 0.5, -0.72))
-      g.add(roundBox(0.6, 0.12, 0.35, 0.05, M.pillow, 0.38, 0.5, -0.72))
-      g.add(box(1.58, 0.04, 1.2, M.fabric, 0, 0.5, 0.35))
+      const w = m.len ?? 1.6
+      g.add(box(w, 0.3, 2.0, M.wood, 0, 0, 0))
+      g.add(box(w - 0.04, 0.2, 1.96, M.fabricLight, 0, 0.3, 0))
+      g.add(box(w, 0.9, 0.06, M.wood, 0, 0, -1.0))
+      if (w > 1.2) {
+        g.add(roundBox(0.6, 0.12, 0.35, 0.05, M.pillow, -0.38, 0.5, -0.72))
+        g.add(roundBox(0.6, 0.12, 0.35, 0.05, M.pillow, 0.38, 0.5, -0.72))
+      } else g.add(roundBox(w - 0.25, 0.12, 0.35, 0.05, M.pillow, 0, 0.5, -0.72))
+      g.add(box(w - 0.02, 0.04, 1.2, M.fabric, 0, 0.5, 0.35))
+      break
+    }
+    case "roupeiro": {
+      // Roupeiro de portas de correr em madeira escura (cortado a 1,3 m, como as paredes),
+      // com nicho para a TV quando há "nicho"
+      const len = m.len ?? 2
+      const h = 1.3
+      const d = 0.6
+      const pieces: [number, number][] = []
+      if (m.nicho !== undefined) {
+        const n0 = m.nicho - 0.72
+        const n1 = m.nicho + 0.72
+        pieces.push([-len / 2, n0], [n1, len / 2])
+        g.add(box(n1 - n0, 0.42, d, M.wardrobe, m.nicho, 0, 0))
+        g.add(box(n1 - n0, 0.03, d - 0.1, M.wardrobe, m.nicho, 0.42, -0.05))
+      } else pieces.push([-len / 2, len / 2])
+      for (const [a, b] of pieces) {
+        g.add(box(b - a, h, d, M.wardrobe, (a + b) / 2, 0, 0))
+        const n = Math.max(1, Math.round((b - a) / 0.9))
+        for (let i = 1; i < n; i++) g.add(box(0.012, h - 0.04, 0.005, M.chrome, a + ((b - a) * i) / n, 0.02, d / 2 + 0.003))
+      }
+      break
+    }
+    case "tampo": {
+      // Tampo de secretária (0,7 m de fundo) com pés
+      const len = m.len ?? 1.4
+      const mat = m.cor === "branco" ? M.white : M.deskTop
+      g.add(box(len, 0.03, 0.7, mat, 0, 0.73, 0))
+      for (const x of [-len / 2 + 0.04, len / 2 - 0.04]) g.add(box(0.04, 0.73, 0.6, M.darkGrey, x, 0, 0))
       break
     }
     case "sofa": {

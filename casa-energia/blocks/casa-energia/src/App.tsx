@@ -15,7 +15,7 @@ import {
   type Periodo,
   type Piso,
 } from "./model"
-import { ALPENDRE, CONTORNO, MOBILIA, POLIGONO, PORTAS } from "./sample"
+import { ALPENDRE, CONTORNO, JANELAS, MOBILIA, POLIGONO, PORTAS } from "./sample"
 import { useCasaData } from "./useCasaData"
 
 const PERIODOS: { id: Periodo; label: string; texto: string; anterior: string }[] = [
@@ -197,6 +197,7 @@ export function App({ theme, storageKey, initial }: Props) {
               contorno={CONTORNO}
               mobilia={MOBILIA}
               portas={PORTAS}
+              janelas={JANELAS}
               poligono={POLIGONO}
               alpendre={ALPENDRE}
               aparelhos={aparelhos}

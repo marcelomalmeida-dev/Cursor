@@ -5,7 +5,7 @@ import type { Appliance, Estado, Piso, Room } from "./model"
 import { kwhPeriodo, PISOS } from "./model"
 import { kwh } from "./format"
 import { buildModel, buildMovel, floorTexture, makeMats, type Movel } from "./models"
-import type { ALPENDRE, POLIGONO, Porta } from "./sample"
+import type { ALPENDRE, Janela, POLIGONO, Porta } from "./sample"
 
 // Maquete 3D: a planta (unidades ~98 por metro) com paredes cortadas a 1,1 m
 // para se ver para dentro, mobília de contexto e os aparelhos em 3D. O estado
@@ -29,6 +29,7 @@ type Props = {
   contorno: Record<Piso, { x: number; y: number; w: number; h: number }>
   mobilia: Record<Piso, Movel[]>
   portas: Record<Piso, Porta[]>
+  janelas: Record<Piso, Janela[]>
   poligono: typeof POLIGONO
   alpendre: typeof ALPENDRE
   aparelhos: Appliance[]
@@ -287,7 +288,7 @@ export function House3D(props: Props) {
   useEffect(() => {
     const s = stage.current
     if (!s) return
-    const { vista, theme, rooms, contorno, mobilia, portas, poligono, alpendre, aparelhos, dias, porDivisao, divisao, selecionado } = props
+    const { vista, theme, rooms, contorno, mobilia, portas, janelas, poligono, alpendre, aparelhos, dias, porDivisao, divisao, selecionado } = props
     const pal = PALETTE[theme]
     const M = makeMats(theme)
 
@@ -339,13 +340,28 @@ export function House3D(props: Props) {
     }
     // Parede com os vãos das portas que lhe caem em cima (paredes alinhadas com os eixos).
     let vaos: Porta[] = []
+    let jans: Janela[] = []
     const wall = (x1: number, z1: number, x2: number, z2: number, y: number, h: number, t: number, mats: THREE.Material[]) => {
       const horiz = Math.abs(z1 - z2) < 1e-6
       const vert = Math.abs(x1 - x2) < 1e-6
       const a0 = horiz ? Math.min(x1, x2) : Math.min(z1, z2)
       const a1 = horiz ? Math.max(x1, x2) : Math.max(z1, z2)
       const gaps: [number, number][] = []
+      const vidros: [number, number, number][] = []
       if (horiz || vert) {
+        for (const j of jans) {
+          if ((j.eixo === "h") !== horiz) continue
+          const off = horiz ? Math.abs(toZ(j.y) - z1) : Math.abs(toX(j.x) - x1)
+          if (off > 0.36) continue
+          const c = horiz ? toX(j.x) : toZ(j.y)
+          const g0 = Math.max(a0, c - j.w / U / 2)
+          const g1 = Math.min(a1, c + j.w / U / 2)
+          if (g1 <= g0) continue
+          gaps.push([g0, g1])
+          // Janela: peitoril em parede e vidro até ao corte; as janelas altas
+          // descem o vidro para continuarem visíveis.
+          vidros.push([g0, g1, Math.min(j.peitoril, h - 0.3)])
+        }
         for (const d of vaos) {
           if ((d.eixo === "h") !== horiz) continue
           const off = horiz ? Math.abs(toZ(d.y) - z1) : Math.abs(toX(d.x) - x1)
@@ -363,6 +379,18 @@ export function House3D(props: Props) {
       gaps.sort((p, q) => p[0] - q[0])
       let cur = a0
       const at = (v: number): [number, number] => (horiz ? [v, z1] : [x1, v])
+      for (const [g0, g1, sill] of vidros) {
+        if (sill > 0.01) piece(...at(g0), ...at(g1), y, sill, t, mats, 0)
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(g1 - g0, h - sill, 0.02), M.glassPane)
+        const [cx, cz] = at((g0 + g1) / 2)
+        pane.position.set(cx, y + sill + (h - sill) / 2, cz)
+        pane.rotation.y = horiz ? 0 : Math.PI / 2
+        s.group.add(pane)
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(g1 - g0, 0.04, t + 0.02), M.darkGrey)
+        frame.position.set(cx, y + Math.max(sill, 0.02), cz)
+        frame.rotation.y = pane.rotation.y
+        s.group.add(frame)
+      }
       for (const [g0, g1] of [...gaps, [a1, a1] as [number, number]]) {
         if (g0 > cur) {
           const ext = (cur === a0 ? t / 2 : 0) + (g0 === a1 ? t / 2 : 0)
@@ -376,6 +404,7 @@ export function House3D(props: Props) {
       const y = elev(piso, vista)
       const c = contorno[piso]
       vaos = portas[piso] ?? []
+      jans = janelas[piso] ?? []
       const poly: [number, number][] = poligono[piso] ?? [
         [c.x, c.y],
         [c.x + c.w, c.y],
@@ -593,6 +622,7 @@ export function House3D(props: Props) {
     props.contorno,
     props.mobilia,
     props.portas,
+    props.janelas,
     props.poligono,
     props.alpendre,
   ])
