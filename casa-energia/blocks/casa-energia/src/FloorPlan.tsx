@@ -5,6 +5,8 @@ import { kwh } from "./format"
 type Props = {
   piso: Piso
   contorno: { x: number; y: number; w: number; h: number }
+  /** Contorno real, quando não é um retângulo. */
+  poligono?: [number, number][]
   rooms: Room[]
   aparelhos: Appliance[]
   dias: number
@@ -19,7 +21,7 @@ export const W = 1020
 export const H = 1090
 
 export function FloorPlan(props: Props) {
-  const { piso, contorno, dias, porDivisao, divisao, selecionado, onRoom, onPick } = props
+  const { piso, contorno, poligono, dias, porDivisao, divisao, selecionado, onRoom, onPick } = props
   const rooms = props.rooms.filter((r) => r.piso === piso)
   const noPiso = new Set(rooms.map((r) => r.id))
   // Tamanho das bolas à escala da casa toda, para os pisos serem comparáveis.
@@ -31,7 +33,11 @@ export function FloorPlan(props: Props) {
   return (
     <div className="plan">
       <svg viewBox={`0 0 ${W} ${piso === "cave" ? contorno.h + 40 : H}`} role="img" aria-label="Planta da casa">
-        <rect className="outline" x={contorno.x} y={contorno.y} width={contorno.w} height={contorno.h} />
+        {poligono ? (
+          <polygon className="outline" points={poligono.map((p) => p.join(",")).join(" ")} />
+        ) : (
+          <rect className="outline" x={contorno.x} y={contorno.y} width={contorno.w} height={contorno.h} />
+        )}
         {rooms.map((r) => {
           const k = porDivisao.get(r.id) ?? 0
           const alpha = Math.round((k / maxRoom) * 16)

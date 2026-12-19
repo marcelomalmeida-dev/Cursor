@@ -148,12 +148,11 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     { tipo: "duche", x: 478, y: 305 },
     { tipo: "lavatorio", x: 500, y: 445, rot: 180 },
     { tipo: "sanita", x: 672, y: 400, rot: -90 },
-    // Sala: lareira, canto da TV com parede escura, sofá em L de costas para a janela
+    // Sala: lareira, canto da TV com parede escura, sofá em L de costas para a janela (sem mesa)
     { tipo: "lareira", x: 390, y: 643 },
     { tipo: "painel", x: 702, y: 622, len: 1.25 },
     { tipo: "painel", x: 763, y: 700, rot: -90, len: 1.6 },
-    { tipo: "mesa", x: 297, y: 852, rot: 90 },
-    { tipo: "sofa-l", x: 560, y: 990, rot: 180, len: 3.4 },
+    { tipo: "sofa-l", x: 380, y: 990, rot: 180, len: 3.4 },
     { tipo: "cortina", x: 470, y: 1040, len: 5.8 },
   ],
   andar: [
@@ -182,4 +181,63 @@ export function sampleAppliances(hoje = new Date()): Appliance[] {
     ultimaManutencao: s.ultimaManutencao,
     nota: s.nota,
   }))
+}
+
+// ---------- Estrutura: contorno real, alpendre e portas ----------
+
+export type Porta = {
+  /** Centro da porta, em unidades da planta. */
+  x: number
+  y: number
+  /** Largura do vão. */
+  w: number
+  /** Parede onde está: horizontal (h) ou vertical (v). */
+  eixo: "h" | "v"
+  /** Sem folha: só um vão aberto. */
+  vao?: boolean
+  /** Lado para onde abre a folha (1 = +y/+x, -1 = -y/-x). */
+  abre?: 1 | -1
+}
+
+/** Contorno exterior quando não é um retângulo (r/c e andar: falta o canto do alpendre). */
+export const POLIGONO: Partial<Record<Piso, [number, number][]>> = {
+  rc: [[18, 18], [1000, 18], [1000, 1075], [163, 1075], [163, 610], [18, 610]],
+  andar: [[18, 18], [1000, 18], [1000, 1075], [163, 1075], [163, 610], [18, 610]],
+}
+
+/** Alpendre exterior coberto (pavimento e pilares), só no r/c. */
+export const ALPENDRE: Partial<Record<Piso, { areas: { x: number; y: number; w: number; h: number }[]; pilares: [number, number][] }>> = {
+  rc: {
+    areas: [
+      { x: 18, y: 610, w: 145, h: 465 },
+      { x: 18, y: 1075, w: 982, h: 122 },
+    ],
+    pilares: [[34, 1182], [507, 1182]],
+  },
+}
+
+/** Portas traçadas das plantas. */
+export const PORTAS: Record<Piso, Porta[]> = {
+  cave: [
+    { x: 712, y: 410, w: 77, eixo: "v", abre: 1 },
+    { x: 712, y: 514, w: 70, eixo: "v", abre: 1 },
+  ],
+  rc: [
+    { x: 363, y: 32, w: 90, eixo: "h", abre: 1 },
+    { x: 428, y: 95, w: 80, eixo: "v", abre: 1 },
+    { x: 428, y: 545, w: 85, eixo: "v", abre: -1 },
+    { x: 575, y: 475, w: 75, eixo: "h", abre: -1 },
+    { x: 780, y: 475, w: 75, eixo: "h", abre: -1 },
+    { x: 516, y: 615, w: 72, eixo: "h", abre: 1 },
+    { x: 875, y: 615, w: 150, eixo: "h", vao: true },
+    { x: 772, y: 850, w: 100, eixo: "v", abre: -1 },
+    { x: 850, y: 1060, w: 85, eixo: "h", abre: -1 },
+  ],
+  andar: [
+    { x: 425, y: 543, w: 80, eixo: "v", abre: -1 },
+    { x: 495, y: 472, w: 77, eixo: "h", abre: -1 },
+    { x: 780, y: 472, w: 77, eixo: "h", abre: -1 },
+    { x: 500, y: 614, w: 78, eixo: "h", abre: 1 },
+    { x: 642, y: 614, w: 78, eixo: "h", abre: 1 },
+  ],
 }

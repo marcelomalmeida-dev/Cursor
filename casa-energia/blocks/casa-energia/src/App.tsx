@@ -15,7 +15,7 @@ import {
   type Periodo,
   type Piso,
 } from "./model"
-import { CONTORNO, MOBILIA } from "./sample"
+import { ALPENDRE, CONTORNO, MOBILIA, POLIGONO, PORTAS } from "./sample"
 import { useCasaData } from "./useCasaData"
 
 const PERIODOS: { id: Periodo; label: string; texto: string; anterior: string }[] = [
@@ -196,6 +196,9 @@ export function App({ theme, storageKey, initial }: Props) {
               rooms={rooms}
               contorno={CONTORNO}
               mobilia={MOBILIA}
+              portas={PORTAS}
+              poligono={POLIGONO}
+              alpendre={ALPENDRE}
               aparelhos={aparelhos}
               dias={dias}
               porDivisao={porDivisao}
@@ -212,6 +215,7 @@ export function App({ theme, storageKey, initial }: Props) {
             <FloorPlan
               piso={piso}
               contorno={CONTORNO[piso]}
+              poligono={POLIGONO[piso]}
               rooms={rooms}
               aparelhos={aparelhos}
               dias={dias}
@@ -232,7 +236,7 @@ export function App({ theme, storageKey, initial }: Props) {
                 {ESTADO_LABEL[e]}
               </span>
             ))}
-            <span>{modo === "3d" ? "Luz e halo = estado" : "Tamanho = consumo no período"} · cor da divisão = consumo da divisão</span>
+            <span>{modo === "3d" ? "Ícone = ligado, em espera, sem sinal ou avariado" : "Tamanho = consumo no período"} · cor da divisão = consumo da divisão</span>
           </div>
         </div>
 

@@ -5,10 +5,11 @@ import type { Appliance, Estado, Piso, Room } from "./model"
 import { kwhPeriodo, PISOS } from "./model"
 import { kwh } from "./format"
 import { buildModel, buildMovel, floorTexture, makeMats, type Movel } from "./models"
+import type { ALPENDRE, POLIGONO, Porta } from "./sample"
 
 // Maquete 3D: a planta (unidades ~98 por metro) com paredes cortadas a 1,1 m
 // para se ver para dentro, mobília de contexto e os aparelhos em 3D. O estado
-// de cada aparelho é uma luz por cima e um halo no chão.
+// de cada aparelho é um ícone de ligar/desligar por cima e um halo no chão.
 
 const U = 98
 const CX = 510
@@ -27,6 +28,9 @@ type Props = {
   rooms: Room[]
   contorno: Record<Piso, { x: number; y: number; w: number; h: number }>
   mobilia: Record<Piso, Movel[]>
+  portas: Record<Piso, Porta[]>
+  poligono: typeof POLIGONO
+  alpendre: typeof ALPENDRE
   aparelhos: Appliance[]
   dias: number
   porDivisao: Map<string, number>
@@ -67,6 +71,50 @@ function haloTexture() {
   ctx.fillRect(0, 0, 128, 128)
   haloTex = new THREE.CanvasTexture(c)
   return haloTex
+}
+
+// Ícone de estado: um botão redondo com o símbolo de ligar. Ligado = cheio a
+// verde; em espera = contorno cinzento; sem sinal = âmbar com "?"; avariado =
+// vermelho com "!".
+const iconCache = new Map<string, THREE.CanvasTexture>()
+function estadoTexture(estado: Estado) {
+  const hit = iconCache.get(estado)
+  if (hit) return hit
+  const c = document.createElement("canvas")
+  c.width = c.height = 128
+  const ctx = c.getContext("2d")!
+  const cor = ESTADO_COR[estado]
+  const cheio = estado !== "espera"
+  ctx.beginPath()
+  ctx.arc(64, 64, 54, 0, Math.PI * 2)
+  ctx.fillStyle = cheio ? cor : "#ffffff"
+  ctx.fill()
+  ctx.lineWidth = 8
+  ctx.strokeStyle = cheio ? "rgba(255,255,255,0.95)" : cor
+  ctx.stroke()
+  const fg = cheio ? "#ffffff" : cor
+  ctx.strokeStyle = fg
+  ctx.fillStyle = fg
+  ctx.lineCap = "round"
+  if (estado === "ligado" || estado === "espera") {
+    ctx.lineWidth = 11
+    ctx.beginPath()
+    ctx.arc(64, 68, 26, -Math.PI / 2 + 0.75, -Math.PI / 2 - 0.75 + Math.PI * 2)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(64, 30)
+    ctx.lineTo(64, 64)
+    ctx.stroke()
+  } else {
+    ctx.font = "bold 72px system-ui, sans-serif"
+    ctx.textAlign = "center"
+    ctx.textBaseline = "middle"
+    ctx.fillText(estado === "avariado" ? "!" : "?", 64, 70)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  iconCache.set(estado, t)
+  return t
 }
 
 type Stage = {
@@ -239,7 +287,7 @@ export function House3D(props: Props) {
   useEffect(() => {
     const s = stage.current
     if (!s) return
-    const { vista, theme, rooms, contorno, mobilia, aparelhos, dias, porDivisao, divisao, selecionado } = props
+    const { vista, theme, rooms, contorno, mobilia, portas, poligono, alpendre, aparelhos, dias, porDivisao, divisao, selecionado } = props
     const pal = PALETTE[theme]
     const M = makeMats(theme)
 
@@ -279,35 +327,116 @@ export function House3D(props: Props) {
     }
     const innerMats = wallMats(pal.wall)
     const outerMats = wallMats(pal.outer)
-    const wall = (x1: number, z1: number, x2: number, z2: number, y: number, h: number, t: number, mats: THREE.Material[]) => {
+    const piece = (x1: number, z1: number, x2: number, z2: number, y: number, h: number, t: number, mats: THREE.Material[], ext: number) => {
       const len = Math.hypot(x2 - x1, z2 - z1)
-      const m = new THREE.Mesh(new THREE.BoxGeometry(len + t, h, t), mats)
+      if (len + ext < 0.02) return
+      const m = new THREE.Mesh(new THREE.BoxGeometry(len + ext, h, t), mats)
       m.position.set((x1 + x2) / 2, y + h / 2, (z1 + z2) / 2)
       m.rotation.y = -Math.atan2(z2 - z1, x2 - x1)
       m.castShadow = true
       m.receiveShadow = true
       s.group.add(m)
     }
+    // Parede com os vãos das portas que lhe caem em cima (paredes alinhadas com os eixos).
+    let vaos: Porta[] = []
+    const wall = (x1: number, z1: number, x2: number, z2: number, y: number, h: number, t: number, mats: THREE.Material[]) => {
+      const horiz = Math.abs(z1 - z2) < 1e-6
+      const vert = Math.abs(x1 - x2) < 1e-6
+      const a0 = horiz ? Math.min(x1, x2) : Math.min(z1, z2)
+      const a1 = horiz ? Math.max(x1, x2) : Math.max(z1, z2)
+      const gaps: [number, number][] = []
+      if (horiz || vert) {
+        for (const d of vaos) {
+          if ((d.eixo === "h") !== horiz) continue
+          const off = horiz ? Math.abs(toZ(d.y) - z1) : Math.abs(toX(d.x) - x1)
+          if (off > 0.36) continue
+          const c = horiz ? toX(d.x) : toZ(d.y)
+          const g0 = Math.max(a0, c - d.w / U / 2)
+          const g1 = Math.min(a1, c + d.w / U / 2)
+          if (g1 > g0) gaps.push([g0, g1])
+        }
+      }
+      if (!gaps.length) {
+        piece(x1, z1, x2, z2, y, h, t, mats, t)
+        return
+      }
+      gaps.sort((p, q) => p[0] - q[0])
+      let cur = a0
+      const at = (v: number): [number, number] => (horiz ? [v, z1] : [x1, v])
+      for (const [g0, g1] of [...gaps, [a1, a1] as [number, number]]) {
+        if (g0 > cur) {
+          const ext = (cur === a0 ? t / 2 : 0) + (g0 === a1 ? t / 2 : 0)
+          piece(...at(cur), ...at(g0), y, h, t, mats, ext)
+        }
+        cur = Math.max(cur, g1)
+      }
+    }
 
     for (const piso of pisos) {
       const y = elev(piso, vista)
       const c = contorno[piso]
-      const slab = new THREE.Mesh(
-        new THREE.BoxGeometry(c.w / U + 0.1, 0.3, c.h / U + 0.1),
-        new THREE.MeshStandardMaterial({ color: pal.slab, roughness: 0.95 }),
-      )
-      slab.position.set(toX(c.x + c.w / 2), y - 0.15, toZ(c.y + c.h / 2))
+      vaos = portas[piso] ?? []
+      const poly: [number, number][] = poligono[piso] ?? [
+        [c.x, c.y],
+        [c.x + c.w, c.y],
+        [c.x + c.w, c.y + c.h],
+        [c.x, c.y + c.h],
+      ]
+      const shape = new THREE.Shape(poly.map(([px, py]) => new THREE.Vector2(toX(px), -toZ(py))))
+      const slabGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: false })
+      slabGeo.rotateX(-Math.PI / 2)
+      const slab = new THREE.Mesh(slabGeo, new THREE.MeshStandardMaterial({ color: pal.slab, roughness: 0.95 }))
+      slab.position.y = y - 0.3
       slab.receiveShadow = true
       s.group.add(slab)
 
-      const [ax, az, bx, bz] = [toX(c.x), toZ(c.y), toX(c.x + c.w), toZ(c.y + c.h)]
-      for (const [x1, z1, x2, z2] of [
-        [ax, az, bx, az],
-        [bx, az, bx, bz],
-        [bx, bz, ax, bz],
-        [ax, bz, ax, az],
-      ])
-        wall(x1, z1, x2, z2, y, WALL_H + 0.15, OUTER_T, outerMats)
+      poly.forEach(([px, py], i) => {
+        const [qx, qy] = poly[(i + 1) % poly.length]
+        wall(toX(px), toZ(py), toX(qx), toZ(qy), y, WALL_H + 0.15, OUTER_T, outerMats)
+      })
+
+      // Alpendre exterior: pavimento de pedra e pilares, sem paredes
+      const alp = alpendre[piso]
+      if (alp) {
+        const pedra = floorTexture("mosaico", theme).clone()
+        for (const a of alp.areas) {
+          const tex = pedra.clone()
+          tex.repeat.set(a.w / U / 0.6, a.h / U / 0.6)
+          tex.needsUpdate = true
+          const f = new THREE.Mesh(
+            new THREE.BoxGeometry(a.w / U, 0.12, a.h / U),
+            new THREE.MeshStandardMaterial({ map: tex, color: theme === "dark" ? "#8d877c" : "#ddd6ca", roughness: 0.85 }),
+          )
+          f.position.set(toX(a.x + a.w / 2), y - 0.08, toZ(a.y + a.h / 2))
+          f.receiveShadow = true
+          s.group.add(f)
+        }
+        for (const [px, py] of alp.pilares) {
+          const p = new THREE.Mesh(new THREE.BoxGeometry(0.22, WALL_H + 0.15, 0.22), outerMats)
+          p.position.set(toX(px), y + (WALL_H + 0.15) / 2, toZ(py))
+          p.castShadow = true
+          s.group.add(p)
+        }
+        addLabel("Alpendre", null, new THREE.Vector3(toX(alp.areas[0].x + 20), y + 0.05, toZ(alp.areas[0].y + alp.areas[0].h / 2)), "room")
+      }
+
+      // Folhas das portas, abertas a 90°
+      const folhaMat = new THREE.MeshStandardMaterial({ color: theme === "dark" ? "#7a5a3c" : "#c08a4e", roughness: 0.6 })
+      for (const d of vaos) {
+        if (d.vao) continue
+        const w = d.w / U - 0.04
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.02, w), folhaMat)
+        const dir = d.abre ?? 1
+        if (d.eixo === "h") {
+          // dobradiça na ponta esquerda; a folha fica perpendicular, para +z ou -z
+          leaf.position.set(toX(d.x) - d.w / U / 2 + 0.03, y + 0.51, toZ(d.y) + (dir * w) / 2)
+        } else {
+          leaf.rotation.y = Math.PI / 2
+          leaf.position.set(toX(d.x) + (dir * w) / 2, y + 0.51, toZ(d.y) - d.w / U / 2 + 0.03)
+        }
+        leaf.castShadow = true
+        s.group.add(leaf)
+      }
 
       for (const r of rooms.filter((x) => x.piso === piso)) {
         const k = porDivisao.get(r.id) ?? 0
@@ -400,17 +529,18 @@ export function House3D(props: Props) {
         d.position.set(x, y + 0.012, z)
         s.group.add(d)
       }
-      const led = new THREE.Mesh(
-        new THREE.SphereGeometry(0.08, 16, 12),
-        new THREE.MeshStandardMaterial({
-          color: cor,
-          emissive: cor,
-          emissiveIntensity: a.estado === "espera" ? 0.1 : 1.6,
-          transparent: dim,
-          opacity: dim ? 0.25 : 1,
+      const led = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: estadoTexture(a.estado),
+          transparent: true,
+          opacity: dim ? 0.3 : 1,
+          depthTest: false,
+          sizeAttenuation: false,
         }),
       )
-      led.position.set(x, y + altura + 0.22, z)
+      led.scale.set(0.026, 0.026, 1)
+      led.renderOrder = 10
+      led.position.set(x, y + altura + 0.18, z)
       led.userData = { kind: "aparelho", id: a.id, piso }
       s.group.add(led)
       s.pickables.push(led)
@@ -462,6 +592,9 @@ export function House3D(props: Props) {
     props.selecionado,
     props.contorno,
     props.mobilia,
+    props.portas,
+    props.poligono,
+    props.alpendre,
   ])
 
   return (
