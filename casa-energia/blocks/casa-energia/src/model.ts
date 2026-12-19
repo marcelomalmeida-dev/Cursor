@@ -141,3 +141,16 @@ export function raio(kwh: number, maxKwh: number, min = 9, max = 22): number {
   if (maxKwh <= 0) return min
   return min + (max - min) * Math.sqrt(Math.max(0, kwh) / maxKwh)
 }
+
+export type EstadoDivisao = "avariado" | "sem-sinal"
+
+/** Avaria ganha à falta de sinal. null quando a divisão está normal. */
+export function estadoDivisao(lista: Appliance[], divisao: string): EstadoDivisao | null {
+  let semSinal = false
+  for (const a of lista) {
+    if (a.divisao !== divisao) continue
+    if (a.estado === "avariado") return "avariado"
+    if (a.estado === "sem-sinal") semSinal = true
+  }
+  return semSinal ? "sem-sinal" : null
+}
