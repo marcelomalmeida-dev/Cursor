@@ -37,6 +37,13 @@ export function makeMats(theme: "light" | "dark") {
     fabric: std(dark ? "#4a4e57" : "#9aa1ab", 0.95),
     fabricLight: std(dark ? "#6b6f78" : "#e9e6df", 0.95),
     pillow: std(dark ? "#8a8d93" : "#ffffff", 0.95),
+    // Cozinha: móveis antracite, superiores em folha de madeira
+    anthracite: std(dark ? "#3a3e43" : "#5d636b", 0.45),
+    veneer: std(dark ? "#6b4f37" : "#a97c52", 0.65),
+    navy: std(dark ? "#1b2433" : "#26324a", 0.8),
+    curtain: std(dark ? "#a39d90" : "#ebe5d8", 0.95),
+    sofa: std(dark ? "#55595f" : "#80858c", 0.95),
+    fire: new THREE.MeshStandardMaterial({ color: "#2a0d05", emissive: "#d2460f", emissiveIntensity: 0.9, roughness: 0.6 }),
   }
 }
 
@@ -86,12 +93,14 @@ export function buildModel(tipo: Tipo, M: Mats): { group: THREE.Group; altura: n
   let raio = 0.45
   switch (tipo) {
     case "frigorifico": {
-      altura = 1.86
-      g.add(roundBox(0.6, 1.86, 0.66, 0.04, M.steel))
-      g.add(box(0.6, 0.006, 0.665, M.darkGrey, 0, 1.18, 0))
-      g.add(box(0.02, 0.5, 0.03, M.chrome, -0.24, 1.3, 0.35))
-      g.add(box(0.02, 0.7, 0.03, M.chrome, -0.24, 0.35, 0.35))
-      raio = 0.5
+      // Combinado encastrado numa coluna antracite (duas portas)
+      altura = 2.1
+      g.add(box(0.6, 2.1, 0.6, M.anthracite))
+      g.add(box(0.58, 0.006, 0.605, M.darkGrey, 0, 0.98, 0))
+      g.add(box(0.58, 0.006, 0.605, M.darkGrey, 0, 1.78, 0))
+      g.add(box(0.012, 0.6, 0.02, M.chrome, -0.27, 1.05, 0.31))
+      g.add(box(0.012, 0.5, 0.02, M.chrome, -0.27, 0.4, 0.31))
+      raio = 0.45
       break
     }
     case "frigobar": {
@@ -102,17 +111,17 @@ export function buildModel(tipo: Tipo, M: Mats): { group: THREE.Group; altura: n
       break
     }
     case "forno": {
-      // Coluna de forno embutida, com bancada por cima
-      g.add(box(0.6, 0.86, 0.6, M.cabinet))
-      g.add(box(0.62, 0.04, 0.62, M.counter, 0, 0.86, 0))
-      g.add(box(0.56, 0.5, 0.01, M.black, 0, 0.18, 0.3))
-      g.add(box(0.4, 0.28, 0.006, M.glass, 0, 0.26, 0.307))
-      g.add(box(0.44, 0.02, 0.03, M.chrome, 0, 0.62, 0.32))
+      // Coluna antracite: forno a meia altura (o micro-ondas fica por cima)
+      altura = 2.1
+      g.add(box(0.6, 2.1, 0.6, M.anthracite))
+      g.add(box(0.56, 0.58, 0.012, M.black, 0, 0.82, 0.3))
+      g.add(box(0.42, 0.3, 0.006, M.glass, 0, 0.92, 0.307))
+      g.add(box(0.44, 0.02, 0.03, M.chrome, 0, 1.3, 0.32))
       raio = 0.45
       break
     }
     case "placa": {
-      g.add(box(0.6, 0.86, 0.6, M.cabinet))
+      g.add(box(0.6, 0.86, 0.6, M.anthracite))
       g.add(box(0.62, 0.04, 0.62, M.counter, 0, 0.86, 0))
       g.add(box(0.58, 0.012, 0.5, M.glass, 0, 0.9, 0))
       for (const [x, z, r] of [[-0.13, -0.1, 0.1], [0.14, -0.1, 0.08], [-0.13, 0.12, 0.08], [0.14, 0.12, 0.1]] as const) {
@@ -125,30 +134,28 @@ export function buildModel(tipo: Tipo, M: Mats): { group: THREE.Group; altura: n
       break
     }
     case "exaustor": {
-      // Chaminé de parede por cima da placa (atrás = -Z); fica abaixo do
-      // corte das paredes para não esconder nada.
-      g.add(box(0.6, 0.08, 0.5, M.steel, 0, 1.32, -0.05))
-      g.add(box(0.56, 0.006, 0.46, M.darkGrey, 0, 1.317, -0.05))
-      g.add(box(0.28, 0.42, 0.24, M.steel, 0, 1.4, -0.18))
-      altura = 1.82
+      // Telescópico, embutido no móvel superior por cima da placa: só se vê
+      // a pala de vidro puxada para fora.
+      g.add(box(0.58, 0.035, 0.3, M.steel, 0, 1.41, -0.02))
+      g.add(box(0.58, 0.02, 0.03, M.glass, 0, 1.41, 0.14))
+      altura = 2.1
       raio = 0.4
       break
     }
     case "microondas": {
-      // Em cima da bancada
-      g.add(box(0.6, 0.86, 0.6, M.cabinet))
-      g.add(box(0.62, 0.04, 0.62, M.counter, 0, 0.86, 0))
-      g.add(roundBox(0.48, 0.28, 0.36, 0.02, M.steel, 0, 0.9, -0.05))
-      g.add(box(0.32, 0.2, 0.005, M.glass, -0.05, 0.94, 0.13))
-      altura = 1.18
-      raio = 0.45
+      // Encastrado na coluna do forno, por cima dele (só a frente)
+      g.add(box(0.56, 0.38, 0.012, M.black, 0, 1.42, 0.302))
+      g.add(box(0.3, 0.22, 0.006, M.glass, -0.06, 1.5, 0.31))
+      // A luz fica acima da do forno, para não se sobreporem
+      altura = 2.38
+      raio = 0.4
       break
     }
     case "loica": {
-      g.add(box(0.6, 0.86, 0.6, M.cabinet))
+      // Integrada: frente igual aos móveis
+      g.add(box(0.6, 0.86, 0.6, M.anthracite))
       g.add(box(0.62, 0.04, 0.62, M.counter, 0, 0.86, 0))
-      g.add(box(0.58, 0.78, 0.01, M.steel, 0, 0.04, 0.3))
-      g.add(box(0.4, 0.02, 0.03, M.chrome, 0, 0.74, 0.32))
+      g.add(box(0.6, 0.1, 0.005, M.darkGrey, 0, 0, 0.302))
       raio = 0.45
       break
     }
@@ -201,7 +208,22 @@ export function buildModel(tipo: Tipo, M: Mats): { group: THREE.Group; altura: n
 // ---------- Mobília de contexto ----------
 
 export type Movel = {
-  tipo: "cama" | "sofa" | "mesa" | "secretaria" | "bancada" | "estante" | "sanita" | "lavatorio" | "duche"
+  tipo:
+    | "cama"
+    | "sofa"
+    | "sofa-l"
+    | "mesa"
+    | "secretaria"
+    | "bancada"
+    | "lava-loica"
+    | "superiores"
+    | "estante"
+    | "sanita"
+    | "lavatorio"
+    | "duche"
+    | "painel"
+    | "lareira"
+    | "cortina"
   x: number
   y: number
   rot?: number
@@ -248,8 +270,54 @@ export function buildMovel(m: Movel, M: Mats): THREE.Group {
     }
     case "bancada": {
       const len = m.len ?? 1.2
-      g.add(box(len, 0.86, 0.6, M.cabinet))
+      g.add(box(len, 0.86, 0.6, M.anthracite))
       g.add(box(len + 0.02, 0.04, 0.62, M.counter, 0, 0.86, 0))
+      break
+    }
+    case "lava-loica": {
+      const len = m.len ?? 0.9
+      g.add(box(len, 0.86, 0.6, M.anthracite))
+      g.add(box(len + 0.02, 0.04, 0.62, M.counter, 0, 0.86, 0))
+      g.add(box(0.5, 0.005, 0.38, M.steel, 0, 0.9, 0))
+      g.add(box(0.03, 0.3, 0.03, M.chrome, 0, 0.9, -0.24))
+      g.add(box(0.03, 0.03, 0.18, M.chrome, 0, 1.18, -0.16))
+      break
+    }
+    case "superiores": {
+      // Móveis superiores em madeira, de 1,45 a 2,1 m, encostados à parede
+      const len = m.len ?? 1.8
+      g.add(box(len, 0.65, 0.35, M.veneer, 0, 1.45, -0.125))
+      break
+    }
+    case "painel": {
+      // Parede de destaque escura (até ao corte das paredes)
+      const len = m.len ?? 1.6
+      g.add(box(len, 1.1, 0.02, M.navy, 0, 0, 0))
+      break
+    }
+    case "lareira": {
+      // Peito de chaminé com recuperador
+      g.add(box(1.3, 1.1, 0.45, M.white, 0, 0, 0))
+      g.add(box(0.95, 0.6, 0.02, M.black, 0, 0.3, 0.225))
+      g.add(box(0.75, 0.38, 0.01, M.fire, 0, 0.4, 0.236))
+      g.add(box(1.0, 0.05, 0.12, M.darkGrey, 0, 0.25, 0.27))
+      break
+    }
+    case "cortina": {
+      const len = m.len ?? 3
+      g.add(box(len, 1.08, 0.04, M.curtain, 0, 0, 0))
+      break
+    }
+    case "sofa-l": {
+      // Secção comprida ao longo de X (costas em -Z) e chaise na ponta +X
+      const len = m.len ?? 3.2
+      const fundo = 0.95
+      g.add(box(len, 0.42, fundo, M.sofa, 0, 0, 0))
+      g.add(box(len, 0.42, 0.22, M.sofa, 0, 0.42, -fundo / 2 + 0.11))
+      g.add(box(0.2, 0.2, fundo, M.sofa, -len / 2 + 0.1, 0.42, 0))
+      for (let i = 0; i < 3; i++) g.add(box(len / 3 - 0.04, 0.06, fundo - 0.25, M.sofa, -len / 3 + i * (len / 3), 0.42, 0.1))
+      const ch = 1.7
+      g.add(box(0.95, 0.42, ch, M.sofa, len / 2 - 0.475, 0, -fundo / 2 + ch / 2))
       break
     }
     case "estante": {

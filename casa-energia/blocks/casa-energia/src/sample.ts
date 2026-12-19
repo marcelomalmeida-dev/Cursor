@@ -11,7 +11,7 @@ export const DIAS_SERIE = 60
 // Planta traçada a partir das plantas do projeto (escala 1/100, ~98 unidades
 // por metro). Origem no canto de trás à esquerda; em baixo fica a rua.
 function room(id: string, nome: string, piso: Piso, x1: number, y1: number, x2: number, y2: number): Room {
-  const chao = piso === "cave" ? "cimento" : /cozinha|despensa|wc|banho|esc/.test(id) ? "mosaico" : "madeira"
+  const chao = piso === "cave" ? "cimento" : /wc|banho|esc/.test(id) ? "mosaico" : "madeira"
   return { id, nome, piso, chao, x: x1, y: y1, w: x2 - x1, h: y2 - y1 }
 }
 
@@ -70,20 +70,20 @@ type Spec = {
 
 const SPECS: Spec[] = [
   // Cozinha e copa: bancada em L (parede esquerda e parede de trás)
-  { id: "placa", tipo: "placa", rot: 90, nome: "Placa", divisao: "cozinha", x: 77, y: 140, potencia: 7200, kwhDia: 1.3, uso: 0.9, fds: 1.4, estado: "espera", agora: 2 },
-  { id: "exaustor", tipo: "exaustor", rot: 90, nome: "Exaustor", divisao: "cozinha", x: 77, y: 140, potencia: 250, kwhDia: 0.15, uso: 0.85, fds: 1.4, estado: "espera", agora: 0.5, nota: "Bosch DHL885C." },
-  { id: "forno", tipo: "forno", rot: 90, nome: "Forno", divisao: "cozinha", x: 77, y: 199, potencia: 3400, kwhDia: 1.1, uso: 0.35, fds: 1.8, estado: "espera", agora: 1 },
-  { id: "microondas", tipo: "microondas", rot: 0, nome: "Micro-ondas", divisao: "cozinha", x: 137, y: 76, potencia: 1200, kwhDia: 0.12, uso: 0.95, estado: "espera", agora: 3 },
-  { id: "loica", tipo: "loica", rot: 0, nome: "Máquina da loiça", divisao: "cozinha", x: 294, y: 76, potencia: 1900, kwhDia: 0.95, uso: 0.75, estado: "ligado", agora: 1840 },
-  { id: "frigorifico", tipo: "frigorifico", rot: 0, nome: "Frigorífico", divisao: "cozinha", x: 362, y: 80, potencia: 150, kwhDia: 1.05, uso: 1, ruido: 0.08, estado: "ligado", agora: 96, subida: 1.55, nota: "Bosch." },
-  { id: "tv-cozinha", tipo: "tv", rot: 90, nome: "TV", divisao: "cozinha", x: 68, y: 470, potencia: 80, kwhDia: 0.22, uso: 0.9, ruido: 0.15, estado: "espera", agora: 0.5 },
+  { id: "placa", tipo: "placa", rot: 90, nome: "Placa", divisao: "cozinha", x: 78, y: 137, potencia: 7200, kwhDia: 1.3, uso: 0.9, fds: 1.4, estado: "espera", agora: 2 },
+  { id: "exaustor", tipo: "exaustor", rot: 90, nome: "Exaustor", divisao: "cozinha", x: 78, y: 137, potencia: 250, kwhDia: 0.15, uso: 0.85, fds: 1.4, estado: "espera", agora: 0.5, nota: "Bosch DHL885C." },
+  { id: "forno", tipo: "forno", rot: 90, nome: "Forno", divisao: "cozinha", x: 78, y: 255, potencia: 3400, kwhDia: 1.1, uso: 0.35, fds: 1.8, estado: "espera", agora: 1 },
+  { id: "microondas", tipo: "microondas", rot: 90, nome: "Micro-ondas", divisao: "cozinha", x: 78, y: 255, potencia: 1200, kwhDia: 0.12, uso: 0.95, estado: "espera", agora: 3 },
+  { id: "loica", tipo: "loica", rot: 0, nome: "Máquina da loiça", divisao: "cozinha", x: 288, y: 77, potencia: 1900, kwhDia: 0.95, uso: 0.75, estado: "ligado", agora: 1840 },
+  { id: "frigorifico", tipo: "frigorifico", rot: 90, nome: "Frigorífico", divisao: "cozinha", x: 78, y: 315, potencia: 150, kwhDia: 1.05, uso: 1, ruido: 0.08, estado: "ligado", agora: 96, subida: 1.55, nota: "Bosch." },
+  { id: "tv-cozinha", tipo: "tv", rot: -90, nome: "TV", divisao: "cozinha", x: 405, y: 330, potencia: 80, kwhDia: 0.22, uso: 0.9, ruido: 0.15, estado: "espera", agora: 0.5 },
   // Despensa
-  { id: "roupa", tipo: "roupa", rot: 0, nome: "Máquina de lavar roupa", divisao: "despensa", x: 480, y: 78, potencia: 2100, kwhDia: 0.85, uso: 0.45, fds: 1.6, estado: "ligado", agora: 1950 },
-  { id: "secar", tipo: "secar", rot: 0, nome: "Máquina de secar roupa", divisao: "despensa", x: 545, y: 78, potencia: 2500, kwhDia: 2.2, uso: 0.4, fds: 1.6, estado: "avariado", agora: 0, paradoDias: 6, nota: "Avaria de exemplo." },
+  { id: "roupa", tipo: "roupa", rot: -90, nome: "Máquina de lavar roupa", divisao: "despensa", x: 670, y: 168, potencia: 2100, kwhDia: 0.85, uso: 0.45, fds: 1.6, estado: "ligado", agora: 1950 },
+  { id: "secar", tipo: "secar", rot: -90, nome: "Máquina de secar roupa", divisao: "despensa", x: 670, y: 105, potencia: 2500, kwhDia: 2.2, uso: 0.4, fds: 1.6, estado: "avariado", agora: 0, paradoDias: 6, nota: "Beko BM3T38230WB. Avaria de exemplo." },
   // Sala
-  { id: "ac-sala", tipo: "ac", rot: 90, nome: "Ar condicionado", divisao: "sala", x: 185, y: 760, potencia: 2600, kwhDia: 2.4, uso: 0.85, fds: 1.5, estado: "espera", agora: 4 },
-  { id: "tv-sala", tipo: "tv", rot: 0, nome: "TV", divisao: "sala", x: 545, y: 640, potencia: 140, kwhDia: 0.42, uso: 0.95, ruido: 0.15, fds: 1.6, estado: "ligado", agora: 96 },
-  { id: "ps4", tipo: "consola", rot: 0, nome: "PS4", divisao: "sala", x: 690, y: 640, potencia: 160, kwhDia: 0.35, uso: 0.5, fds: 2, estado: "sem-sinal", agora: 0 },
+  { id: "ac-sala", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "sala", x: 515, y: 632, potencia: 2600, kwhDia: 2.4, uso: 0.85, fds: 1.5, estado: "espera", agora: 4 },
+  { id: "tv-sala", tipo: "tv", rot: -90, nome: "TV", divisao: "sala", x: 745, y: 705, potencia: 140, kwhDia: 0.42, uso: 0.95, ruido: 0.15, fds: 1.6, estado: "ligado", agora: 96 },
+  { id: "ps4", tipo: "consola", rot: 0, nome: "PS4", divisao: "sala", x: 680, y: 645, potencia: 160, kwhDia: 0.35, uso: 0.5, fds: 2, estado: "sem-sinal", agora: 0 },
   // 1.º andar
   { id: "ac-principal", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto1", x: 235, y: 157, potencia: 1800, kwhDia: 1.2, uso: 0.8, estado: "ligado", agora: 640 },
   { id: "tv-principal", tipo: "tv", rot: 90, nome: "TV", divisao: "quarto1", x: 66, y: 330, potencia: 90, kwhDia: 0.25, uso: 0.85, ruido: 0.15, estado: "espera", agora: 0.4 },
@@ -135,15 +135,26 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     { tipo: "sanita", x: 940, y: 560, rot: -90 },
   ],
   rc: [
-    { tipo: "bancada", x: 77, y: 77, len: 0.6 },
-    { tipo: "bancada", x: 77, y: 258, rot: 90, len: 0.6 },
-    { tipo: "bancada", x: 215, y: 76, len: 1.0 },
-    { tipo: "mesa", x: 260, y: 470 },
+    // Cozinha: L antracite (parede esquerda + parede de trás), colunas no fim
+    { tipo: "bancada", x: 78, y: 77, rot: 90, len: 0.6 },
+    { tipo: "bancada", x: 78, y: 196, rot: 90, len: 0.6 },
+    { tipo: "superiores", x: 78, y: 137, rot: 90, len: 1.8 },
+    { tipo: "bancada", x: 138, y: 77, len: 0.6 },
+    { tipo: "lava-loica", x: 213, y: 77, len: 0.9 },
+    { tipo: "painel", x: 423, y: 330, rot: -90, len: 1.8 },
+    { tipo: "mesa", x: 215, y: 480 },
+    // Despensa: estante de madeira na parede da direita
+    { tipo: "estante", x: 555, y: 228, rot: 180, len: 1.5 },
     { tipo: "duche", x: 478, y: 305 },
     { tipo: "lavatorio", x: 500, y: 445, rot: 180 },
     { tipo: "sanita", x: 672, y: 400, rot: -90 },
-    { tipo: "mesa", x: 320, y: 840, rot: 90 },
-    { tipo: "sofa", x: 520, y: 995, rot: 180 },
+    // Sala: lareira, canto da TV com parede escura, sofá em L de costas para a janela
+    { tipo: "lareira", x: 390, y: 643 },
+    { tipo: "painel", x: 702, y: 622, len: 1.25 },
+    { tipo: "painel", x: 763, y: 700, rot: -90, len: 1.6 },
+    { tipo: "mesa", x: 297, y: 852, rot: 90 },
+    { tipo: "sofa-l", x: 560, y: 990, rot: 180, len: 3.4 },
+    { tipo: "cortina", x: 470, y: 1040, len: 5.8 },
   ],
   andar: [
     { tipo: "cama", x: 316, y: 330, rot: -90 },
