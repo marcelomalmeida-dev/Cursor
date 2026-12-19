@@ -2,6 +2,7 @@
 // os consumos e estados são valores típicos, gerados de forma
 // determinística (a mesma casa em cada abertura). Substituir por leituras reais.
 import type { Appliance, Estado, Piso, Room } from "./model"
+import type { Movel, Tipo } from "./models"
 
 export const TARIFA_EXEMPLO = 0.1658 // €/kWh, simples, valor de exemplo
 export const FATURA_EXEMPLO_KWH = 410 // último mês, valor de exemplo
@@ -10,7 +11,8 @@ export const DIAS_SERIE = 60
 // Planta traçada a partir das plantas do projeto (escala 1/100, ~98 unidades
 // por metro). Origem no canto de trás à esquerda; em baixo fica a rua.
 function room(id: string, nome: string, piso: Piso, x1: number, y1: number, x2: number, y2: number): Room {
-  return { id, nome, piso, x: x1, y: y1, w: x2 - x1, h: y2 - y1 }
+  const chao = piso === "cave" ? "cimento" : /cozinha|despensa|wc|banho|esc/.test(id) ? "mosaico" : "madeira"
+  return { id, nome, piso, chao, x: x1, y: y1, w: x2 - x1, h: y2 - y1 }
 }
 
 export const ROOMS: Room[] = [
@@ -40,6 +42,8 @@ export const CONTORNO: Record<Piso, { x: number; y: number; w: number; h: number
 }
 
 type Spec = {
+  tipo: Tipo
+  rot: number
   id: string
   nome: string
   divisao: string
@@ -65,26 +69,26 @@ type Spec = {
 }
 
 const SPECS: Spec[] = [
-  // Cozinha e copa
-  { id: "placa", nome: "Placa", divisao: "cozinha", x: 110, y: 170, potencia: 7200, kwhDia: 1.3, uso: 0.9, fds: 1.4, estado: "espera", agora: 2 },
-  { id: "loica", nome: "Máquina da loiça", divisao: "cozinha", x: 250, y: 150, potencia: 1900, kwhDia: 0.95, uso: 0.75, estado: "ligado", agora: 1840 },
-  { id: "frigorifico", nome: "Frigorífico", divisao: "cozinha", x: 370, y: 160, potencia: 150, kwhDia: 1.05, uso: 1, ruido: 0.08, estado: "ligado", agora: 96, subida: 1.55, nota: "Bosch." },
-  { id: "forno", nome: "Forno", divisao: "cozinha", x: 110, y: 340, potencia: 3400, kwhDia: 1.1, uso: 0.35, fds: 1.8, estado: "espera", agora: 1 },
-  { id: "microondas", nome: "Micro-ondas", divisao: "cozinha", x: 370, y: 340, potencia: 1200, kwhDia: 0.12, uso: 0.95, estado: "espera", agora: 3 },
-  { id: "tv-cozinha", nome: "TV", divisao: "cozinha", x: 250, y: 500, potencia: 80, kwhDia: 0.22, uso: 0.9, ruido: 0.15, estado: "espera", agora: 0.5 },
+  // Cozinha e copa: bancada em L (parede esquerda e parede de trás)
+  { id: "placa", tipo: "placa", rot: 90, nome: "Placa", divisao: "cozinha", x: 77, y: 140, potencia: 7200, kwhDia: 1.3, uso: 0.9, fds: 1.4, estado: "espera", agora: 2 },
+  { id: "forno", tipo: "forno", rot: 90, nome: "Forno", divisao: "cozinha", x: 77, y: 199, potencia: 3400, kwhDia: 1.1, uso: 0.35, fds: 1.8, estado: "espera", agora: 1 },
+  { id: "microondas", tipo: "microondas", rot: 0, nome: "Micro-ondas", divisao: "cozinha", x: 137, y: 76, potencia: 1200, kwhDia: 0.12, uso: 0.95, estado: "espera", agora: 3 },
+  { id: "loica", tipo: "loica", rot: 0, nome: "Máquina da loiça", divisao: "cozinha", x: 294, y: 76, potencia: 1900, kwhDia: 0.95, uso: 0.75, estado: "ligado", agora: 1840 },
+  { id: "frigorifico", tipo: "frigorifico", rot: 0, nome: "Frigorífico", divisao: "cozinha", x: 362, y: 80, potencia: 150, kwhDia: 1.05, uso: 1, ruido: 0.08, estado: "ligado", agora: 96, subida: 1.55, nota: "Bosch." },
+  { id: "tv-cozinha", tipo: "tv", rot: 90, nome: "TV", divisao: "cozinha", x: 68, y: 470, potencia: 80, kwhDia: 0.22, uso: 0.9, ruido: 0.15, estado: "espera", agora: 0.5 },
   // Despensa
-  { id: "roupa", nome: "Máquina de lavar roupa", divisao: "despensa", x: 520, y: 105, potencia: 2100, kwhDia: 0.85, uso: 0.45, fds: 1.6, estado: "espera", agora: 0.5 },
-  { id: "secar", nome: "Máquina de secar roupa", divisao: "despensa", x: 630, y: 205, potencia: 2500, kwhDia: 2.2, uso: 0.4, fds: 1.6, estado: "avariado", agora: 0, paradoDias: 6, nota: "Avaria de exemplo." },
+  { id: "roupa", tipo: "roupa", rot: 0, nome: "Máquina de lavar roupa", divisao: "despensa", x: 480, y: 78, potencia: 2100, kwhDia: 0.85, uso: 0.45, fds: 1.6, estado: "ligado", agora: 1950 },
+  { id: "secar", tipo: "secar", rot: 0, nome: "Máquina de secar roupa", divisao: "despensa", x: 545, y: 78, potencia: 2500, kwhDia: 2.2, uso: 0.4, fds: 1.6, estado: "avariado", agora: 0, paradoDias: 6, nota: "Avaria de exemplo." },
   // Sala
-  { id: "ac-sala", nome: "Ar condicionado", divisao: "sala", x: 330, y: 690, potencia: 2600, kwhDia: 2.4, uso: 0.85, fds: 1.5, estado: "espera", agora: 4 },
-  { id: "tv-sala", nome: "TV", divisao: "sala", x: 600, y: 700, potencia: 140, kwhDia: 0.42, uso: 0.95, ruido: 0.15, fds: 1.6, estado: "espera", agora: 0.4 },
-  { id: "ps4", nome: "PS4", divisao: "sala", x: 600, y: 900, potencia: 160, kwhDia: 0.35, uso: 0.5, fds: 2, estado: "sem-sinal", agora: 0 },
+  { id: "ac-sala", tipo: "ac", rot: 90, nome: "Ar condicionado", divisao: "sala", x: 185, y: 760, potencia: 2600, kwhDia: 2.4, uso: 0.85, fds: 1.5, estado: "espera", agora: 4 },
+  { id: "tv-sala", tipo: "tv", rot: 0, nome: "TV", divisao: "sala", x: 545, y: 640, potencia: 140, kwhDia: 0.42, uso: 0.95, ruido: 0.15, fds: 1.6, estado: "ligado", agora: 96 },
+  { id: "ps4", tipo: "consola", rot: 0, nome: "PS4", divisao: "sala", x: 690, y: 640, potencia: 160, kwhDia: 0.35, uso: 0.5, fds: 2, estado: "sem-sinal", agora: 0 },
   // 1.º andar
-  { id: "ac-principal", nome: "Ar condicionado", divisao: "quarto1", x: 235, y: 220, potencia: 1800, kwhDia: 1.2, uso: 0.8, estado: "ligado", agora: 640 },
-  { id: "tv-principal", nome: "TV", divisao: "quarto1", x: 235, y: 470, potencia: 90, kwhDia: 0.25, uso: 0.85, ruido: 0.15, estado: "espera", agora: 0.4 },
-  { id: "ac-quarto", nome: "Ar condicionado", divisao: "quarto2", x: 370, y: 760, potencia: 1800, kwhDia: 1.0, uso: 0.7, estado: "espera", agora: 3 },
-  { id: "ac-escritorio", nome: "Ar condicionado", divisao: "quarto3", x: 700, y: 740, potencia: 1800, kwhDia: 1.1, uso: 0.75, fds: 0.4, estado: "ligado", agora: 520 },
-  { id: "frigo-escritorio", nome: "Frigorífico", divisao: "quarto3", x: 860, y: 940, potencia: 70, kwhDia: 0.55, uso: 1, ruido: 0.08, estado: "ligado", agora: 48 },
+  { id: "ac-principal", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto1", x: 235, y: 157, potencia: 1800, kwhDia: 1.2, uso: 0.8, estado: "ligado", agora: 640 },
+  { id: "tv-principal", tipo: "tv", rot: 90, nome: "TV", divisao: "quarto1", x: 66, y: 330, potencia: 90, kwhDia: 0.25, uso: 0.85, ruido: 0.15, estado: "espera", agora: 0.4 },
+  { id: "ac-quarto", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 370, y: 632, potencia: 1800, kwhDia: 1.0, uso: 0.7, estado: "espera", agora: 3 },
+  { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto3", x: 760, y: 632, potencia: 1800, kwhDia: 1.1, uso: 0.75, fds: 0.4, estado: "ligado", agora: 520 },
+  { id: "frigo-escritorio", tipo: "frigobar", rot: -90, nome: "Frigorífico", divisao: "quarto3", x: 940, y: 1005, potencia: 70, kwhDia: 0.55, uso: 1, ruido: 0.08, estado: "ligado", agora: 48 },
 ]
 
 function hash(s: string): number {
@@ -121,6 +125,35 @@ function serie(s: Spec, hoje: Date): number[] {
   return out
 }
 
+/** Mobília de contexto (não é medida), por piso. */
+export const MOBILIA: Record<Piso, Movel[]> = {
+  cave: [
+    { tipo: "estante", x: 200, y: 67, len: 2.4 },
+    { tipo: "estante", x: 480, y: 67, len: 2.4 },
+    { tipo: "estante", x: 68, y: 400, rot: 90, len: 2.0 },
+    { tipo: "sanita", x: 940, y: 560, rot: -90 },
+  ],
+  rc: [
+    { tipo: "bancada", x: 77, y: 77, len: 0.6 },
+    { tipo: "bancada", x: 77, y: 258, rot: 90, len: 0.6 },
+    { tipo: "bancada", x: 215, y: 76, len: 1.0 },
+    { tipo: "mesa", x: 260, y: 470 },
+    { tipo: "duche", x: 478, y: 305 },
+    { tipo: "lavatorio", x: 500, y: 445, rot: 180 },
+    { tipo: "sanita", x: 672, y: 400, rot: -90 },
+    { tipo: "mesa", x: 320, y: 840, rot: 90 },
+    { tipo: "sofa", x: 520, y: 995, rot: 180 },
+  ],
+  andar: [
+    { tipo: "cama", x: 316, y: 330, rot: -90 },
+    { tipo: "duche", x: 485, y: 100 },
+    { tipo: "lavatorio", x: 485, y: 230, rot: 90 },
+    { tipo: "sanita", x: 672, y: 400, rot: -90 },
+    { tipo: "cama", x: 278, y: 860, rot: 90 },
+    { tipo: "secretaria", x: 930, y: 800, rot: -90 },
+  ],
+}
+
 export function sampleAppliances(hoje = new Date()): Appliance[] {
   return SPECS.map((s) => ({
     id: s.id,
@@ -131,6 +164,8 @@ export function sampleAppliances(hoje = new Date()): Appliance[] {
     potencia: s.potencia,
     agora: s.agora,
     estado: s.estado,
+    tipo: s.tipo,
+    rot: s.rot,
     diario: serie(s, hoje),
     ultimaManutencao: s.ultimaManutencao,
     nota: s.nota,

@@ -586,6 +586,14 @@ body {
 .l3.ap.dim {
   opacity: 0.3;
 }
+.l3.ap {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 8px;
+  text-shadow: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
 .l3.ap.sel b {
   font-weight: 700;
 }

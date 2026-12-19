@@ -1,0 +1,334 @@
+import * as THREE from "three"
+
+// Modelos simples feitos de primitivas, em metros. Origem no chão, ao centro
+// da base; a frente do aparelho olha para +Z.
+
+export type Tipo =
+  | "frigorifico"
+  | "frigobar"
+  | "forno"
+  | "placa"
+  | "microondas"
+  | "loica"
+  | "roupa"
+  | "secar"
+  | "tv"
+  | "consola"
+  | "ac"
+
+export type Mats = ReturnType<typeof makeMats>
+
+export function makeMats(theme: "light" | "dark") {
+  const dark = theme === "dark"
+  const std = (color: string, roughness = 0.6, metalness = 0) =>
+    new THREE.MeshStandardMaterial({ color, roughness, metalness })
+  return {
+    white: std(dark ? "#d9d7d2" : "#f4f3f0", 0.35),
+    steel: std(dark ? "#9ea3a8" : "#cdd1d5", 0.35, 0.25),
+    black: std("#1c1d1f", 0.25, 0.1),
+    glass: std("#0c0d0f", 0.08, 0.3),
+    screen: new THREE.MeshStandardMaterial({ color: "#0a0b0d", roughness: 0.12, metalness: 0.2, emissive: "#1d2a3a", emissiveIntensity: 0 }),
+    darkGrey: std("#3a3c40", 0.5),
+    chrome: std("#e2e4e6", 0.2, 0.35),
+    counter: std(dark ? "#5b5550" : "#e7e2da", 0.4),
+    cabinet: std(dark ? "#3f3b37" : "#ffffff", 0.55),
+    wood: std(dark ? "#5a4636" : "#b08963", 0.7),
+    fabric: std(dark ? "#4a4e57" : "#9aa1ab", 0.95),
+    fabricLight: std(dark ? "#6b6f78" : "#e9e6df", 0.95),
+    pillow: std(dark ? "#8a8d93" : "#ffffff", 0.95),
+  }
+}
+
+function box(w: number, h: number, d: number, mat: THREE.Material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)
+  m.position.set(x, y + h / 2, z)
+  m.castShadow = true
+  m.receiveShadow = true
+  return m
+}
+
+function roundBox(w: number, h: number, d: number, r: number, mat: THREE.Material, x = 0, y = 0, z = 0) {
+  const shape = new THREE.Shape()
+  const hw = w / 2 - r
+  const hh = h / 2 - r
+  shape.moveTo(-hw, -h / 2)
+  shape.lineTo(hw, -h / 2)
+  shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -hh)
+  shape.lineTo(w / 2, hh)
+  shape.quadraticCurveTo(w / 2, h / 2, hw, h / 2)
+  shape.lineTo(-hw, h / 2)
+  shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, hh)
+  shape.lineTo(-w / 2, -hh)
+  shape.quadraticCurveTo(-w / 2, -h / 2, -hw, -h / 2)
+  const g = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 6 })
+  g.translate(0, 0, -d / 2)
+  const m = new THREE.Mesh(g, mat)
+  m.position.set(x, y + h / 2, z)
+  m.castShadow = true
+  m.receiveShadow = true
+  return m
+}
+
+/** Porta redonda de máquina de lavar/secar, na face da frente. */
+function drumDoor(g: THREE.Group, M: Mats, y: number, z: number) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 12, 40), M.chrome)
+  ring.position.set(0, y, z + 0.01)
+  g.add(ring)
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.155, 40), M.glass)
+  glass.position.set(0, y, z + 0.005)
+  g.add(glass)
+}
+
+export function buildModel(tipo: Tipo, M: Mats): { group: THREE.Group; altura: number; raio: number } {
+  const g = new THREE.Group()
+  let altura = 0.9
+  let raio = 0.45
+  switch (tipo) {
+    case "frigorifico": {
+      altura = 1.86
+      g.add(roundBox(0.6, 1.86, 0.66, 0.04, M.steel))
+      g.add(box(0.6, 0.006, 0.665, M.darkGrey, 0, 1.18, 0))
+      g.add(box(0.02, 0.5, 0.03, M.chrome, -0.24, 1.3, 0.35))
+      g.add(box(0.02, 0.7, 0.03, M.chrome, -0.24, 0.35, 0.35))
+      raio = 0.5
+      break
+    }
+    case "frigobar": {
+      altura = 0.85
+      g.add(roundBox(0.48, 0.85, 0.5, 0.03, M.white))
+      g.add(box(0.02, 0.3, 0.025, M.darkGrey, -0.19, 0.45, 0.26))
+      raio = 0.38
+      break
+    }
+    case "forno": {
+      // Coluna de forno embutida, com bancada por cima
+      g.add(box(0.6, 0.86, 0.6, M.cabinet))
+      g.add(box(0.62, 0.04, 0.62, M.counter, 0, 0.86, 0))
+      g.add(box(0.56, 0.5, 0.01, M.black, 0, 0.18, 0.3))
+      g.add(box(0.4, 0.28, 0.006, M.glass, 0, 0.26, 0.307))
+      g.add(box(0.44, 0.02, 0.03, M.chrome, 0, 0.62, 0.32))
+      raio = 0.45
+      break
+    }
+    case "placa": {
+      g.add(box(0.6, 0.86, 0.6, M.cabinet))
+      g.add(box(0.62, 0.04, 0.62, M.counter, 0, 0.86, 0))
+      g.add(box(0.58, 0.012, 0.5, M.glass, 0, 0.9, 0))
+      for (const [x, z, r] of [[-0.13, -0.1, 0.1], [0.14, -0.1, 0.08], [-0.13, 0.12, 0.08], [0.14, 0.12, 0.1]] as const) {
+        const c = new THREE.Mesh(new THREE.RingGeometry(r - 0.008, r, 32), M.darkGrey)
+        c.rotation.x = -Math.PI / 2
+        c.position.set(x, 0.914, z)
+        g.add(c)
+      }
+      raio = 0.45
+      break
+    }
+    case "microondas": {
+      // Em cima da bancada
+      g.add(box(0.6, 0.86, 0.6, M.cabinet))
+      g.add(box(0.62, 0.04, 0.62, M.counter, 0, 0.86, 0))
+      g.add(roundBox(0.48, 0.28, 0.36, 0.02, M.steel, 0, 0.9, -0.05))
+      g.add(box(0.32, 0.2, 0.005, M.glass, -0.05, 0.94, 0.13))
+      altura = 1.18
+      raio = 0.45
+      break
+    }
+    case "loica": {
+      g.add(box(0.6, 0.86, 0.6, M.cabinet))
+      g.add(box(0.62, 0.04, 0.62, M.counter, 0, 0.86, 0))
+      g.add(box(0.58, 0.78, 0.01, M.steel, 0, 0.04, 0.3))
+      g.add(box(0.4, 0.02, 0.03, M.chrome, 0, 0.74, 0.32))
+      raio = 0.45
+      break
+    }
+    case "roupa":
+    case "secar": {
+      altura = 0.85
+      g.add(roundBox(0.6, 0.85, 0.6, 0.03, M.white))
+      g.add(box(0.6, 0.12, 0.005, M.darkGrey, 0, 0.71, 0.302))
+      drumDoor(g, M, 0.4, 0.3)
+      raio = 0.45
+      break
+    }
+    case "tv": {
+      // Móvel baixo + televisor
+      g.add(box(1.4, 0.42, 0.4, M.wood))
+      const stand = box(0.3, 0.05, 0.2, M.black, 0, 0.42, 0)
+      g.add(stand)
+      g.add(box(0.05, 0.1, 0.05, M.black, 0, 0.47, 0))
+      g.add(box(1.12, 0.66, 0.04, M.black, 0, 0.55, 0))
+      const scr = box(1.08, 0.62, 0.005, M.screen, 0, 0.57, 0.021)
+      scr.userData.screen = true
+      g.add(scr)
+      altura = 1.21
+      raio = 0.75
+      break
+    }
+    case "consola": {
+      g.add(box(0.9, 0.42, 0.4, M.wood))
+      g.add(box(0.3, 0.05, 0.27, M.black, -0.15, 0.42, 0))
+      g.add(box(0.29, 0.005, 0.26, M.darkGrey, -0.15, 0.47, 0))
+      // Comando
+      g.add(box(0.15, 0.03, 0.09, M.black, 0.2, 0.42, 0.05))
+      altura = 0.5
+      raio = 0.5
+      break
+    }
+    case "ac": {
+      // Unidade de parede, encostada à parede (atrás = -Z), a 0,85 m
+      const body = roundBox(0.85, 0.28, 0.2, 0.06, M.white, 0, 0.85, 0)
+      g.add(body)
+      g.add(box(0.75, 0.015, 0.02, M.darkGrey, 0, 0.88, 0.1))
+      altura = 1.13
+      raio = 0.5
+      break
+    }
+  }
+  return { group: g, altura, raio }
+}
+
+// ---------- Mobília de contexto ----------
+
+export type Movel = {
+  tipo: "cama" | "sofa" | "mesa" | "secretaria" | "bancada" | "estante" | "sanita" | "lavatorio" | "duche"
+  x: number
+  y: number
+  rot?: number
+  /** Comprimento (bancadas, estantes), em metros. */
+  len?: number
+}
+
+export function buildMovel(m: Movel, M: Mats): THREE.Group {
+  const g = new THREE.Group()
+  switch (m.tipo) {
+    case "cama": {
+      g.add(box(1.6, 0.3, 2.0, M.wood, 0, 0, 0))
+      g.add(box(1.56, 0.2, 1.96, M.fabricLight, 0, 0.3, 0))
+      g.add(box(1.6, 0.9, 0.06, M.wood, 0, 0, -1.0))
+      g.add(roundBox(0.6, 0.12, 0.35, 0.05, M.pillow, -0.38, 0.5, -0.72))
+      g.add(roundBox(0.6, 0.12, 0.35, 0.05, M.pillow, 0.38, 0.5, -0.72))
+      g.add(box(1.58, 0.04, 1.2, M.fabric, 0, 0.5, 0.35))
+      break
+    }
+    case "sofa": {
+      g.add(box(2.2, 0.42, 0.9, M.fabric))
+      g.add(box(2.2, 0.4, 0.22, M.fabric, 0, 0.42, -0.34))
+      g.add(box(0.2, 0.22, 0.9, M.fabric, -1.0, 0.42, 0))
+      g.add(box(0.2, 0.22, 0.9, M.fabric, 1.0, 0.42, 0))
+      break
+    }
+    case "mesa": {
+      g.add(box(1.8, 0.04, 0.9, M.wood, 0, 0.72, 0))
+      for (const [x, z] of [[-0.82, -0.38], [0.82, -0.38], [-0.82, 0.38], [0.82, 0.38]]) g.add(box(0.05, 0.72, 0.05, M.wood, x, 0, z))
+      for (const x of [-0.55, 0, 0.55]) {
+        g.add(box(0.42, 0.45, 0.42, M.fabricLight, x, 0, -0.65))
+        g.add(box(0.42, 0.45, 0.42, M.fabricLight, x, 0, 0.65))
+      }
+      break
+    }
+    case "secretaria": {
+      g.add(box(1.4, 0.04, 0.7, M.wood, 0, 0.72, 0))
+      g.add(box(0.04, 0.72, 0.66, M.wood, -0.68, 0, 0))
+      g.add(box(0.04, 0.72, 0.66, M.wood, 0.68, 0, 0))
+      g.add(box(0.55, 0.32, 0.02, M.black, 0, 0.9, -0.2))
+      g.add(box(0.05, 0.14, 0.05, M.black, 0, 0.76, -0.22))
+      g.add(box(0.48, 0.48, 0.48, M.darkGrey, 0, 0, 0.55))
+      break
+    }
+    case "bancada": {
+      const len = m.len ?? 1.2
+      g.add(box(len, 0.86, 0.6, M.cabinet))
+      g.add(box(len + 0.02, 0.04, 0.62, M.counter, 0, 0.86, 0))
+      break
+    }
+    case "estante": {
+      const len = m.len ?? 1.6
+      for (const y of [0, 0.5, 1.0, 1.5]) g.add(box(len, 0.03, 0.4, M.wood, 0, y, 0))
+      g.add(box(0.03, 1.53, 0.4, M.wood, -len / 2, 0, 0))
+      g.add(box(0.03, 1.53, 0.4, M.wood, len / 2, 0, 0))
+      g.add(box(0.5, 0.4, 0.35, M.fabric, -0.4, 0.53, 0))
+      g.add(box(0.4, 0.3, 0.35, M.counter, 0.3, 1.03, 0))
+      break
+    }
+    case "sanita": {
+      g.add(roundBox(0.38, 0.4, 0.55, 0.12, M.white))
+      g.add(box(0.38, 0.4, 0.16, M.white, 0, 0.4, -0.2))
+      break
+    }
+    case "lavatorio": {
+      g.add(box(0.7, 0.8, 0.45, M.cabinet))
+      g.add(box(0.72, 0.06, 0.48, M.white, 0, 0.8, 0))
+      break
+    }
+    case "duche": {
+      g.add(box(0.9, 0.06, 0.9, M.white))
+      const glass = new THREE.MeshStandardMaterial({ color: "#cfe3ea", transparent: true, opacity: 0.25, roughness: 0.05 })
+      g.add(box(0.9, 1.1, 0.01, glass, 0, 0.06, 0.45))
+      break
+    }
+  }
+  return g
+}
+
+// ---------- Texturas do chão ----------
+
+const texCache = new Map<string, THREE.CanvasTexture>()
+
+export function floorTexture(kind: "madeira" | "mosaico" | "cimento", theme: "light" | "dark"): THREE.CanvasTexture {
+  const key = `${kind}:${theme}`
+  const hit = texCache.get(key)
+  if (hit) return hit
+  const c = document.createElement("canvas")
+  c.width = c.height = 256
+  const ctx = c.getContext("2d")!
+  const dark = theme === "dark"
+  let seed = 7
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  if (kind === "madeira") {
+    const base = dark ? [92, 72, 56] : [196, 160, 120]
+    const rows = 8
+    for (let r = 0; r < rows; r++) {
+      let x = -rnd() * 200
+      while (x < 256) {
+        const len = 120 + rnd() * 140
+        const v = (rnd() - 0.5) * 26
+        ctx.fillStyle = `rgb(${base[0] + v},${base[1] + v * 0.8},${base[2] + v * 0.6})`
+        ctx.fillRect(x, r * 32, len, 32)
+        ctx.strokeStyle = `rgba(0,0,0,${dark ? 0.35 : 0.18})`
+        ctx.lineWidth = 1
+        ctx.strokeRect(x + 0.5, r * 32 + 0.5, len, 31)
+        for (let i = 0; i < 5; i++) {
+          ctx.strokeStyle = `rgba(0,0,0,${0.04 + rnd() * 0.05})`
+          ctx.beginPath()
+          const yy = r * 32 + 4 + rnd() * 24
+          ctx.moveTo(x, yy)
+          ctx.bezierCurveTo(x + len / 3, yy + 2, x + (2 * len) / 3, yy - 2, x + len, yy)
+          ctx.stroke()
+        }
+        x += len
+      }
+    }
+  } else if (kind === "mosaico") {
+    ctx.fillStyle = dark ? "#55585c" : "#e9e9e6"
+    ctx.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        const v = (rnd() - 0.5) * 10
+        ctx.fillStyle = dark ? `rgb(${70 + v},${72 + v},${76 + v})` : `rgb(${236 + v},${235 + v},${231 + v})`
+        ctx.fillRect(i * 64 + 2, j * 64 + 2, 60, 60)
+      }
+  } else {
+    ctx.fillStyle = dark ? "#4a4846" : "#cfcac2"
+    ctx.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 3000; i++) {
+      ctx.fillStyle = `rgba(0,0,0,${rnd() * 0.06})`
+      ctx.fillRect(rnd() * 256, rnd() * 256, 2, 2)
+    }
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  texCache.set(key, t)
+  return t
+}

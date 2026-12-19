@@ -4,15 +4,18 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { Appliance, Estado, Piso, Room } from "./model"
 import { kwhPeriodo, PISOS } from "./model"
 import { kwh } from "./format"
+import { buildModel, buildMovel, floorTexture, makeMats, type Movel } from "./models"
 
-// Maquete 3D: a planta (unidades ~98 por metro) levantada em paredes baixas,
-// para se ver para dentro. "Casa toda" afasta os três pisos na vertical.
+// Maquete 3D: a planta (unidades ~98 por metro) com paredes cortadas a 1,1 m
+// para se ver para dentro, mobília de contexto e os aparelhos em 3D. O estado
+// de cada aparelho é uma luz por cima e um halo no chão.
 
 const U = 98
 const CX = 510
 const CZ = 545
-const WALL_H = 0.9
-const WALL_T = 0.08
+const WALL_H = 1.1
+const WALL_T = 0.1
+const OUTER_T = 0.24
 const NIVEL: Record<Piso, number> = { cave: -1, rc: 0, andar: 1 }
 const GAP_TODOS = 6.5
 
@@ -23,6 +26,7 @@ type Props = {
   theme: "light" | "dark"
   rooms: Room[]
   contorno: Record<Piso, { x: number; y: number; w: number; h: number }>
+  mobilia: Record<Piso, Movel[]>
   aparelhos: Appliance[]
   dias: number
   porDivisao: Map<string, number>
@@ -34,61 +38,59 @@ type Props = {
 }
 
 const PALETTE = {
-  light: {
-    floor: "#f3f1ec",
-    wall: "#e4dfd6",
-    outer: "#c9c2b6",
-    heat: "#257de0",
-    idle: "#ffffff",
-    idleRing: "#8b857b",
-    sel: "#252320",
-    ghost: "#e9e6e0",
-  },
-  dark: {
-    floor: "#2a2927",
-    wall: "#4a4743",
-    outer: "#6f6a62",
-    heat: "#338ced",
-    idle: "#3a3835",
-    idleRing: "#a39e94",
-    sel: "#f2efe9",
-    ghost: "#232220",
-  },
+  light: { wall: "#f7f5f1", cap: "#8f887d", outer: "#efebe4", slab: "#d8d2c8", heat: "#257de0", sel: "#252320" },
+  dark: { wall: "#5c5853", cap: "#2a2826", outer: "#55514c", slab: "#2f2d2a", heat: "#338ced", sel: "#f2efe9" },
 }
 
 const ESTADO_COR: Record<Estado, string> = {
-  ligado: "#16a34a",
-  espera: "",
-  "sem-sinal": "#e09a03",
-  avariado: "#dc2626",
+  ligado: "#22c55e",
+  espera: "#9a958c",
+  "sem-sinal": "#f2a600",
+  avariado: "#ef4444",
 }
 
 const toX = (u: number) => (u - CX) / U
 const toZ = (u: number) => (u - CZ) / U
+const elev = (piso: Piso, vista: Vista) => (vista === "todos" ? NIVEL[piso] * GAP_TODOS : 0)
 
-function elev(piso: Piso, vista: Vista) {
-  return vista === "todos" ? NIVEL[piso] * GAP_TODOS : 0
+let haloTex: THREE.CanvasTexture | null = null
+function haloTexture() {
+  if (haloTex) return haloTex
+  const c = document.createElement("canvas")
+  c.width = c.height = 128
+  const ctx = c.getContext("2d")!
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+  g.addColorStop(0, "rgba(255,255,255,0.9)")
+  g.addColorStop(0.5, "rgba(255,255,255,0.45)")
+  g.addColorStop(1, "rgba(255,255,255,0)")
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 128, 128)
+  haloTex = new THREE.CanvasTexture(c)
+  return haloTex
+}
+
+type Stage = {
+  renderer: THREE.WebGLRenderer
+  scene: THREE.Scene
+  camera: THREE.PerspectiveCamera
+  controls: OrbitControls
+  group: THREE.Group
+  sun: THREE.DirectionalLight
+  render: () => void
+  labels: { el: HTMLDivElement; pos: THREE.Vector3; id?: string }[]
+  pickables: THREE.Object3D[]
+  lastVista: Vista | null
+  hover: string | null
+  setHover: (id: string | null) => void
 }
 
 export function House3D(props: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const labelsRef = useRef<HTMLDivElement>(null)
-  // Estado do three.js que sobrevive entre renders.
-  const stage = useRef<{
-    renderer: THREE.WebGLRenderer
-    scene: THREE.Scene
-    camera: THREE.PerspectiveCamera
-    controls: OrbitControls
-    group: THREE.Group
-    render: () => void
-    labels: { el: HTMLDivElement; pos: THREE.Vector3 }[]
-    pickables: THREE.Object3D[]
-    lastVista: Vista | null
-  } | null>(null)
+  const stage = useRef<Stage | null>(null)
   const propsRef = useRef(props)
   propsRef.current = props
 
-  // Montar o renderer uma vez.
   useEffect(() => {
     const host = hostRef.current!
     let renderer: THREE.WebGLRenderer
@@ -100,34 +102,52 @@ export function House3D(props: Props) {
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.setClearColor(0x000000, 0)
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.05
+    renderer.outputColorSpace = THREE.SRGBColorSpace
     host.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8478, 1.6))
-    const sun = new THREE.DirectionalLight(0xffffff, 1.4)
-    sun.position.set(-6, 14, 9)
+    scene.add(new THREE.HemisphereLight(0xfffaf0, 0x6b655c, 1.15))
+    const sun = new THREE.DirectionalLight(0xfff3e0, 2.2)
+    sun.castShadow = true
+    sun.shadow.mapSize.set(2048, 2048)
+    sun.shadow.camera.near = 1
+    sun.shadow.camera.far = 80
+    sun.shadow.bias = -0.0004
+    sun.shadow.normalBias = 0.02
+    sun.shadow.radius = 4
     scene.add(sun)
+    scene.add(sun.target)
+    const fill = new THREE.DirectionalLight(0xdfe8ff, 0.5)
+    fill.position.set(8, 6, -6)
+    scene.add(fill)
 
-    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200)
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200)
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = false
-    controls.maxPolarAngle = Math.PI * 0.47
-    controls.minDistance = 6
+    controls.maxPolarAngle = Math.PI * 0.46
+    controls.minDistance = 4
     controls.maxDistance = 60
 
     const group = new THREE.Group()
     scene.add(group)
 
-    const s = {
+    const s: Stage = {
       renderer,
       scene,
       camera,
       controls,
       group,
-      labels: [] as { el: HTMLDivElement; pos: THREE.Vector3 }[],
-      pickables: [] as THREE.Object3D[],
-      lastVista: null as Vista | null,
+      sun,
+      labels: [],
+      pickables: [],
+      lastVista: null,
+      hover: null,
       render: () => {},
+      setHover: () => {},
     }
     const v = new THREE.Vector3()
     s.render = () => {
@@ -135,11 +155,21 @@ export function House3D(props: Props) {
       const w = host.clientWidth
       const h = host.clientHeight
       for (const l of s.labels) {
+        if (l.el.dataset.hidden === "1") {
+          l.el.style.display = "none"
+          continue
+        }
         v.copy(l.pos).project(camera)
-        const hidden = v.z > 1
-        l.el.style.display = hidden ? "none" : ""
+        l.el.style.display = v.z > 1 ? "none" : ""
         l.el.style.transform = `translate(-50%, -100%) translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`
       }
+    }
+    s.setHover = (id) => {
+      if (s.hover === id) return
+      s.hover = id
+      const sel = propsRef.current.selecionado
+      for (const l of s.labels) if (l.id) l.el.dataset.hidden = l.id === id || l.id === sel ? "0" : "1"
+      s.render()
     }
     controls.addEventListener("change", s.render)
     stage.current = s
@@ -158,19 +188,22 @@ export function House3D(props: Props) {
     ro.observe(host)
     resize()
 
-    // Clique (sem arrastar) escolhe um aparelho ou uma divisão.
     const ray = new THREE.Raycaster()
     const ndc = new THREE.Vector2()
     let down: { x: number; y: number } | null = null
-    const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY })
-    const hit = (e: PointerEvent | MouseEvent) => {
+    type Hit = { kind: "aparelho" | "divisao"; id: string; piso: Piso }
+    const hit = (e: PointerEvent): Hit | undefined => {
       const r = renderer.domElement.getBoundingClientRect()
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
       ray.setFromCamera(ndc, camera)
-      return ray.intersectObjects(s.pickables, false)[0]?.object.userData as
-        | { kind: "aparelho" | "divisao"; id: string; piso: Piso }
-        | undefined
+      for (const x of ray.intersectObjects(s.pickables, true)) {
+        let o: THREE.Object3D | null = x.object
+        while (o && !o.userData.kind) o = o.parent
+        if (o) return o.userData as Hit
+      }
+      return undefined
     }
+    const onDown = (e: PointerEvent) => (down = { x: e.clientX, y: e.clientY })
     const onUp = (e: PointerEvent) => {
       if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return
       down = null
@@ -183,37 +216,36 @@ export function House3D(props: Props) {
     }
     const onMove = (e: PointerEvent) => {
       if (e.buttons) return
-      renderer.domElement.style.cursor = hit(e) ? "pointer" : "grab"
+      const d = hit(e)
+      renderer.domElement.style.cursor = d ? "pointer" : "grab"
+      s.setHover(d?.kind === "aparelho" ? d.id : null)
     }
-    renderer.domElement.addEventListener("pointerdown", onDown)
-    renderer.domElement.addEventListener("pointerup", onUp)
-    renderer.domElement.addEventListener("pointermove", onMove)
+    const onLeave = () => s.setHover(null)
+    const el = renderer.domElement
+    el.addEventListener("pointerdown", onDown)
+    el.addEventListener("pointerup", onUp)
+    el.addEventListener("pointermove", onMove)
+    el.addEventListener("pointerleave", onLeave)
 
     return () => {
       ro.disconnect()
       controls.dispose()
       renderer.dispose()
-      renderer.domElement.remove()
+      el.remove()
       stage.current = null
     }
   }, [])
 
-  // Reconstruir a cena quando os dados ou a vista mudam.
   useEffect(() => {
     const s = stage.current
     if (!s) return
-    const { vista, theme, rooms, contorno, aparelhos, dias, porDivisao, divisao, selecionado } = props
+    const { vista, theme, rooms, contorno, mobilia, aparelhos, dias, porDivisao, divisao, selecionado } = props
     const pal = PALETTE[theme]
+    const M = makeMats(theme)
 
     for (const child of [...s.group.children]) {
       s.group.remove(child)
-      child.traverse((o) => {
-        const m = o as THREE.Mesh
-        m.geometry?.dispose()
-        const mat = m.material as THREE.Material | THREE.Material[] | undefined
-        if (Array.isArray(mat)) mat.forEach((x) => x.dispose())
-        else mat?.dispose()
-      })
+      child.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
     }
     s.pickables = []
     const labelHost = labelsRef.current!
@@ -223,9 +255,8 @@ export function House3D(props: Props) {
     const pisos: Piso[] = vista === "todos" ? ["cave", "rc", "andar"] : [vista]
     const roomPiso = new Map(rooms.map((r) => [r.id, r.piso]))
     const maxRoom = Math.max(...porDivisao.values(), 0.001)
-    const maxK = Math.max(...aparelhos.map((a) => kwhPeriodo(a.diario, dias)), 0.001)
 
-    const addLabel = (title: string, sub: string | null, pos: THREE.Vector3, cls: string) => {
+    const addLabel = (title: string, sub: string | null, pos: THREE.Vector3, cls: string, id?: string) => {
       const el = document.createElement("div")
       el.className = `l3 ${cls}`
       const b = document.createElement("b")
@@ -236,152 +267,208 @@ export function House3D(props: Props) {
         sp.textContent = sub
         el.appendChild(sp)
       }
+      if (id) el.dataset.hidden = id === selecionado ? "0" : "1"
       labelHost.appendChild(el)
-      s.labels.push({ el, pos })
+      s.labels.push({ el, pos, id })
     }
 
-    const wallMat = new THREE.MeshLambertMaterial({ color: pal.wall })
-    const outerMat = new THREE.MeshLambertMaterial({ color: pal.outer })
-    const wall = (x1: number, z1: number, x2: number, z2: number, y: number, h: number, mat: THREE.Material) => {
+    const wallMats = (face: string) => {
+      const side = new THREE.MeshStandardMaterial({ color: face, roughness: 0.9 })
+      const cap = new THREE.MeshStandardMaterial({ color: pal.cap, roughness: 0.9 })
+      return [side, side, cap, side, side, side]
+    }
+    const innerMats = wallMats(pal.wall)
+    const outerMats = wallMats(pal.outer)
+    const wall = (x1: number, z1: number, x2: number, z2: number, y: number, h: number, t: number, mats: THREE.Material[]) => {
       const len = Math.hypot(x2 - x1, z2 - z1)
-      const m = new THREE.Mesh(new THREE.BoxGeometry(len + WALL_T, h, WALL_T), mat)
+      const m = new THREE.Mesh(new THREE.BoxGeometry(len + t, h, t), mats)
       m.position.set((x1 + x2) / 2, y + h / 2, (z1 + z2) / 2)
       m.rotation.y = -Math.atan2(z2 - z1, x2 - x1)
+      m.castShadow = true
+      m.receiveShadow = true
       s.group.add(m)
     }
 
     for (const piso of pisos) {
       const y = elev(piso, vista)
       const c = contorno[piso]
-      // Laje do piso
       const slab = new THREE.Mesh(
-        new THREE.BoxGeometry(c.w / U, 0.12, c.h / U),
-        new THREE.MeshLambertMaterial({ color: pal.ghost }),
+        new THREE.BoxGeometry(c.w / U + 0.1, 0.3, c.h / U + 0.1),
+        new THREE.MeshStandardMaterial({ color: pal.slab, roughness: 0.95 }),
       )
-      slab.position.set(toX(c.x + c.w / 2), y - 0.07, toZ(c.y + c.h / 2))
+      slab.position.set(toX(c.x + c.w / 2), y - 0.15, toZ(c.y + c.h / 2))
+      slab.receiveShadow = true
       s.group.add(slab)
-      // Paredes exteriores, um pouco mais altas
+
       const [ax, az, bx, bz] = [toX(c.x), toZ(c.y), toX(c.x + c.w), toZ(c.y + c.h)]
-      wall(ax, az, bx, az, y, WALL_H + 0.25, outerMat)
-      wall(bx, az, bx, bz, y, WALL_H + 0.25, outerMat)
-      wall(bx, bz, ax, bz, y, WALL_H + 0.25, outerMat)
-      wall(ax, bz, ax, az, y, WALL_H + 0.25, outerMat)
+      for (const [x1, z1, x2, z2] of [
+        [ax, az, bx, az],
+        [bx, az, bx, bz],
+        [bx, bz, ax, bz],
+        [ax, bz, ax, az],
+      ])
+        wall(x1, z1, x2, z2, y, WALL_H + 0.15, OUTER_T, outerMats)
 
       for (const r of rooms.filter((x) => x.piso === piso)) {
         const k = porDivisao.get(r.id) ?? 0
-        const col = new THREE.Color(pal.floor).lerp(new THREE.Color(pal.heat), (k / maxRoom) * (theme === "dark" ? 0.28 : 0.38))
+        const tex = floorTexture(r.chao ?? "madeira", theme).clone()
+        const rep = r.chao === "madeira" ? 1.2 : 0.8
+        tex.repeat.set(r.w / U / rep, r.h / U / rep)
+        tex.needsUpdate = true
         const sel = divisao === r.id
+        const tint = new THREE.Color("#ffffff").lerp(new THREE.Color(pal.heat), sel ? 0.35 : (k / maxRoom) * 0.16)
         const floor = new THREE.Mesh(
-          new THREE.BoxGeometry(r.w / U, 0.04, r.h / U),
-          new THREE.MeshLambertMaterial({ color: sel ? new THREE.Color(pal.heat).lerp(col, 0.4) : col }),
+          new THREE.PlaneGeometry(r.w / U, r.h / U),
+          new THREE.MeshStandardMaterial({ map: tex, color: tint, roughness: r.chao === "mosaico" ? 0.35 : 0.75 }),
         )
-        floor.position.set(toX(r.x + r.w / 2), y + 0.02, toZ(r.y + r.h / 2))
+        floor.rotation.x = -Math.PI / 2
+        floor.position.set(toX(r.x + r.w / 2), y + 0.005, toZ(r.y + r.h / 2))
+        floor.receiveShadow = true
         floor.userData = { kind: "divisao", id: r.id, piso }
         s.group.add(floor)
         s.pickables.push(floor)
+
         const [x1, z1, x2, z2] = [toX(r.x), toZ(r.y), toX(r.x + r.w), toZ(r.y + r.h)]
-        wall(x1, z1, x2, z1, y, WALL_H, wallMat)
-        wall(x2, z1, x2, z2, y, WALL_H, wallMat)
-        wall(x2, z2, x1, z2, y, WALL_H, wallMat)
-        wall(x1, z2, x1, z1, y, WALL_H, wallMat)
+        for (const [p1, q1, p2, q2] of [
+          [x1, z1, x2, z1],
+          [x2, z1, x2, z2],
+          [x2, z2, x1, z2],
+          [x1, z2, x1, z1],
+        ])
+          wall(p1, q1, p2, q2, y, WALL_H, WALL_T, innerMats)
+
         if (vista !== "todos") {
-          addLabel(
-            r.nome,
-            k > 0 ? kwh(k) : null,
-            new THREE.Vector3(x1 + 0.3, y + 0.1, z2 - 0.25),
-            "room",
-          )
+          addLabel(r.nome, k > 0 ? kwh(k) : null, new THREE.Vector3(x1 + 0.3, y + 0.05, z2 - 0.3), "room")
         }
+      }
+
+      for (const mv of mobilia[piso]) {
+        const g = buildMovel(mv, M)
+        g.position.set(toX(mv.x), y, toZ(mv.y))
+        g.rotation.y = ((mv.rot ?? 0) * Math.PI) / 180
+        s.group.add(g)
       }
 
       if (vista === "todos") {
         const tot = aparelhos
           .filter((a) => roomPiso.get(a.divisao) === piso)
           .reduce((acc, a) => acc + kwhPeriodo(a.diario, dias), 0)
-        addLabel(
-          PISOS.find((p) => p.id === piso)!.nome,
-          kwh(tot),
-          new THREE.Vector3(toX(c.x) - 0.3, y + 0.4, toZ(c.y + c.h)),
-          "floor",
-        )
+        addLabel(PISOS.find((p) => p.id === piso)!.nome, kwh(tot), new THREE.Vector3(toX(c.x) - 0.4, y + 0.5, toZ(c.y + c.h)), "floor")
       }
     }
 
-    // Aparelhos
+    const halo = haloTexture()
     for (const a of aparelhos) {
       const piso = roomPiso.get(a.divisao)
-      if (!piso || !pisos.includes(piso)) continue
+      if (!piso || !pisos.includes(piso) || !a.tipo) continue
       const y = elev(piso, vista)
-      const k = kwhPeriodo(a.diario, dias)
-      const r = 0.16 + 0.34 * Math.sqrt(k / maxK)
       const x = toX(a.x)
       const z = toZ(a.y)
-      const cy = y + 0.45 + r
-      const isSel = selecionado === a.id
+      const { group, altura, raio } = buildModel(a.tipo, M)
+      group.position.set(x, y, z)
+      group.rotation.y = ((a.rot ?? 0) * Math.PI) / 180
+      group.userData = { kind: "aparelho", id: a.id, piso }
+      if (a.estado === "ligado") {
+        group.traverse((o) => {
+          if (o.userData.screen) {
+            ;(o as THREE.Mesh).material = new THREE.MeshStandardMaterial({
+              color: "#0a0b0d",
+              emissive: "#5b7fa8",
+              emissiveIntensity: 0.9,
+              roughness: 0.2,
+            })
+          }
+        })
+      }
+      s.group.add(group)
+      s.pickables.push(group)
+
       const dim = divisao !== null && a.divisao !== divisao
-
-      const pin = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.025, 0.025, cy - y, 6),
-        new THREE.MeshLambertMaterial({ color: pal.idleRing, transparent: dim, opacity: dim ? 0.25 : 1 }),
-      )
-      pin.position.set(x, y + (cy - y) / 2, z)
-      s.group.add(pin)
-
-      const color = a.estado === "espera" ? pal.idle : ESTADO_COR[a.estado]
-      const ball = new THREE.Mesh(
-        new THREE.SphereGeometry(r, 28, 18),
-        new THREE.MeshLambertMaterial({
-          color,
-          emissive: a.estado === "ligado" ? new THREE.Color(color).multiplyScalar(0.25) : new THREE.Color(0),
+      const cor = new THREE.Color(ESTADO_COR[a.estado])
+      if (a.estado !== "espera" && !dim) {
+        const d = new THREE.Mesh(
+          new THREE.PlaneGeometry(raio * 2.6, raio * 2.6),
+          new THREE.MeshBasicMaterial({
+            map: halo,
+            color: cor,
+            transparent: true,
+            depthWrite: false,
+            opacity: a.estado === "ligado" ? 0.55 : 0.85,
+          }),
+        )
+        d.rotation.x = -Math.PI / 2
+        d.position.set(x, y + 0.012, z)
+        s.group.add(d)
+      }
+      const led = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 16, 12),
+        new THREE.MeshStandardMaterial({
+          color: cor,
+          emissive: cor,
+          emissiveIntensity: a.estado === "espera" ? 0.1 : 1.6,
           transparent: dim,
           opacity: dim ? 0.25 : 1,
         }),
       )
-      ball.position.set(x, cy, z)
-      ball.userData = { kind: "aparelho", id: a.id, piso }
-      s.group.add(ball)
-      s.pickables.push(ball)
+      led.position.set(x, y + altura + 0.22, z)
+      led.userData = { kind: "aparelho", id: a.id, piso }
+      s.group.add(led)
+      s.pickables.push(led)
 
-      if (a.estado === "espera") {
+      if (selecionado === a.id) {
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(r, 0.025, 6, 32),
-          new THREE.MeshBasicMaterial({ color: pal.idleRing, transparent: dim, opacity: dim ? 0.25 : 1 }),
+          new THREE.RingGeometry(raio * 1.15, raio * 1.15 + 0.05, 48),
+          new THREE.MeshBasicMaterial({ color: pal.sel, transparent: true, depthWrite: false }),
         )
-        ring.position.copy(ball.position)
+        ring.rotation.x = -Math.PI / 2
+        ring.position.set(x, y + 0.015, z)
         s.group.add(ring)
       }
-      if (isSel) {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(r + 0.14, 0.035, 8, 40), new THREE.MeshBasicMaterial({ color: pal.sel }))
-        ring.rotation.x = Math.PI / 2
-        ring.position.copy(ball.position)
-        s.group.add(ring)
-      }
-      if (vista !== "todos" || isSel) {
-        addLabel(a.nome, null, new THREE.Vector3(x, cy + r + 0.12, z), `ap${dim ? " dim" : ""}${isSel ? " sel" : ""}`)
-      }
+      addLabel(a.nome, kwh(kwhPeriodo(a.diario, dias)), new THREE.Vector3(x, y + altura + 0.38, z), "ap", a.id)
     }
 
-    // Câmara: só se reposiciona quando a vista muda.
     if (s.lastVista !== vista) {
       s.lastVista = vista
       if (vista === "todos") {
         s.controls.target.set(0, 0, 0)
-        s.camera.position.set(19, 17, 27)
+        s.camera.position.set(17, 15, 24)
       } else {
         const c = contorno[vista]
         s.controls.target.set(toX(c.x + c.w / 2), 0, toZ(c.y + c.h / 2))
-        s.camera.position.set(s.controls.target.x + 4, 15.5, s.controls.target.z + 11.5)
+        s.camera.position.set(s.controls.target.x + 4, 15.5, s.controls.target.z + 12.5)
       }
       s.controls.update()
     }
+    // Na casa toda, os pisos de cima fariam sombra nos de baixo: sem sombras.
+    s.sun.castShadow = vista !== "todos"
+    const span = 8
+    s.sun.target.position.set(0, 0, 0)
+    s.sun.position.set(-7, 18, 9)
+    s.sun.shadow.camera.left = -span
+    s.sun.shadow.camera.right = span
+    s.sun.shadow.camera.top = span
+    s.sun.shadow.camera.bottom = -span
+    s.sun.shadow.camera.updateProjectionMatrix()
+    s.hover = null
     s.render()
-  }, [props.vista, props.theme, props.rooms, props.aparelhos, props.dias, props.porDivisao, props.divisao, props.selecionado, props.contorno])
+  }, [
+    props.vista,
+    props.theme,
+    props.rooms,
+    props.aparelhos,
+    props.dias,
+    props.porDivisao,
+    props.divisao,
+    props.selecionado,
+    props.contorno,
+    props.mobilia,
+  ])
 
   return (
     <div className="h3d">
       <div ref={hostRef} className="h3d-canvas" />
       <div ref={labelsRef} className="h3d-labels" />
-      <div className="h3d-hint">Arrasta para rodar · roda do rato para zoom</div>
+      <div className="h3d-hint">Arrasta para rodar · roda do rato para zoom · passa o rato por um aparelho</div>
     </div>
   )
 }

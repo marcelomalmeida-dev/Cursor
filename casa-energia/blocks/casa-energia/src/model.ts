@@ -1,4 +1,5 @@
 // Tipos e contas do bloco. Sem React, para correr nos testes com node.
+import type { Tipo } from "./models"
 
 export type Estado = "ligado" | "espera" | "sem-sinal" | "avariado"
 
@@ -14,6 +15,7 @@ export type Room = {
   id: string
   nome: string
   piso: Piso
+  chao?: "madeira" | "mosaico" | "cimento"
   /** Retângulo na planta, em unidades do viewBox (1020 × 1090, ~98 por metro). */
   x: number
   y: number
@@ -33,6 +35,9 @@ export type Appliance = {
   /** Potência agora, W (0 quando desligado ou sem sinal). */
   agora: number
   estado: Estado
+  /** Modelo 3D e rotação em graus (0 = frente virada para a rua). */
+  tipo?: Tipo
+  rot?: number
   /** kWh por dia, do mais antigo para hoje. */
   diario: number[]
   ultimaManutencao?: string
