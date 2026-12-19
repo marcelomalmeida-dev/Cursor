@@ -44,7 +44,7 @@ test("raio cresce com a raiz do consumo, dentro dos limites", () => {
   assert.ok(raio(2.5, 10) > 9 && raio(2.5, 10) < 22)
 })
 
-test("dados de exemplo: só os alertas pensados, em qualquer dia da semana", () => {
+test("só os alertas pensados, em qualquer dia da semana", () => {
   for (let d = 0; d < 7; d++) {
     const hoje = new Date(2026, 11, 14 + d, 12)
     const ids = alertas(sampleAppliances(hoje)).map((a) => a.id).sort()
@@ -52,7 +52,7 @@ test("dados de exemplo: só os alertas pensados, em qualquer dia da semana", () 
   }
 })
 
-test("dados de exemplo: a máquina de secar está parada há 6 dias", () => {
+test("a máquina de secar está parada há 6 dias", () => {
   const secar = sampleAppliances(new Date(2026, 11, 19)).find((a) => a.id === "secar")!
   assert.equal(diasParado(secar.diario), 6)
 })
