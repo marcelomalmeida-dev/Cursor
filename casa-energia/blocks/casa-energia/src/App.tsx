@@ -232,7 +232,7 @@ export function App({ theme, storageKey, initial }: Props) {
                 {ESTADO_LABEL[e]}
               </span>
             ))}
-            <span>Tamanho = consumo no período · cor da divisão = consumo da divisão</span>
+            <span>{modo === "3d" ? "Luz e halo = estado" : "Tamanho = consumo no período"} · cor da divisão = consumo da divisão</span>
           </div>
         </div>
 
