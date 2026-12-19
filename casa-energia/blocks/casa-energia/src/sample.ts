@@ -167,8 +167,8 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     // Quarto principal: roupeiro de parede a parede na parede da esquerda, com a TV num nicho
     { tipo: "roupeiro", x: 76, y: 374, rot: 90, len: 4.48, nicho: 0.17 },
     { tipo: "cama", x: 323, y: 357, rot: -90 },
-    // Quarto de banho do andar, como na planta: banheira redonda no nicho, móvel de 1,5 m, bidé e sanita
-    { tipo: "banheira", x: 519, y: 126, len: 1.5 },
+    // Quarto de banho do andar, como na planta: banheira normal no nicho, encostada à parede norte, móvel de 1,5 m, bidé e sanita
+    { tipo: "banheira", x: 515, y: 88, len: 1.55, larg: 0.75 },
     { tipo: "lavatorio", x: 515, y: 262, len: 1.5 },
     { tipo: "bide", x: 672, y: 350, rot: -90 },
     { tipo: "sanita", x: 670, y: 432, rot: -90 },

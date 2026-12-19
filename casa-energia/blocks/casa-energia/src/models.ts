@@ -473,13 +473,11 @@ export function buildMovel(m: Movel, M: Mats): THREE.Group {
       break
     }
     case "banheira": {
-      // Banheira redonda; len = diâmetro
-      const r = (m.len ?? 1.5) / 2
-      const casco = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.55, 48), M.white)
-      casco.position.y = 0.275
-      casco.castShadow = casco.receiveShadow = true
-      g.add(casco)
-      const agua = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.1, r - 0.1, 0.02, 48), M.glassPane)
+      // Banheira normal: len = comprimento (ao longo de X), larg = largura
+      const len = m.len ?? 1.6
+      const w = m.larg ?? 0.75
+      g.add(box(len, 0.55, w, M.white))
+      const agua = new THREE.Mesh(new THREE.BoxGeometry(len - 0.16, 0.02, w - 0.16), M.glassPane)
       agua.position.y = 0.55
       g.add(agua)
       break
