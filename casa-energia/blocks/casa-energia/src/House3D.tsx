@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { Appliance, Estado, Piso, Room } from "./model"
-import { kwhPeriodo, PISOS } from "./model"
+import { estadoDivisao, kwhPeriodo, PISOS } from "./model"
 import { kwh } from "./format"
 import { buildModel, buildMovel, floorTexture, makeMats, type Movel } from "./models"
 import type { ALPENDRE, Janela, POLIGONO, Porta } from "./sample"
@@ -305,12 +305,24 @@ export function House3D(props: Props) {
     const roomPiso = new Map(rooms.map((r) => [r.id, r.piso]))
     const maxRoom = Math.max(...porDivisao.values(), 0.001)
 
-    const addLabel = (title: string, sub: string | null, pos: THREE.Vector3, cls: string, id?: string) => {
+    const addLabel = (
+      title: string,
+      sub: string | null,
+      pos: THREE.Vector3,
+      cls: string,
+      id?: string,
+      estado?: "avariado" | "sem-sinal" | null,
+    ) => {
       const el = document.createElement("div")
       el.className = `l3 ${cls}`
       const b = document.createElement("b")
       b.textContent = title
       el.appendChild(b)
+      if (estado) {
+        const led = document.createElement("i")
+        led.className = `room-led ${estado}`
+        el.appendChild(led)
+      }
       if (sub) {
         const sp = document.createElement("span")
         sp.textContent = sub
@@ -514,7 +526,14 @@ export function House3D(props: Props) {
           wall(p1, q1, p2, q2, y, WALL_H, WALL_T, innerMats)
 
         if (vista !== "todos") {
-          addLabel(r.nome, k > 0 ? kwh(k) : null, new THREE.Vector3(x1 + 0.3, y + 0.05, z2 - 0.3), "room")
+          addLabel(
+            r.nome,
+            k > 0 ? kwh(k) : null,
+            new THREE.Vector3(x1 + 0.3, y + 0.05, z2 - 0.3),
+            "room",
+            undefined,
+            estadoDivisao(aparelhos, r.id),
+          )
         }
       }
 

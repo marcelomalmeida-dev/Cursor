@@ -648,6 +648,20 @@ body {
   font-weight: 600;
   color: var(--muted);
 }
+.l3 .room-led {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.l3 .room-led.avariado {
+  background: var(--signal);
+}
+.l3 .room-led.sem-sinal {
+  background: var(--heat);
+}
 .l3.floor {
   font-size: 13px;
   transform-origin: right;
