@@ -1,7 +1,8 @@
+import { useLayoutEffect, useRef, useState } from "react"
 import type { Appliance, Piso, Room } from "./model"
 import { estadoDivisao, kwhPeriodo, raio } from "./model"
 import { kwh } from "./format"
-import { nomesPlanta } from "./planLabels"
+import { ledPlanta, nomesPlanta } from "./planLabels"
 
 type Props = {
   piso: Piso
@@ -21,7 +22,34 @@ type Props = {
 export const W = 1020
 export const H = 1090
 
+function TituloDivisao(props: { room: Room; estado: string | null; escala: number }) {
+  const { room: r, estado, escala } = props
+  const texto = useRef<SVGTextElement>(null)
+  const [larguraReal, setLarguraReal] = useState<number | null>(null)
+
+  useLayoutEffect(() => {
+    const medir = () => {
+      const w = texto.current?.getComputedTextLength?.()
+      if (w) setLarguraReal(w)
+    }
+    medir()
+    void document.fonts?.ready.then(medir)
+  }, [r.nome])
+
+  const led = ledPlanta({ x: r.x + 14, larguraNome: larguraReal ?? r.nome.length * 15, escala })
+  return (
+    <>
+      <text ref={texto} className="rn" x={r.x + 14} y={r.y + 32}>
+        {r.nome}
+      </text>
+      {estado && <circle className={`room-led ${estado}`} cx={led.cx} cy={r.y + 23} r={led.r} />}
+    </>
+  )
+}
+
 export function FloorPlan(props: Props) {
+  const svgRef = useRef<SVGSVGElement>(null)
+  const [escala, setEscala] = useState(0.5)
   const { piso, contorno, poligono, dias, porDivisao, divisao, selecionado, onRoom, onPick } = props
   const rooms = props.rooms.filter((r) => r.piso === piso)
   const noPiso = new Set(rooms.map((r) => r.id))
@@ -44,6 +72,19 @@ export function FloorPlan(props: Props) {
   }
 
   const viewH = piso === "cave" ? contorno.h + 40 : H
+  useLayoutEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const medir = () => {
+      const m = svg.getScreenCTM()
+      if (m && m.a > 0) setEscala(m.a)
+    }
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(svg)
+    return () => ro.disconnect()
+  }, [piso, viewH])
+
   const nomes = nomesPlanta({
     aparelhos: aparelhos.map((a, i) => ({
       id: a.id,
@@ -53,7 +94,10 @@ export function FloorPlan(props: Props) {
       y: a.y,
       r: raio(consumos[i], max),
     })),
-    rooms,
+    rooms: rooms.map((r) => {
+      const k = porDivisao.get(r.id) ?? 0
+      return { id: r.id, x: r.x, y: r.y, w: r.w, h: r.h, nome: r.nome, consumo: k > 0 ? kwh(k) : undefined }
+    }),
     viewW: W,
     viewH,
     contorno,
@@ -62,7 +106,7 @@ export function FloorPlan(props: Props) {
 
   return (
     <div className="plan">
-      <svg viewBox={`0 0 ${W} ${viewH}`} role="img" aria-label="Planta da casa">
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${viewH}`} role="img" aria-label="Planta da casa">
         {poligono ? (
           <polygon className="outline" points={poligono.map((p) => p.join(",")).join(" ")} />
         ) : (
@@ -83,17 +127,7 @@ export function FloorPlan(props: Props) {
               >
                 <title>{`${r.nome}: ${kwh(k)}`}</title>
               </rect>
-              <text className="rn" x={r.x + 14} y={r.y + 32}>
-                {r.nome}
-              </text>
-              {estado && (
-                <circle
-                  className={`room-led ${estado}`}
-                  cx={r.x + 14 + r.nome.length * 15 + 10}
-                  cy={r.y + 24}
-                  r={3.5}
-                />
-              )}
+              <TituloDivisao room={r} estado={estado} escala={escala} />
               {k > 0 && (
                 <text className="rk" x={r.x + 14} y={r.y + 52}>
                   {kwh(k)}
