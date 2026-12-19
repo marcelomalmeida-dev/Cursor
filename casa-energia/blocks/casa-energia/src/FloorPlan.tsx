@@ -1,6 +1,7 @@
 import type { Appliance, Piso, Room } from "./model"
 import { estadoDivisao, kwhPeriodo, raio } from "./model"
 import { kwh } from "./format"
+import { nomesPlanta } from "./planLabels"
 
 type Props = {
   piso: Piso
@@ -42,9 +43,26 @@ export function FloorPlan(props: Props) {
     return { dx: (i - (g.length - 1) / 2) * 40, cima: g.length > 1 && i % 2 === 1 }
   }
 
+  const viewH = piso === "cave" ? contorno.h + 40 : H
+  const nomes = nomesPlanta({
+    aparelhos: aparelhos.map((a, i) => ({
+      id: a.id,
+      nome: a.nome,
+      divisao: a.divisao,
+      x: a.x,
+      y: a.y,
+      r: raio(consumos[i], max),
+    })),
+    rooms,
+    viewW: W,
+    viewH,
+    contorno,
+  })
+  const nomeDe = new Map(nomes.map((n) => [n.id, n]))
+
   return (
     <div className="plan">
-      <svg viewBox={`0 0 ${W} ${piso === "cave" ? contorno.h + 40 : H}`} role="img" aria-label="Planta da casa">
+      <svg viewBox={`0 0 ${W} ${viewH}`} role="img" aria-label="Planta da casa">
         {poligono ? (
           <polygon className="outline" points={poligono.map((p) => p.join(",")).join(" ")} />
         ) : (
@@ -86,10 +104,9 @@ export function FloorPlan(props: Props) {
         })}
         {aparelhos.map((a, i) => {
           const r = raio(consumos[i], max)
-          const { dx, cima } = desvio(a)
+          const { dx } = desvio(a)
           const cx = a.x + dx
-          const below = !cima && a.y < contorno.y + contorno.h - 90
-          const anchor = a.x > W - 70 ? "end" : a.x < 110 ? "start" : "middle"
+          const n = nomeDe.get(a.id)!
           const dim = divisao !== null && a.divisao !== divisao
           return (
             <g
@@ -104,8 +121,8 @@ export function FloorPlan(props: Props) {
             >
               <circle className="ring" cx={cx} cy={a.y} r={r + 5} />
               <circle className="f" cx={cx} cy={a.y} r={r} />
-              <text x={cx} y={below ? a.y + r + 15 : a.y - r - 7} textAnchor={anchor}>
-                {a.nome}
+              <text x={n.x} y={n.y} textAnchor={n.anchor}>
+                {n.texto}
               </text>
             </g>
           )
