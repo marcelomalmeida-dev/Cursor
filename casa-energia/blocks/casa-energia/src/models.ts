@@ -271,6 +271,7 @@ export type Movel = {
     | "estante"
     | "sanita"
     | "bide"
+    | "murete"
     | "banheira"
     | "lavatorio"
     | "duche"
@@ -459,6 +460,11 @@ export function buildMovel(m: Movel, M: Mats): THREE.Group {
     case "sanita": {
       g.add(roundBox(0.38, 0.4, 0.55, 0.12, M.white))
       g.add(box(0.38, 0.4, 0.16, M.white, 0, 0.4, -0.2))
+      break
+    }
+    case "murete": {
+      // Murete do duche, à altura das paredes cortadas; len ao longo de Z
+      g.add(box(0.2, 1.1, m.len ?? 1, M.white))
       break
     }
     case "bide": {
