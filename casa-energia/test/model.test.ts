@@ -49,13 +49,14 @@ test("só os alertas pensados, em qualquer dia da semana", () => {
   for (let d = 0; d < 7; d++) {
     const hoje = new Date(2026, 11, 14 + d, 12)
     const ids = alertas(sampleAppliances(hoje)).map((a) => a.id).sort()
-    assert.deepEqual(ids, ["frigorifico", "ps4", "secar"], hoje.toDateString())
+    assert.deepEqual(ids, ["frigorifico", "ps4"], hoje.toDateString())
   }
 })
 
-test("a máquina de secar está parada há 6 dias", () => {
+test("a máquina de secar (nova) não está parada", () => {
   const secar = sampleAppliances(new Date(2026, 11, 19)).find((a) => a.id === "secar")!
-  assert.equal(diasParado(secar.diario), 6)
+  assert.equal(diasParado(secar.diario) < 4, true)
+  assert.equal(secar.estado, "espera")
 })
 
 function ap(id: string, divisao: string, estado: "ligado" | "espera" | "sem-sinal" | "avariado") {
@@ -79,9 +80,9 @@ test("estado da divisão: avaria ganha à falta de sinal", () => {
   assert.equal(estadoDivisao([ap("a", "sala", "avariado")], "despensa"), null)
 })
 
-test("nos dados da casa, Despensa fica avariada e Sala sem sinal", () => {
+test("nos dados da casa, a Despensa já não fica avariada e a Sala continua sem sinal", () => {
   const lista = sampleAppliances(new Date(2026, 11, 19))
-  assert.equal(estadoDivisao(lista, "despensa"), "avariado")
+  assert.equal(estadoDivisao(lista, "despensa"), null)
   assert.equal(estadoDivisao(lista, "sala"), "sem-sinal")
   assert.equal(estadoDivisao(lista, "hall"), null)
 })
