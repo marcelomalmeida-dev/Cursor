@@ -262,6 +262,7 @@ export function App({ theme, storageKey, initial }: Props) {
               dias={dias}
               periodoLabel={p.texto}
               tarifa={tarifa}
+              theme={theme}
               alertas={alertas.filter((x) => x.id === atual.id)}
               onBack={() => setSel(null)}
               onToggleAvaria={() => setEstado(atual.id, atual.estado === "avariado" ? "espera" : "avariado")}
