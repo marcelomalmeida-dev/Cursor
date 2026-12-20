@@ -15,5 +15,5 @@ const initial = {
   vista: q.get("vista") === "todos" ? ("todos" as const) : undefined,
   modo: q.get("modo") === "planta" ? ("planta" as const) : undefined,
 }
-document.body.style.background = theme === "dark" ? "#191919" : "#ffffff"
+document.body.style.background = theme === "dark" ? "#0e0e0d" : "#f6f4f1"
 ReactDOM.createRoot(document.getElementById("root")!).render(<App theme={theme} storageKey="preview" initial={initial} />)

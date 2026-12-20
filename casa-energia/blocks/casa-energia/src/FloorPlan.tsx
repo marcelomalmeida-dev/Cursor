@@ -52,7 +52,7 @@ export function FloorPlan(props: Props) {
         )}
         {rooms.map((r) => {
           const k = porDivisao.get(r.id) ?? 0
-          const alpha = Math.round((k / maxRoom) * 16)
+          const alpha = Math.round((k / maxRoom) * 28)
           return (
             <g key={r.id} className={`room${divisao === r.id ? " sel" : ""}`} onClick={() => onRoom(r.id)}>
               <rect
