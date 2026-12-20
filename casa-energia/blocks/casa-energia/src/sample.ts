@@ -99,7 +99,7 @@ const SPECS: Spec[] = [
   { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 500, y: 634, potencia: 2500, kwhDia: 1.4, uso: 0.75, fds: 0.3, estado: "ligado", agora: 540 },
   { id: "bomba-calor", tipo: "bomba-calor", rot: -90, nome: "Bomba de calor (AQS)", divisao: "cave-wc", x: 930, y: 522, potencia: 650, kwhDia: 2.0, uso: 1, ruido: 0.1, estado: "ligado", agora: 520, marca: "Insuatherm", modelo: "AquaOne 300L", nota: "COP 2,98; no inverno rende menos." },
   { id: "bomba-agua", tipo: "bomba-agua", rot: 180, nome: "Bomba de água", divisao: "cave-wc", x: 845, y: 572, potencia: 750, kwhDia: 0.35, uso: 1, ruido: 0.15, estado: "espera", agora: 2, marca: "Alanol", modelo: "VN 5/6 (submersível)", nota: "Autoclave de 200 L." },
-  { id: "monitor", tipo: "monitor", rot: 90, nome: "Monitor", divisao: "quarto2", x: 195, y: 679, potencia: 28, kwhDia: 0.22, uso: 0.7, fds: 0.3, ruido: 0.15, estado: "ligado", agora: 24, marca: "Samsung" },
+  { id: "monitor", tipo: "monitor", rot: 90, nome: "Monitor", divisao: "quarto2", x: 195, y: 760, potencia: 28, kwhDia: 0.22, uso: 0.7, fds: 0.3, ruido: 0.15, estado: "ligado", agora: 24, marca: "Samsung" },
   { id: "frigo-escritorio", tipo: "frigobar", rot: -90, nome: "Frigorífico", divisao: "quarto2", x: 540, y: 1005, potencia: 60, kwhDia: 0.3, uso: 1, ruido: 0.08, estado: "ligado", agora: 45 },
 ]
 
