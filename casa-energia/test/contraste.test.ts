@@ -35,3 +35,16 @@ test("cartões em papel e planta num campo próprio, com contorno marcado", () =
     assert.match(regra, /border:\s*1px solid var\(--ring\)/)
   }
 })
+
+const planta = readFileSync(new URL("../blocks/casa-energia/src/FloorPlan.tsx", import.meta.url), "utf8")
+
+test("nome e consumo da divisão ficam mais escuros", () => {
+  assert.match(bloco(".room .rn {"), /fill:\s*var\(--text\)/)
+  assert.match(bloco(".room .rk {"), /fill:\s*var\(--muted\)/)
+})
+
+test("a cor de consumo mistura com o campo e chega a 40%", () => {
+  assert.match(planta, /Math\.round\(\(k \/ maxRoom\) \* 40\)/)
+  assert.match(planta, /var\(--heat\) \$\{alpha\}%, var\(--field\)/)
+  assert.doesNotMatch(planta, /\* 28\)/)
+})

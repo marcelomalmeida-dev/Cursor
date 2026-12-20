@@ -350,13 +350,13 @@ body {
   font-family: var(--sans);
   font-size: 28px;
   font-weight: 600;
-  fill: var(--muted);
+  fill: var(--text);
   pointer-events: none;
 }
 .room .rk {
   font-family: var(--mono);
   font-size: 22px;
-  fill: var(--faint);
+  fill: var(--muted);
   pointer-events: none;
 }
 .mk {

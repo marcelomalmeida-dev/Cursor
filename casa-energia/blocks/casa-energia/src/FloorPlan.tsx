@@ -114,7 +114,7 @@ export function FloorPlan(props: Props) {
         )}
         {rooms.map((r) => {
           const k = porDivisao.get(r.id) ?? 0
-          const alpha = Math.round((k / maxRoom) * 28)
+          const alpha = Math.round((k / maxRoom) * 40)
           const estado = estadoDivisao(props.aparelhos, r.id)
           return (
             <g key={r.id} className={`room${divisao === r.id ? " sel" : ""}`} onClick={() => onRoom(r.id)}>
@@ -123,7 +123,7 @@ export function FloorPlan(props: Props) {
                 y={r.y}
                 width={r.w}
                 height={r.h}
-                style={{ fill: `color-mix(in srgb, var(--heat) ${alpha}%, var(--bg))` }}
+                style={{ fill: `color-mix(in srgb, var(--heat) ${alpha}%, var(--field))` }}
               >
                 <title>{`${r.nome}: ${kwh(k)}`}</title>
               </rect>
