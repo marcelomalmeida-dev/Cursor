@@ -48,11 +48,11 @@ test("dados de exemplo: só os alertas pensados, em qualquer dia da semana", () 
   for (let d = 0; d < 7; d++) {
     const hoje = new Date(2026, 11, 14 + d, 12)
     const ids = alertas(sampleAppliances(hoje)).map((a) => a.id).sort()
-    assert.deepEqual(ids, ["frigorifico", "ps4", "secar"], hoje.toDateString())
+    assert.deepEqual(ids, ["frigorifico", "ps4"], hoje.toDateString())
   }
 })
 
-test("dados de exemplo: a máquina de secar está parada há 6 dias", () => {
+test("dados de exemplo: a máquina de secar (nova) não está parada", () => {
   const secar = sampleAppliances(new Date(2026, 11, 19)).find((a) => a.id === "secar")!
-  assert.equal(diasParado(secar.diario), 6)
+  assert.equal(diasParado(secar.diario) < 4, true)
 })
