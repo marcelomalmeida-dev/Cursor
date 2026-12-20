@@ -1,3 +1,4 @@
+import { useState } from "react"
 import type { Alerta, Appliance, Room } from "./model"
 import { ESTADO_LABEL, kwhPeriodo } from "./model"
 import { data, euro, kwh, watts } from "./format"
@@ -14,7 +15,19 @@ type Props = {
   onToggleAvaria: () => void
 }
 
+type Aba = "consumo" | "dados"
+
+function Campo({ label, value, wide }: { label: string; value?: string; wide?: boolean }) {
+  return (
+    <div className={wide ? "wide" : undefined}>
+      <div className="lbl">{label}</div>
+      <div className="v">{value?.trim() ? value : "—"}</div>
+    </div>
+  )
+}
+
 export function Detail({ a, room, pisoNome, dias, periodoLabel, tarifa, alertas, onBack, onToggleAvaria }: Props) {
+  const [aba, setAba] = useState<Aba>("consumo")
   const k = kwhPeriodo(a.diario, dias)
   const ult30 = a.diario.slice(-30)
   const media = ult30.reduce((s, v) => s + v, 0) / ult30.length
@@ -33,51 +46,70 @@ export function Detail({ a, room, pisoNome, dias, periodoLabel, tarifa, alertas,
         {room && <span>· {room.nome}, {pisoNome}</span>}
       </div>
 
-      <div className="facts">
-        <div>
-          <div className="lbl">Agora</div>
-          <div className="v">{a.estado === "sem-sinal" ? "—" : watts(a.agora)}</div>
-        </div>
-        <div>
-          <div className="lbl">Potência nominal</div>
-          <div className="v">{watts(a.potencia)}</div>
-        </div>
-        <div>
-          <div className="lbl">Consumo, {periodoLabel}</div>
-          <div className="v">{kwh(k)}</div>
-        </div>
-        <div>
-          <div className="lbl">Custo, {periodoLabel}</div>
-          <div className="v">{euro(k * tarifa)}</div>
-        </div>
-        <div>
-          <div className="lbl">Média por dia</div>
-          <div className="v">{kwh(media)}</div>
-        </div>
-        <div>
-          <div className="lbl">Última manutenção</div>
-          <div className="v">{a.ultimaManutencao ? data(a.ultimaManutencao) : "—"}</div>
-        </div>
+      <div className="seg card-tabs" role="tablist" aria-label="Ficha do aparelho">
+        <button role="tab" aria-selected={aba === "consumo"} aria-pressed={aba === "consumo"} onClick={() => setAba("consumo")}>
+          Consumo
+        </button>
+        <button role="tab" aria-selected={aba === "dados"} aria-pressed={aba === "dados"} onClick={() => setAba("dados")}>
+          Dados
+        </button>
       </div>
 
-      <svg className="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Consumo nos últimos 30 dias">
-        {ult30.map((v, i) => {
-          const h = v > 0 ? Math.max(1.5, (v / max) * 40) : 1.5
-          return <rect key={i} className={v > 0 ? "" : "z"} x={i * bw + 0.3} y={40 - h} width={bw - 0.6} height={h} />
-        })}
-      </svg>
-      <div className="spark-lbl">
-        <span>há 30 dias</span>
-        <span>hoje</span>
-      </div>
+      {aba === "consumo" ? (
+        <>
+          <div className="facts">
+            <div>
+              <div className="lbl">Agora</div>
+              <div className="v">{a.estado === "sem-sinal" ? "—" : watts(a.agora)}</div>
+            </div>
+            <div>
+              <div className="lbl">Potência nominal</div>
+              <div className="v">{watts(a.potencia)}</div>
+            </div>
+            <div>
+              <div className="lbl">Consumo, {periodoLabel}</div>
+              <div className="v">{kwh(k)}</div>
+            </div>
+            <div>
+              <div className="lbl">Custo, {periodoLabel}</div>
+              <div className="v">{euro(k * tarifa)}</div>
+            </div>
+            <div>
+              <div className="lbl">Média por dia</div>
+              <div className="v">{kwh(media)}</div>
+            </div>
+            <div>
+              <div className="lbl">Última manutenção</div>
+              <div className="v">{a.ultimaManutencao ? data(a.ultimaManutencao) : "—"}</div>
+            </div>
+          </div>
 
-      {alertas.map((al, i) => (
-        <p key={i} className={`alert ${al.tom}`}>
-          <span className={`dot ${al.tom}`} />
-          {al.texto[0].toUpperCase() + al.texto.slice(1)}
-        </p>
-      ))}
-      {a.nota && <p className="note">{a.nota}</p>}
+          <svg className="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Consumo nos últimos 30 dias">
+            {ult30.map((v, i) => {
+              const h = v > 0 ? Math.max(1.5, (v / max) * 40) : 1.5
+              return <rect key={i} className={v > 0 ? "" : "z"} x={i * bw + 0.3} y={40 - h} width={bw - 0.6} height={h} />
+            })}
+          </svg>
+          <div className="spark-lbl">
+            <span>há 30 dias</span>
+            <span>hoje</span>
+          </div>
+
+          {alertas.map((al, i) => (
+            <p key={i} className={`alert ${al.tom}`}>
+              <span className={`dot ${al.tom}`} />
+              {al.texto[0].toUpperCase() + al.texto.slice(1)}
+            </p>
+          ))}
+          {a.nota && <p className="note">{a.nota}</p>}
+        </>
+      ) : (
+        <div className="facts">
+          <Campo label="Marca" value={a.marca} />
+          <Campo label="Modelo" value={a.modelo} />
+          <Campo label="Número de série" value={a.serie} wide />
+        </div>
+      )}
 
       <button className="btn" onClick={onToggleAvaria}>
         {a.estado === "avariado" ? "Marcar como reparado" : "Marcar como avariado"}

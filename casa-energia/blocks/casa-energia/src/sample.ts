@@ -1,11 +1,11 @@
-// Dados de exemplo. Os aparelhos são os da casa (lista do Marcelo, 19 dez 2026);
+// Os aparelhos são os da casa (lista do Marcelo, 19 dez 2026);
 // os consumos e estados são valores típicos, gerados de forma
 // determinística (a mesma casa em cada abertura). Substituir por leituras reais.
 import type { Appliance, Estado, Piso, Room } from "./model"
 import type { Movel, Tipo } from "./models"
 
-export const TARIFA_EXEMPLO = 0.1658 // €/kWh, simples, valor de exemplo
-export const FATURA_EXEMPLO_KWH = 410 // último mês, valor de exemplo
+export const TARIFA_EXEMPLO = 0.1658 // €/kWh, tarifa simples
+export const FATURA_EXEMPLO_KWH = 410 // último mês, kWh
 export const DIAS_SERIE = 60
 
 // Planta traçada a partir das plantas do projeto (escala 1/100, ~98 unidades
@@ -62,6 +62,9 @@ type Spec = {
   agora: number
   ultimaManutencao?: string
   nota?: string
+  marca?: string
+  modelo?: string
+  serie?: string
   /** Últimos n dias a zero (avaria). */
   paradoDias?: number
   /** Multiplicador nos últimos 4 dias (anomalia). */
@@ -70,27 +73,27 @@ type Spec = {
 
 const SPECS: Spec[] = [
   // Cozinha e copa: bancada em L (parede esquerda e parede de trás)
-  { id: "placa", tipo: "placa", rot: 90, nome: "Placa", divisao: "cozinha", x: 78, y: 137, potencia: 7200, kwhDia: 1.3, uso: 0.9, fds: 1.4, estado: "espera", agora: 2 },
-  { id: "exaustor", tipo: "exaustor", rot: 90, nome: "Exaustor", divisao: "cozinha", x: 78, y: 137, potencia: 250, kwhDia: 0.15, uso: 0.85, fds: 1.4, estado: "espera", agora: 0.5, nota: "Bosch DHL885C." },
-  { id: "forno", tipo: "forno", rot: 90, nome: "Forno", divisao: "cozinha", x: 78, y: 255, potencia: 3400, kwhDia: 1.1, uso: 0.35, fds: 1.8, estado: "espera", agora: 1 },
-  { id: "microondas", tipo: "microondas", rot: 90, nome: "Micro-ondas", divisao: "cozinha", x: 78, y: 255, potencia: 1200, kwhDia: 0.12, uso: 0.95, estado: "espera", agora: 3 },
-  { id: "loica", tipo: "loica", rot: 0, nome: "Máquina da loiça", divisao: "cozinha", x: 288, y: 77, potencia: 1900, kwhDia: 0.95, uso: 0.75, estado: "ligado", agora: 1840 },
-  { id: "frigorifico", tipo: "frigorifico", rot: 90, nome: "Frigorífico", divisao: "cozinha", x: 78, y: 315, potencia: 150, kwhDia: 1.05, uso: 1, ruido: 0.08, estado: "ligado", agora: 96, subida: 1.55, nota: "Bosch." },
-  { id: "tv-cozinha", tipo: "tv", rot: -90, nome: "TV", divisao: "cozinha", x: 405, y: 330, potencia: 80, kwhDia: 0.22, uso: 0.9, ruido: 0.15, estado: "espera", agora: 0.5 },
+  { id: "placa", tipo: "placa", rot: 90, nome: "Placa", divisao: "cozinha", x: 78, y: 137, potencia: 7200, kwhDia: 1.3, uso: 0.9, fds: 1.4, estado: "espera", agora: 2, marca: "Bosch", modelo: "DIE645FB1E" },
+  { id: "exaustor", tipo: "exaustor", rot: 90, nome: "Exaustor", divisao: "cozinha", x: 78, y: 137, potencia: 250, kwhDia: 0.15, uso: 0.85, fds: 1.4, estado: "espera", agora: 0.5, marca: "Bosch", modelo: "DHL885C" },
+  { id: "forno", tipo: "forno", rot: 90, nome: "Forno", divisao: "cozinha", x: 78, y: 255, potencia: 3400, kwhDia: 1.1, uso: 0.35, fds: 1.8, estado: "espera", agora: 1, marca: "Bosch", modelo: "HBA74S360E" },
+  { id: "microondas", tipo: "microondas", rot: 90, nome: "Micro-ondas", divisao: "cozinha", x: 78, y: 255, potencia: 1200, kwhDia: 0.12, uso: 0.95, estado: "espera", agora: 3, marca: "Bosch", modelo: "HMT75M664" },
+  { id: "loica", tipo: "loica", rot: 0, nome: "Máquina da loiça", divisao: "cozinha", x: 288, y: 77, potencia: 1900, kwhDia: 0.95, uso: 0.75, estado: "ligado", agora: 1840, marca: "Bosch", modelo: "SMV2ITX18E" },
+  { id: "frigorifico", tipo: "frigorifico", rot: 90, nome: "Frigorífico", divisao: "cozinha", x: 78, y: 315, potencia: 150, kwhDia: 1.05, uso: 1, ruido: 0.08, estado: "ligado", agora: 96, subida: 1.55, marca: "Bosch", modelo: "KIN86AF30F" },
+  { id: "tv-cozinha", tipo: "tv", rot: -90, nome: "TV", divisao: "cozinha", x: 405, y: 330, potencia: 80, kwhDia: 0.22, uso: 0.9, ruido: 0.15, estado: "espera", agora: 0.5, marca: "LG", modelo: "43LJ594V-ZA", serie: "712MABTAM949" },
   // Despensa
-  { id: "roupa", tipo: "roupa", rot: -90, nome: "Máquina de lavar roupa", divisao: "despensa", x: 670, y: 168, potencia: 2100, kwhDia: 0.85, uso: 0.45, fds: 1.6, estado: "ligado", agora: 1950 },
-  { id: "secar", tipo: "secar", rot: -90, nome: "Máquina de secar roupa", divisao: "despensa", x: 670, y: 105, potencia: 2500, kwhDia: 2.2, uso: 0.4, fds: 1.6, estado: "avariado", agora: 0, paradoDias: 6, nota: "Beko BM3T38230WB. Avaria de exemplo." },
+  { id: "roupa", tipo: "roupa", rot: -90, nome: "Máquina de lavar roupa", divisao: "despensa", x: 670, y: 168, potencia: 2100, kwhDia: 0.85, uso: 0.45, fds: 1.6, estado: "ligado", agora: 1950, marca: "LG", modelo: "FH4U2VFN3", serie: "807PNCY1F275" },
+  { id: "secar", tipo: "secar", rot: -90, nome: "Máquina de secar roupa", divisao: "despensa", x: 670, y: 105, potencia: 2500, kwhDia: 2.2, uso: 0.4, fds: 1.6, estado: "avariado", agora: 0, paradoDias: 6, marca: "Beko", modelo: "BM3T38230WB", serie: "26-201038-05" },
   // Sala
   { id: "ac-sala", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "sala", x: 515, y: 632, potencia: 2600, kwhDia: 2.4, uso: 0.85, fds: 1.5, estado: "espera", agora: 4 },
-  { id: "tv-sala", tipo: "tv", rot: -90, nome: "TV", divisao: "sala", x: 745, y: 705, potencia: 140, kwhDia: 0.42, uso: 0.95, ruido: 0.15, fds: 1.6, estado: "ligado", agora: 96 },
-  { id: "ps4", tipo: "consola", rot: 0, nome: "PS4", divisao: "sala", x: 680, y: 645, potencia: 160, kwhDia: 0.35, uso: 0.5, fds: 2, estado: "sem-sinal", agora: 0 },
+  { id: "tv-sala", tipo: "tv", rot: -90, nome: "TV", divisao: "sala", x: 745, y: 705, potencia: 140, kwhDia: 0.42, uso: 0.95, ruido: 0.15, fds: 1.6, estado: "ligado", agora: 96, marca: "LG", modelo: "49UK6200PLA", serie: "901MAWLC0161" },
+  { id: "ps4", tipo: "consola", rot: 0, nome: "PS4", divisao: "sala", x: 680, y: 645, potencia: 160, kwhDia: 0.35, uso: 0.5, fds: 2, estado: "sem-sinal", agora: 0, modelo: "PlayStation 4" },
   // 1.º andar
   { id: "ac-principal", tipo: "ac", rot: -90, nome: "Ar condicionado", divisao: "quarto1", x: 410, y: 543, potencia: 1800, kwhDia: 1.2, uso: 0.8, estado: "ligado", agora: 640 },
-  { id: "tv-principal", tipo: "tv", rot: 90, nome: "TV", divisao: "quarto1", x: 66, y: 330, potencia: 90, kwhDia: 0.25, uso: 0.85, ruido: 0.15, estado: "espera", agora: 0.4 },
+  { id: "tv-principal", tipo: "tv", rot: 90, nome: "TV", divisao: "quarto1", x: 66, y: 330, potencia: 90, kwhDia: 0.25, uso: 0.85, ruido: 0.15, estado: "espera", agora: 0.4, modelo: "LC-40CFG6452E" },
   { id: "ac-quarto", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto3", x: 642, y: 634, potencia: 1800, kwhDia: 1.0, uso: 0.7, estado: "espera", agora: 3 },
   { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 500, y: 634, potencia: 1800, kwhDia: 1.1, uso: 0.75, fds: 0.4, estado: "ligado", agora: 520 },
-  { id: "bomba-calor", tipo: "bomba-calor", rot: -90, nome: "Bomba de calor (AQS)", divisao: "cave-wc", x: 930, y: 522, potencia: 500, kwhDia: 1.9, uso: 1, ruido: 0.08, estado: "ligado", agora: 380, nota: "Insuatherm AquaOne 300 L." },
-  { id: "bomba-agua", tipo: "bomba-agua", rot: 180, nome: "Bomba de água", divisao: "cave-wc", x: 845, y: 572, potencia: 750, kwhDia: 0.3, uso: 1, ruido: 0.1, estado: "espera", agora: 2, nota: "Alanol VN 5/6 submersível, autoclave de 200 L." },
+  { id: "bomba-calor", tipo: "bomba-calor", rot: -90, nome: "Bomba de calor (AQS)", divisao: "cave-wc", x: 930, y: 522, potencia: 500, kwhDia: 1.9, uso: 1, ruido: 0.08, estado: "ligado", agora: 380, marca: "Insuatherm", modelo: "AquaOne 300L" },
+  { id: "bomba-agua", tipo: "bomba-agua", rot: 180, nome: "Bomba de água", divisao: "cave-wc", x: 845, y: 572, potencia: 750, kwhDia: 0.3, uso: 1, ruido: 0.1, estado: "espera", agora: 2, marca: "Alanol", modelo: "VN 5/6 (submersível)", nota: "Autoclave de 200 L." },
   { id: "monitor", tipo: "monitor", rot: 90, nome: "Monitor", divisao: "quarto2", x: 195, y: 985, potencia: 30, kwhDia: 0.18, uso: 0.7, fds: 0.3, ruido: 0.15, estado: "ligado", agora: 22 },
   { id: "frigo-escritorio", tipo: "frigobar", rot: -90, nome: "Frigorífico", divisao: "quarto2", x: 540, y: 1005, potencia: 70, kwhDia: 0.55, uso: 1, ruido: 0.08, estado: "ligado", agora: 48 },
 ]
@@ -206,6 +209,9 @@ export function sampleAppliances(hoje = new Date()): Appliance[] {
     diario: serie(s, hoje),
     ultimaManutencao: s.ultimaManutencao,
     nota: s.nota,
+    marca: s.marca,
+    modelo: s.modelo,
+    serie: s.serie,
   }))
 }
 
@@ -248,7 +254,7 @@ export const JANELAS: Record<Piso, Janela[]> = {
     { x: 213, y: 30, w: 100, eixo: "h", peitoril: 1.0 },
     { x: 573, y: 30, w: 100, eixo: "h", peitoril: 1.0 },
     { x: 30, y: 460, w: 150, eixo: "v", peitoril: 0.9 },
-    { x: 168, y: 837, w: 140, eixo: "v", peitoril: 0.9 },
+    { x: 168, y: 837, w: 140, eixo: "v", peitoril: 0 },
     { x: 370, y: 1060, w: 145, eixo: "h", peitoril: 0 },
     { x: 647, y: 1060, w: 120, eixo: "h", peitoril: 0 },
   ],

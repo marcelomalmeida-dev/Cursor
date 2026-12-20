@@ -42,6 +42,9 @@ export type Appliance = {
   diario: number[]
   ultimaManutencao?: string
   nota?: string
+  marca?: string
+  modelo?: string
+  serie?: string
 }
 
 export type Periodo = "hoje" | "7d" | "30d"

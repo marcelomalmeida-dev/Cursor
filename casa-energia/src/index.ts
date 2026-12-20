@@ -3,8 +3,8 @@ import { Worker } from "@notionhq/workers"
 const worker = new Worker()
 export default worker
 
-// Dados de exemplo por agora: o bloco não lê nenhuma base de dados.
-// Quando houver tomadas inteligentes, entra aqui a fonte "Aparelhos"
+// Por agora o bloco não lê nenhuma base de dados.
+// Quando houver tomadas inteligentes, entra aqui a fonte Equipamentos
 // (e uma sync de leituras) e o useCasaData passa a lê-las.
 worker.customBlock("casaEnergia", {
   path: "./blocks/casa-energia",

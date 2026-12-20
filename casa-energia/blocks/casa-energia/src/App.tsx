@@ -99,7 +99,6 @@ export function App({ theme, storageKey, initial }: Props) {
     <div className="app" data-theme={theme}>
       <div className="head">
         <h1>Casa · energia</h1>
-        <span className="pill">Dados de exemplo</span>
         <div className="seg" role="group" aria-label="Período">
           {PERIODOS.map((x) => (
             <button key={x.id} aria-pressed={periodo === x.id} onClick={() => setPeriodo(x.id)}>
@@ -118,7 +117,7 @@ export function App({ theme, storageKey, initial }: Props) {
         <div className="kpi">
           <div className="lbl">Custo estimado</div>
           <div className="val mono">{euro(total * tarifa)}</div>
-          <span className="cmp">tarifa de exemplo, {tarifaFmt(tarifa)} €/kWh</span>
+          <span className="cmp">tarifa {tarifaFmt(tarifa)} €/kWh</span>
         </div>
         <div className="kpi">
           <div className="lbl">Potência agora</div>
@@ -245,6 +244,7 @@ export function App({ theme, storageKey, initial }: Props) {
         <div className="side">
           {atual ? (
             <Detail
+              key={atual.id}
               a={atual}
               room={rooms.find((r) => r.id === atual.divisao)}
               pisoNome={pisoNome(pisoDe(atual.divisao))}
@@ -295,7 +295,7 @@ export function App({ theme, storageKey, initial }: Props) {
                 <span className="mono">{kwh(somaLista)}</span>
                 {!divisao && periodo === "30d" && (
                   <>
-                    <span className="muted">Última fatura (exemplo)</span>
+                    <span className="muted">Última fatura</span>
                     <span className="mono muted">{kwh(faturaKwh)}</span>
                     <span className="muted">Sem tomada medida</span>
                     <span className="mono muted">{kwh(Math.max(0, faturaKwh - somaLista))}</span>
