@@ -94,7 +94,7 @@ const SPECS: Spec[] = [
   { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 500, y: 634, potencia: 1800, kwhDia: 1.1, uso: 0.75, fds: 0.4, estado: "ligado", agora: 520 },
   { id: "bomba-calor", tipo: "bomba-calor", rot: -90, nome: "Bomba de calor (AQS)", divisao: "cave-wc", x: 930, y: 522, potencia: 500, kwhDia: 1.9, uso: 1, ruido: 0.08, estado: "ligado", agora: 380, marca: "Insuatherm", modelo: "AquaOne 300L" },
   { id: "bomba-agua", tipo: "bomba-agua", rot: 180, nome: "Bomba de água", divisao: "cave-wc", x: 845, y: 572, potencia: 750, kwhDia: 0.3, uso: 1, ruido: 0.1, estado: "espera", agora: 2, marca: "Alanol", modelo: "VN 5/6 (submersível)", nota: "Autoclave de 200 L." },
-  { id: "monitor", tipo: "monitor", rot: 90, nome: "Monitor", divisao: "quarto2", x: 195, y: 985, potencia: 30, kwhDia: 0.18, uso: 0.7, fds: 0.3, ruido: 0.15, estado: "ligado", agora: 22 },
+  { id: "monitor", tipo: "monitor", rot: 90, nome: "Monitor", divisao: "quarto2", x: 195, y: 679, potencia: 30, kwhDia: 0.18, uso: 0.7, fds: 0.3, ruido: 0.15, estado: "ligado", agora: 22 },
   { id: "frigo-escritorio", tipo: "frigobar", rot: -90, nome: "Frigorífico", divisao: "quarto2", x: 540, y: 1005, potencia: 70, kwhDia: 0.55, uso: 1, ruido: 0.08, estado: "ligado", agora: 48 },
 ]
 
@@ -181,9 +181,9 @@ export const MOBILIA: Record<Piso, Movel[]> = {
     { tipo: "lavatorio", x: 515, y: 247, len: 1.0 },
     { tipo: "bide", x: 672, y: 350, rot: -90 },
     { tipo: "sanita", x: 670, y: 432, rot: -90 },
-    // Escritório: secretária em L no canto, estante baixa
-    { tipo: "tampo", x: 209, y: 950, rot: 90, len: 1.8 },
-    { tipo: "tampo", x: 330, y: 1007, len: 1.7 },
+    // Escritório: secretária em L no canto noroeste, estante baixa
+    { tipo: "tampo", x: 209, y: 714, rot: 90, len: 1.8 },
+    { tipo: "tampo", x: 330, y: 657, len: 1.7 },
     { tipo: "estante", x: 542, y: 800, rot: -90, len: 0.9 },
     // Quarto da Lídia: roupeiro ao lado da porta, cama de solteiro com gavetas, mesa de brincar
     { tipo: "roupeiro", x: 805, y: 652, len: 2.1 },
