@@ -4,8 +4,11 @@
 import type { Appliance, Estado, Piso, Room } from "./model"
 import type { Movel, Tipo } from "./models"
 
-export const TARIFA_EXEMPLO = 0.1658 // €/kWh, simples, valor de exemplo
-export const FATURA_EXEMPLO_KWH = 410 // último mês, valor de exemplo
+// Tarifa real: EDP, simples 6,9 kVA, energia a partir de 1 jan 2027, sem IVA
+// (até 31 dez 2026 é 0,1337 com o desconto). Ver consumo-faturas.md.
+export const TARIFA_EXEMPLO = 0.1622
+// Última leitura real do contador: novembro de 2026, 12,4 kWh/dia em média.
+export const FATURA_EXEMPLO_KWH = 372
 export const DIAS_SERIE = 60
 
 // Planta traçada a partir das plantas do projeto (escala 1/100, ~98 unidades
@@ -68,8 +71,10 @@ type Spec = {
   subida?: number
 }
 
-// Consumos de exemplo mais realistas (dezembro, aquecimento ligado), estimados a partir dos
-// modelos reais: potência nominal, classe energética e uso típico de uma família.
+// Consumos de exemplo calibrados com as faturas (dez 2025 a nov 2026: 11,2 kWh/dia em média,
+// 12 a 14 kWh/dia no inverno, cerca de 3,7 kWh/dia em vazio). Cada aparelho parte do modelo
+// real (potência, classe energética) e de um uso típico; os aparelhos somam cerca de 11 kWh/dia
+// em dezembro e o resto (iluminação, router, pequenos aparelhos) fica em "Sem tomada medida".
 // kwhDia = kWh num dia em que o aparelho é usado; uso = probabilidade de ser usado.
 const SPECS: Spec[] = [
   // Cozinha e copa: bancada em L (parede esquerda e parede de trás)
@@ -81,10 +86,10 @@ const SPECS: Spec[] = [
   { id: "frigorifico", tipo: "frigorifico", rot: 90, nome: "Frigorífico", divisao: "cozinha", x: 78, y: 315, potencia: 90, kwhDia: 0.62, uso: 1, ruido: 0.08, estado: "ligado", agora: 72, subida: 1.55, nota: "Bosch KIN86AF30F, combinado integrável A++ (cerca de 225 kWh/ano)." },
   { id: "tv-cozinha", tipo: "tv", rot: -90, nome: "TV", divisao: "cozinha", x: 405, y: 330, potencia: 65, kwhDia: 0.14, uso: 0.9, ruido: 0.15, estado: "espera", agora: 0.5, nota: "LG 43LJ594V-ZA." },
   // Despensa
-  { id: "roupa", tipo: "roupa", rot: -90, nome: "Máquina de lavar roupa", divisao: "despensa", x: 670, y: 168, potencia: 2100, kwhDia: 0.65, uso: 0.5, fds: 1.6, estado: "ligado", agora: 1950, nota: "LG FH4U2VFN3." },
+  { id: "roupa", tipo: "roupa", rot: -90, nome: "Máquina de lavar roupa", divisao: "despensa", x: 670, y: 168, potencia: 2100, kwhDia: 0.65, uso: 0.5, fds: 1.6, estado: "espera", agora: 1, nota: "LG FH4U2VFN3." },
   { id: "secar", tipo: "secar", rot: -90, nome: "Máquina de secar roupa", divisao: "despensa", x: 670, y: 105, potencia: 900, kwhDia: 1.6, uso: 0.35, fds: 1.6, estado: "espera", agora: 1, nota: "Beko BM3T38230WB, bomba de calor 8 kg." },
   // Sala
-  { id: "ac-sala", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "sala", x: 515, y: 632, potencia: 2500, kwhDia: 2.6, uso: 0.8, fds: 1.5, estado: "espera", agora: 4 },
+  { id: "ac-sala", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "sala", x: 515, y: 632, potencia: 2500, kwhDia: 1.9, uso: 0.8, fds: 1.5, estado: "espera", agora: 4 },
   { id: "tv-sala", tipo: "tv", rot: -90, nome: "TV", divisao: "sala", x: 745, y: 705, potencia: 100, kwhDia: 0.4, uso: 0.95, ruido: 0.15, fds: 1.6, estado: "ligado", agora: 95, nota: "LG 49UK6200PLA." },
   { id: "ps4", tipo: "consola", rot: 0, nome: "PS4", divisao: "sala", x: 680, y: 645, potencia: 110, kwhDia: 0.2, uso: 0.45, fds: 2, estado: "sem-sinal", agora: 0, nota: "Sony PS4, com cerca de 7 anos." },
   // 1.º andar
@@ -92,7 +97,7 @@ const SPECS: Spec[] = [
   { id: "tv-principal", tipo: "tv", rot: 90, nome: "TV", divisao: "quarto1", x: 66, y: 330, potencia: 55, kwhDia: 0.08, uso: 0.7, ruido: 0.15, estado: "espera", agora: 0.5, nota: "Sharp LC-40CFG6452E." },
   { id: "ac-quarto", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto3", x: 642, y: 634, potencia: 2500, kwhDia: 1.0, uso: 0.6, estado: "espera", agora: 3 },
   { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 500, y: 634, potencia: 2500, kwhDia: 1.4, uso: 0.75, fds: 0.3, estado: "ligado", agora: 540 },
-  { id: "bomba-calor", tipo: "bomba-calor", rot: -90, nome: "Bomba de calor (AQS)", divisao: "cave-wc", x: 930, y: 522, potencia: 650, kwhDia: 2.4, uso: 1, ruido: 0.1, estado: "ligado", agora: 520, nota: "Insuatherm AquaOne 300 L, COP 2,98 (no inverno rende menos)." },
+  { id: "bomba-calor", tipo: "bomba-calor", rot: -90, nome: "Bomba de calor (AQS)", divisao: "cave-wc", x: 930, y: 522, potencia: 650, kwhDia: 2.0, uso: 1, ruido: 0.1, estado: "ligado", agora: 520, nota: "Insuatherm AquaOne 300 L, COP 2,98 (no inverno rende menos)." },
   { id: "bomba-agua", tipo: "bomba-agua", rot: 180, nome: "Bomba de água", divisao: "cave-wc", x: 845, y: 572, potencia: 750, kwhDia: 0.35, uso: 1, ruido: 0.15, estado: "espera", agora: 2, nota: "Alanol VN 5/6 submersível, autoclave de 200 L." },
   { id: "monitor", tipo: "monitor", rot: 90, nome: "Monitor", divisao: "quarto2", x: 195, y: 985, potencia: 28, kwhDia: 0.22, uso: 0.7, fds: 0.3, ruido: 0.15, estado: "ligado", agora: 24, nota: "Samsung." },
   { id: "frigo-escritorio", tipo: "frigobar", rot: -90, nome: "Frigorífico", divisao: "quarto2", x: 540, y: 1005, potencia: 60, kwhDia: 0.3, uso: 1, ruido: 0.08, estado: "ligado", agora: 45 },

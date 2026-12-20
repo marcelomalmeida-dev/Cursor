@@ -118,7 +118,7 @@ export function App({ theme, storageKey, initial }: Props) {
         <div className="kpi">
           <div className="lbl">Custo estimado</div>
           <div className="val mono">{euro(total * tarifa)}</div>
-          <span className="cmp">tarifa de exemplo, {tarifaFmt(tarifa)} €/kWh</span>
+          <span className="cmp">tarifa EDP, {tarifaFmt(tarifa)} €/kWh sem IVA</span>
         </div>
         <div className="kpi">
           <div className="lbl">Potência agora</div>
@@ -295,7 +295,7 @@ export function App({ theme, storageKey, initial }: Props) {
                 <span className="mono">{kwh(somaLista)}</span>
                 {!divisao && periodo === "30d" && (
                   <>
-                    <span className="muted">Última fatura (exemplo)</span>
+                    <span className="muted">Contador, novembro</span>
                     <span className="mono muted">{kwh(faturaKwh)}</span>
                     <span className="muted">Sem tomada medida</span>
                     <span className="mono muted">{kwh(Math.max(0, faturaKwh - somaLista))}</span>
