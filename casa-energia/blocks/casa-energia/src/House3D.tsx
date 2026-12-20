@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import type { Appliance, Estado, Piso, Room } from "./model"
-import { estadoDivisao, kwhPeriodo, PISOS } from "./model"
+import { estadoDivisao, kwhPeriodo } from "./model"
+import { COPY, pisoNome, type Lang } from "./i18n"
 import { kwh } from "./format"
 import { logoMarca } from "./logos"
 import { buildModel, buildMovel, floorTexture, makeMats, type Movel } from "./models"
@@ -26,6 +27,7 @@ export type Vista = "todos" | Piso
 type Props = {
   vista: Vista
   theme: "light" | "dark"
+  lang: Lang
   rooms: Room[]
   contorno: Record<Piso, { x: number; y: number; w: number; h: number }>
   mobilia: Record<Piso, Movel[]>
@@ -380,7 +382,7 @@ export function House3D(props: Props) {
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
     } catch {
-      host.textContent = "Este browser não mostra 3D. Usa a vista Planta."
+      host.textContent = COPY[propsRef.current.lang].sem3d
       return
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -590,7 +592,7 @@ export function House3D(props: Props) {
       const c = contorno[piso]
       const alp = alpendre[piso]
       if (alp) {
-        addLabel("Alpendre", null, new THREE.Vector3(toX(alp.areas[0].x + 20), y + 0.05, toZ(alp.areas[0].y + alp.areas[0].h / 2)), "room")
+        addLabel(COPY[props.lang].alpendre, null, new THREE.Vector3(toX(alp.areas[0].x + 20), y + 0.05, toZ(alp.areas[0].y + alp.areas[0].h / 2)), "room")
       }
 
       for (const r of rooms.filter((x) => x.piso === piso)) {
@@ -629,7 +631,7 @@ export function House3D(props: Props) {
         const tot = aparelhos
           .filter((a) => roomPiso.get(a.divisao) === piso)
           .reduce((acc, a) => acc + kwhPeriodo(a.diario, dias), 0)
-        addLabel(PISOS.find((p) => p.id === piso)!.nome, kwh(tot), new THREE.Vector3(toX(c.x) - 0.4, y + 0.5, toZ(c.y + c.h)), "floor")
+        addLabel(pisoNome(props.lang, piso), kwh(tot), new THREE.Vector3(toX(c.x) - 0.4, y + 0.5, toZ(c.y + c.h)), "floor")
       }
     }
 
@@ -747,6 +749,7 @@ export function House3D(props: Props) {
   }, [
     props.vista,
     props.theme,
+    props.lang,
     props.rooms,
     props.aparelhos,
     props.dias,

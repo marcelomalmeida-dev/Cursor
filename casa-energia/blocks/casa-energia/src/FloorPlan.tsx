@@ -15,6 +15,7 @@ type Props = {
   porDivisao: Map<string, number>
   divisao: string | null
   selecionado: string | null
+  ariaLabel?: string
   onRoom: (id: string) => void
   onPick: (id: string) => void
 }
@@ -48,6 +49,7 @@ function TituloDivisao(props: { room: Room; estado: string | null; escala: numbe
 }
 
 export function FloorPlan(props: Props) {
+  const ariaLabel = props.ariaLabel ?? "Planta da casa"
   const svgRef = useRef<SVGSVGElement>(null)
   const [escala, setEscala] = useState(0.5)
   const { piso, contorno, poligono, dias, porDivisao, divisao, selecionado, onRoom, onPick } = props
@@ -106,7 +108,7 @@ export function FloorPlan(props: Props) {
 
   return (
     <div className="plan">
-      <svg ref={svgRef} viewBox={`0 0 ${W} ${viewH}`} role="img" aria-label="Planta da casa">
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${viewH}`} role="img" aria-label={ariaLabel}>
         {poligono ? (
           <polygon className="outline" points={poligono.map((p) => p.join(",")).join(" ")} />
         ) : (

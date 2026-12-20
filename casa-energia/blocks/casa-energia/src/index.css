@@ -101,6 +101,16 @@ body {
   display: block;
   flex: none;
 }
+.head-tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.head-tools .seg {
+  margin-left: 0;
+}
 .head h1 {
   font-family: var(--display);
   font-size: 16px;
@@ -722,6 +732,108 @@ body {
 }
 .view-bar .seg {
   margin-left: auto;
+}
+.underline-tabs {
+  display: flex;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.utab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 6px 2px 8px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.utab:hover {
+  color: var(--bright);
+}
+.utab.active {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--signal);
+}
+.utab:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.analise section {
+  margin: 0 0 14px;
+}
+.analise h3 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.an-lead {
+  margin: 0 0 12px;
+  color: var(--text);
+}
+.an-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 2px 8px;
+  align-items: baseline;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+.an-row .bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 3px;
+  background: var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.an-row .bar i {
+  display: block;
+  height: 100%;
+  background: var(--heat);
+}
+.an-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.an-pair .lbl {
+  font-size: 11px;
+  color: var(--muted);
+}
+.an-pair .v {
+  font-size: 14px;
+}
+.an-rise {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  width: 100%;
+  cursor: pointer;
+}
+.an-rise small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 11px;
+}
+.an-rise:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.an-meter {
+  margin: 8px 0 0;
+  font-size: 12px;
 }
 @media (max-width: 760px) {
   .view-bar .seg {
