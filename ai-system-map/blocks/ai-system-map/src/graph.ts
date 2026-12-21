@@ -25,6 +25,7 @@ export type NodeId =
   | "logs"
   | "documents"
   | "posts"
+  | "brief"
   | "builds"
   | "roadmap"
   | "projects"
@@ -166,6 +167,15 @@ export const NODES: GraphNode[] = [
     kind: "database",
     purpose: "The unified repository for specs, plans, research, and reports.",
     notionUrl: "https://app.notion.com/p/56315a1661f246728881db833f28af98",
+  },
+  {
+    id: "brief",
+    column: "rules",
+    label: "Today brief",
+    kind: "database",
+    dimmed: true,
+    purpose: "Planned: a daily State of Today page Marcelo reads in seconds, built from Logs, Roadmap and Memories. On the Junction roadmap, not built yet.",
+    notionUrl: "https://app.notion.com/p/43d69d3ce30a81378c28f8c827550169",
   },
   {
     id: "posts",

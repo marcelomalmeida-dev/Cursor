@@ -8,6 +8,7 @@ import {
   focusSet,
   layoutSchematic,
   type PlacedComponent,
+  type PlacedInputs,
   type PlacedPin,
   type RoutedWire,
 } from "./schematic"
@@ -155,6 +156,8 @@ export function SchematicView({ rows, activityWindow, today, selected, onSelect,
             />
           ))}
 
+          {layout.inputs && <InputsBox inputs={layout.inputs} dim={focus !== null} />}
+
           {layout.outputs.map((o) => (
             <g key={o.id} className={`sch-out${dimmed(o.id) ? " is-dim" : ""}`}>
               <rect className="sch-box" x={o.x} y={o.y} width={o.w} height={o.h} rx={6} />
@@ -188,6 +191,14 @@ export function SchematicView({ rows, activityWindow, today, selected, onSelect,
           </svg>
           Bus junction
         </li>
+        {(layout.inputs || layout.components.some((c) => c.planned)) && (
+          <li>
+            <svg width="22" height="12" aria-hidden="true">
+              <rect className="sch-legend-planned" x="0.75" y="0.75" width="20.5" height="10.5" rx="3" />
+            </svg>
+            Planned, on the roadmap
+          </li>
+        )}
         <li className="muted">Hover a database to follow its wires. Click it for detail.</li>
       </ul>
     </section>
@@ -216,6 +227,36 @@ function Wire({ wire, active, dim }: { wire: RoutedWire; active: boolean; dim: b
   )
 }
 
+/** Outside sources under the agents. Dashed until the intake item on the Junction roadmap is done. */
+function InputsBox({ inputs, dim }: { inputs: PlacedInputs; dim: boolean }) {
+  const { x, y, w, h } = inputs
+  return (
+    <g className={`sch-inputs${inputs.live ? "" : " is-planned"}${dim ? " is-dim" : ""}`}>
+      <title>{inputs.live ? "Outside sources that feed the Vault" : "Planned: outside sources that will feed the Vault. Today they arrive through an agent in a chat."}</title>
+      <rect className="sch-box" x={x} y={y} width={w} height={h} rx={10} />
+      <text className="sch-src-name" x={x + 14} y={y + 21}>
+        From outside
+      </text>
+      <text className="sch-sub" x={x + 14} y={y + 37}>
+        {inputs.live ? "feeds the Vault" : "planned, via agents"}
+      </text>
+      {inputs.items.map((item) => (
+        <g key={item.id} className={`sch-input is-${item.state.replace(" ", "-")}`}>
+          <rect className="sch-input-led" x={x + 14} y={item.y - 4} width={7} height={7} rx={1.5} />
+          <text className="sch-pin-label" x={x + 28} y={item.y + 3}>
+            {item.name}
+          </text>
+          {item.state === "not connected" && (
+            <text className="sch-pin-note" x={x + w - 14} y={item.y + 3} textAnchor="end">
+              off
+            </text>
+          )}
+        </g>
+      ))}
+    </g>
+  )
+}
+
 function ComponentBox({
   c,
   dim,
@@ -228,7 +269,7 @@ function ComponentBox({
   props: Record<string, unknown>
 }) {
   return (
-    <g className={`sch-comp${dim ? " is-dim" : ""}${selected ? " is-selected" : ""}`} {...props}>
+    <g className={`sch-comp${dim ? " is-dim" : ""}${selected ? " is-selected" : ""}${c.planned ? " is-planned" : ""}`} {...props}>
       <rect className="sch-box" x={c.x} y={c.y} width={c.w} height={c.h} rx={10} />
       <text className="sch-name" x={c.x + 14} y={c.y + 25}>
         {c.name}

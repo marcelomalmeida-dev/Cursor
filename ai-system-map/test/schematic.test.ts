@@ -217,3 +217,44 @@ describe("Posts source", () => {
     assert.ok(layout.height > layoutSchematic(buildSchematic(rows, "30", today)).height)
   })
 })
+
+describe("planned hub pieces from the Junction roadmap", () => {
+  const withItems = (status: string): SystemRows => ({
+    ...rows,
+    roadmap: [
+      ...rows.roadmap,
+      { id: "r-brief", title: "Live brief: State of Today page", status, lastEdited: today, buildIds: [] },
+      { id: "r-intake", title: "Intake: outside sources feed the Vault", status, lastEdited: today, buildIds: [] },
+    ],
+  })
+
+  it("shows nothing when the roadmap has no such items", () => {
+    const s = buildSchematic(rows, "30", today)
+    assert.ok(!s.components.some((c) => c.id === "brief"))
+    assert.equal(s.inputs.length, 0)
+    assert.equal(layoutSchematic(s).inputs, null)
+  })
+
+  it("draws the brief and inputs as planned while the items are open", () => {
+    const s = buildSchematic(withItems("Backlog"), "30", today)
+    const brief = s.components.find((c) => c.id === "brief")
+    assert.equal(brief?.planned, true)
+    assert.equal(brief?.column, 2)
+    assert.ok(s.inputs.every((i) => i.state !== "live"))
+    assert.equal(s.inputs.find((i) => i.id === "slack")?.state, "not connected")
+    const layout = layoutSchematic(s)
+    const soul = layout.components.find((c) => c.id === "soul")!
+    const placedBrief = layout.components.find((c) => c.id === "brief")!
+    const skills = layout.components.find((c) => c.id === "skills")!
+    assert.ok(placedBrief.y >= soul.y + soul.h)
+    assert.ok(skills.y >= placedBrief.y + placedBrief.h)
+    const lastSource = layout.sources[layout.sources.length - 1]
+    assert.ok(layout.inputs && layout.inputs.y > lastSource.y + lastSource.h)
+  })
+
+  it("turns live only when the items are done", () => {
+    const s = buildSchematic(withItems("Passed / Done"), "30", today)
+    assert.equal(s.components.find((c) => c.id === "brief")?.planned, false)
+    assert.equal(s.inputs.find((i) => i.id === "github")?.state, "live")
+  })
+})

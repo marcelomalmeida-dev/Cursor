@@ -135,6 +135,8 @@ const logs: LogRow[] = [
 ]
 
 const roadmap: RoadmapRow[] = [
+  { id: "r-brief", title: "Live brief: State of Today page", status: "Backlog", lastEdited: "2026-12-21", buildIds: [B.junction], phase: "Post-Launch", testStatus: "Untested", priority: "P1 · Core", targetDate: null, verification: null },
+  { id: "r-intake", title: "Intake: outside sources feed the Vault", status: "Backlog", lastEdited: "2026-12-21", buildIds: [B.junction], phase: "Post-Launch", testStatus: "Untested", priority: "P2 · Nice to have", targetDate: null, verification: null },
   { id: "r-1", title: "Four-rule core with tests", status: "Passed / Done", lastEdited: "2026-12-14", buildIds: [B.interlock], phase: "M0 · Setup", testStatus: "Unit / Fake Passing", priority: "P0 · Blocker", targetDate: "2026-12-14", verification: "PR #4" },
   { id: "r-2", title: "Audit command", status: "Passed / Done", lastEdited: "2026-12-14", buildIds: [B.interlock], phase: "MVP / Phase 1", testStatus: "E2E / Live Passing", priority: "P1 · Core", targetDate: "2026-12-14", verification: "PR #6" },
   { id: "r-3", title: "Notion approval queue backend", status: "Testing / QA", lastEdited: "2026-12-16", buildIds: [B.interlock], phase: "MVP / Phase 1", testStatus: "Unit / Fake Passing", priority: "P1 · Core", targetDate: null, verification: null },

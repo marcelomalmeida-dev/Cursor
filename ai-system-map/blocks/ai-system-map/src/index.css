@@ -1391,6 +1391,7 @@ marker path {
 }
 
 .sch-comp.is-dim,
+.sch-inputs.is-dim,
 .sch-src.is-dim,
 .sch-out.is-dim {
   opacity: 0.32;
@@ -1901,4 +1902,42 @@ marker path {
     position: static;
     order: -1;
   }
+}
+
+/* Planned: on the roadmap, not built. An outline only, never a filled module. */
+.schem .is-planned > .sch-box,
+.sch-legend-planned {
+  fill: transparent;
+  stroke: var(--graphic-faint);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.sch-comp.is-planned:hover .sch-box {
+  stroke: var(--graphic);
+}
+
+.is-planned .sch-name,
+.is-planned .sch-src-name {
+  fill: var(--soft);
+}
+
+.sch-input-led {
+  fill: transparent;
+  stroke: var(--graphic);
+  stroke-width: 1.3;
+}
+
+.sch-input.is-live .sch-input-led {
+  fill: var(--rail-pass);
+  stroke: var(--rail-pass);
+}
+
+.sch-input.is-not-connected .sch-input-led {
+  stroke: var(--led-off);
+}
+
+.sch-input.is-not-connected .sch-pin-label,
+.sch-input.is-not-connected .sch-pin-note {
+  fill: var(--muted);
 }

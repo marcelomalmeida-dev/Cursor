@@ -49,6 +49,15 @@ export type Component = {
   pins: Pin[]
   /** Shown under the name. */
   role: string
+  /** On the roadmap but not built: drawn dashed, never counted as live. */
+  planned?: boolean
+}
+
+/** An outside source that should feed the Vault (Junction roadmap: Intake). */
+export type Input = {
+  id: string
+  name: string
+  state: "planned" | "live" | "not connected"
 }
 
 export type Source = {
@@ -91,7 +100,25 @@ export type Schematic = {
   components: Component[]
   outputs: Output[]
   wires: SchematicWire[]
+  /** Outside sources, from the Junction roadmap. Empty until that item exists. */
+  inputs: Input[]
+  /** Whether the intake roadmap item is done. */
+  inputsLive: boolean
 }
+
+/** A Junction roadmap item by the start of its title: does it exist, and is it done? */
+export function roadmapItem(rows: SystemRows, prefix: string): { exists: boolean; done: boolean } {
+  const row = rows.roadmap.find((r) => r.title.toLowerCase().startsWith(prefix.toLowerCase()))
+  return { exists: Boolean(row), done: row?.status === "Passed / Done" }
+}
+
+const INPUTS: Array<{ id: string; name: string; connected: boolean }> = [
+  { id: "github", name: "GitHub", connected: true },
+  { id: "gmail", name: "Gmail", connected: true },
+  { id: "calendar", name: "Calendar, meetings", connected: true },
+  { id: "drive", name: "Google Drive", connected: true },
+  { id: "slack", name: "Slack", connected: false },
+]
 
 export const pinKey = (component: NodeId, pin: string) => `pin:${component}:${pin}`
 
@@ -130,6 +157,8 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
   const recent = <T extends { date: string | null }>(list: T[]) => list.filter((r) => inWindow(r.date, window, today))
 
   const posts = rows.posts ?? []
+  const brief = roadmapItem(rows, "Live brief")
+  const intake = roadmapItem(rows, "Intake")
 
   // Sources: Marcelo certifies, the agents write.
   const sources: Source[] = []
@@ -282,6 +311,32 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
         ]
       : []),
     // Column 2: the rules every agent reads.
+    ...(brief.exists
+      ? [
+          {
+            id: "brief" as NodeId,
+            ref: "U10",
+            name: "Today brief",
+            role: "State of Today, for Marcelo",
+            column: 2 as const,
+            rows: null,
+            touched: null,
+            led: (brief.done ? "pass" : "off") as Led,
+            planned: !brief.done,
+            pins: [
+              { id: "from", label: "Built from", kind: "state" as const, note: "Logs · Roadmap · Memories", side: "none" as const },
+              { id: "reader", label: "Read by", kind: "state" as const, note: "Marcelo · desktop and phone", side: "none" as const },
+              {
+                id: "status",
+                label: "Status",
+                kind: "state" as const,
+                note: brief.done ? "live, daily" : "planned · Junction roadmap",
+                side: "none" as const,
+              },
+            ],
+          },
+        ]
+      : []),
     {
       id: "soul",
       ref: "U5",
@@ -407,7 +462,11 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
     })),
   ]
 
-  return { sources, components, outputs, wires }
+  const inputs: Input[] = intake.exists
+    ? INPUTS.map((i) => ({ id: i.id, name: i.name, state: !i.connected ? "not connected" : intake.done ? "live" : "planned" }))
+    : []
+
+  return { sources, components, outputs, wires, inputs, inputsLive: intake.done }
 }
 
 /* ------------------------------------------------------------------ layout */
@@ -435,6 +494,8 @@ export const GEO = {
   /** Lanes reserved in the gap after each column. */
   gapLanes: { 1: 6, 2: 4, 3: 3 } as Record<1 | 2 | 3, number>,
   hop: 4,
+  inputHead: 50,
+  inputRow: 22,
 }
 
 export type Point = [number, number]
@@ -473,6 +534,8 @@ export type RoutedWire = {
 
 export type Dot = { x: number; y: number; net: string; ends: NodeId[] }
 
+export type PlacedInputs = { x: number; y: number; w: number; h: number; live: boolean; items: Array<Input & { y: number }> }
+
 export type SchematicLayout = {
   width: number
   height: number
@@ -483,6 +546,7 @@ export type SchematicLayout = {
   dots: Dot[]
   junction: { x: number; y: number }
   rails: { readX: number; certX: number; busX: number; topY: number }
+  inputs: PlacedInputs | null
 }
 
 const gapWidth = (lanes: number) => 2 * GEO.stub + 20 + (lanes - 1) * GEO.lane
@@ -572,6 +636,11 @@ export function layoutSchematic(schematic: Schematic): SchematicLayout {
     placed.set("soul", place(soul, columnX(2), top))
     col2Bottom = top + componentHeight(soul) + GEO.compGap
   }
+  const brief = byId.get("brief")
+  if (brief) {
+    placed.set("brief", place(brief, columnX(2), col2Bottom))
+    col2Bottom += componentHeight(brief) + GEO.compGap
+  }
   if (skills) {
     const target = (pinY("logs", "skill") + pinY("lessons", "skill")) / 2
     const offset = GEO.head + GEO.pinH
@@ -609,9 +678,25 @@ export function layoutSchematic(schematic: Schematic): SchematicLayout {
     return { ...o, x: outX, y: oy, w: GEO.outW, h: GEO.outH, inY: oy + GEO.outH / 2 }
   })
 
+  // Outside inputs under the agents: they reach the Vault through an agent.
+  let inputs: PlacedInputs | null = null
+  if (schematic.inputs.length) {
+    const last = sources[sources.length - 1]
+    const iy = (last ? last.y + last.h : top) + GEO.compGap + 12
+    inputs = {
+      x: GEO.srcX,
+      y: iy,
+      w: GEO.srcW,
+      h: GEO.inputHead + schematic.inputs.length * GEO.inputRow + 8,
+      live: schematic.inputsLive,
+      items: schematic.inputs.map((input, i) => ({ ...input, y: iy + GEO.inputHead + i * GEO.inputRow + 12 })),
+    }
+  }
+
   const components = schematic.components.map((c) => placed.get(c.id)!).filter(Boolean)
   const boardBottom = Math.max(
     ...components.map((c) => c.y + c.h),
+    ...(inputs ? [inputs.y + inputs.h] : []),
     ...sources.map((s) => s.y + s.h),
     ...outputs.map((o) => o.y + o.h),
   )
@@ -774,6 +859,7 @@ export function layoutSchematic(schematic: Schematic): SchematicLayout {
     dots,
     junction: { x: GEO.busX, y: agents.length ? agents[agents.length - 1].outY : top },
     rails: { readX: GEO.readX, certX: GEO.certX, busX: GEO.busX, topY },
+    inputs,
   }
 }
 
