@@ -738,6 +738,28 @@ export function layoutSchematic(schematic: Schematic): SchematicLayout {
   }
   for (const net of ["read", "pin:logs:build", "pin:documents:build"]) lane(2, net)
 
+  // Empty bands in column 2 (between its modules), for wires that cross to Product.
+  const col2 = [...placed.values()].filter((c) => c.column === 2).sort((p, q) => p.y - q.y)
+  const bands: Array<[number, number]> = []
+  for (let i = 0; i + 1 < col2.length; i += 1) {
+    const from = col2[i].y + col2[i].h + 10
+    const to = col2[i + 1].y - 10
+    if (to - from >= GEO.lane * 3) bands.push([from, to])
+  }
+  const usedY: number[] = []
+  const corridorY = (want: number): number | null => {
+    for (const [from, to] of bands) {
+      let y = Math.min(Math.max(want, from), to)
+      // Keep one lane between corridor wires.
+      while (usedY.some((u) => Math.abs(u - y) < GEO.lane) && y + GEO.lane <= to) y += GEO.lane
+      if (usedY.some((u) => Math.abs(u - y) < GEO.lane)) continue
+      if (Math.abs(y - want) > 260) continue
+      usedY.push(y)
+      return y
+    }
+    return null
+  }
+
   const writeTaps: number[] = []
   const certTaps: number[] = []
   const readCols: Array<{ x: number; y: number }> = []
@@ -778,6 +800,12 @@ export function layoutSchematic(schematic: Schematic): SchematicLayout {
     if (wire.street) {
       const x1 = lane(a.c.column, wire.from)
       const x2 = lane((b.c.column - 1) as 1 | 2 | 3, wire.from)
+      // Prefer a short cut through an empty band of column 2; go under the board only if none fits.
+      const cy = corridorY(a.y)
+      if (cy !== null) {
+        routed.push({ ...base, net: wire.from, points: [[a.x, a.y], [x1, a.y], [x1, cy], [x2, cy], [x2, b.y], [b.x, b.y]] })
+        continue
+      }
       const sy = boardBottom + 24 + streets * GEO.lane
       streets += 1
       routed.push({ ...base, net: wire.from, points: [[a.x, a.y], [x1, a.y], [x1, sy], [x2, sy], [x2, b.y], [b.x, b.y]] })

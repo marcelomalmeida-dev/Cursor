@@ -117,10 +117,22 @@ describe("layoutSchematic", () => {
     assert.deepEqual(w.points.at(-1), [skills.x - GEO.stub, skills.pinsAt.find((p) => p.id === "lessons")!.y])
   })
 
-  it("sends street wires under the board", () => {
-    const street = layout.wires.find((x) => x.id.startsWith(pinKey("logs", "build")))!
+  it("crosses to Product through an empty band of column 2, not under the board", () => {
     const bottom = Math.max(...layout.components.map((c) => c.y + c.h))
-    assert.ok(Math.max(...street.points.map((p) => p[1])) > bottom)
+    const col2 = layout.components.filter((c) => c.column === 2)
+    for (const pin of ["logs", "documents"]) {
+      const wire = layout.wires.find((x) => x.id.startsWith(pinKey(pin as "logs", "build")))!
+      assert.ok(Math.max(...wire.points.map((p) => p[1])) <= bottom)
+      // The horizontal run across column 2 never passes through a module there.
+      const runs = wire.points.slice(1).map((p, i) => [wire.points[i], p] as const).filter(([a, b]) => a[1] === b[1])
+      for (const [a, b] of runs) {
+        for (const c of col2) {
+          const overlapsX = Math.min(a[0], b[0]) < c.x + c.w && Math.max(a[0], b[0]) > c.x
+          const insideY = a[1] > c.y && a[1] < c.y + c.h
+          assert.ok(!(overlapsX && insideY), `${pin} wire crosses ${c.id}`)
+        }
+      }
+    }
   })
 
   it("puts the orange junction on the write bus", () => {

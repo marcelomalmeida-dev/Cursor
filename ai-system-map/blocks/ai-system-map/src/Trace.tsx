@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
-import { activeSpan, milestoneLines, type MilestoneLine, type Segment } from "./headText"
+import { useMemo, useRef, useState, type ReactNode } from "react"
+import { activeSpan, milestoneLines, shortDay, type MilestoneLine, type Segment } from "./headText"
 import { agentLabel, type BuildRow, type SystemRows } from "./metrics"
 import {
   buildTrace,
@@ -35,7 +35,6 @@ export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHove
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [vaultWide, setVaultWide] = useState(true)
   const flowRef = useRef<HTMLDivElement>(null)
-  const jmapRef = useRef<HTMLDivElement>(null)
 
   const build = rows.builds.find((row) => row.id === buildId)
   const junctionBuild = isJunctionBuild(build)
@@ -95,9 +94,6 @@ export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHove
   }
 
   const flowEdges: WireSpec[] = trace.edges.map((edge) => wireOf(edge, lit))
-  const jmapEdges: WireSpec[] = trace.junctions.flatMap((card) =>
-    card.sharedWith.map((id) => wireOf({ from: card.key, to: `build:${id}`, kind: "shared" }, lit)),
-  )
   const flowVersion = `${trace.build.id}|${[...expanded].join(",")}|${vaultWide}|${selected ? 1 : 0}`
   const picked = selected ? cardsByKey.get(selected) : undefined
 
@@ -153,7 +149,7 @@ export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHove
             </Column>
           </div>
 
-          <JunctionMap trace={trace} edges={jmapEdges} containerRef={jmapRef} onBuild={onBuild} {...cardProps} />
+          <JunctionMap trace={trace} onBuild={onBuild} {...cardProps} />
         </div>
 
         {picked && (
@@ -308,6 +304,16 @@ function TraceHead({ trace }: { trace: Trace }) {
 
 /** The Builds "Next Milestone" text, one labelled line per sentence, to-dos as a checklist. */
 function NextMilestone({ lines }: { lines: MilestoneLine[] }) {
+  if (lines.length === 1 && !lines[0].label) {
+    return (
+      <section className="next is-one" aria-label="Next milestone">
+        <h3 className="next-kicker">Next milestone</h3>
+        <p className="next-text">
+          <Segments parts={lines[0].segments} />
+        </p>
+      </section>
+    )
+  }
   return (
     <section className="next" aria-label="Next milestone">
       <h3 className="next-kicker">Next milestone</h3>
@@ -315,7 +321,7 @@ function NextMilestone({ lines }: { lines: MilestoneLine[] }) {
         {lines.map((line, index) => (
           <div className={`next-line${line.items ? " is-todo" : ""}`} key={index}>
             <dt>
-              {line.label ?? (index === 0 ? "Status" : "")}
+              {line.label ?? (index === 0 ? "Now" : "")}
               {line.note && <span className="next-note">{line.note}</span>}
             </dt>
             <dd>
@@ -482,7 +488,9 @@ function Card({ card, ...handlers }: { card: TraceCard } & CardHandlers) {
       }}
     >
       <p className="card-head">
-        <span className="card-date">{card.kind === "ship" ? "Build" : card.date ?? ""}</span>
+        <span className="card-date" title={card.date ?? undefined}>
+          {card.kind === "ship" ? "Build" : card.date ? cardDay(card.date) : ""}
+        </span>
         {junction && <span className="jsq" title={`Shared with ${card.sharedWith.length} builds`} />}
         <span className={ledClass(card.tone)} />
       </p>
@@ -652,10 +660,13 @@ function host(url: string): string {
   }
 }
 
+/**
+ * What this build shares with others, as a grid: shared documents and skills down the side,
+ * the builds they also feed across the top, a square where they meet. Reads at a glance and
+ * never tangles, however many builds share an item.
+ */
 function JunctionMap({
   trace,
-  edges,
-  containerRef,
   onBuild,
   lit,
   setHover,
@@ -664,35 +675,56 @@ function JunctionMap({
   focus,
 }: {
   trace: Trace
-  edges: WireSpec[]
-  containerRef: RefObject<HTMLDivElement | null>
   onBuild: (id: string) => void
 } & CardHandlers) {
   const [all, setAll] = useState(false)
   const junctions = all ? trace.junctions : trace.junctions.slice(0, 10)
   const shownKeys = new Set(junctions.map((card) => card.key))
   const builds = trace.shared.filter((entry) => entry.via.some((via) => shownKeys.has(via.key)))
+  const litState = (key: string) => (!lit ? "" : lit.has(key) ? " is-lit" : " is-dim")
   return (
     <section className="jmap-wrap">
       <p className="col-label">
         <span className="col-index">05</span> Junctions
       </p>
       <p className="col-note">
-        What {shortName(trace.build.title)} shares with other builds. Click a build to trace it.
+        What {shortName(trace.build.title)} shares with other builds. Click an item to inspect it, a build to trace it.
       </p>
       {trace.junctions.length === 0 ? (
         <p className="empty">Nothing shared with other builds yet. This build's context and skills are its own.</p>
       ) : (
-        <div className={`jmap${lit ? " has-lit" : ""}`} ref={containerRef}>
-          <Wires edges={edges} version={`${trace.build.id}|${all}`} />
-          <div className="jcol">
-            {junctions.map((card) => {
-              return (
-                <div
+        <div className="jgrid-scroll">
+          <table className={`jgrid${lit ? " has-lit" : ""}`}>
+            <thead>
+              <tr>
+                <th scope="col" className="jgrid-corner">
+                  Shared item
+                </th>
+                {builds.map((entry) => {
+                  const key = `build:${entry.build.id}`
+                  return (
+                    <th key={key} scope="col" className={`jgrid-build${litState(key)}`}>
+                      <button
+                        type="button"
+                        onMouseEnter={() => setHover(key)}
+                        onFocus={() => setHover(key)}
+                        onClick={() => onBuild(entry.build.id)}
+                        title={`Trace ${entry.build.title}`}
+                      >
+                        <StageMeter stage={entry.build.stage} />
+                        <span className="jgrid-build-name">{shortName(entry.build.title)}</span>
+                        <span className="muted">{plural(entry.via.length, "item")}</span>
+                      </button>
+                    </th>
+                  )
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {junctions.map((card) => (
+                <tr
                   key={card.key}
-                  className={`card jitem${cardState(card.key, { lit, focus, selected })}`}
-                  data-key={card.key}
-                  role="button"
+                  className={`jgrid-row${cardState(card.key, { lit, focus, selected })}`}
                   tabIndex={0}
                   aria-pressed={selected === card.key}
                   onMouseEnter={() => setHover(card.key)}
@@ -700,56 +732,44 @@ function JunctionMap({
                   onClick={() => select(card.key)}
                   onKeyDown={(event) => event.key === "Enter" && select(card.key)}
                 >
-                  <p className="card-head">
-                    <span className="card-date">{card.kind === "skill" ? "Skill" : "Document"}</span>
-                    <span className="jsq" />
-                  </p>
-                  <p className="card-title">
-                    <span className="name">{card.title}</span>
-                  </p>
-                  <p className="card-meta">
-                    <span>{card.logsHere} logs here</span>
-                    <span>{card.sharedWith.length} builds</span>
-                  </p>
-                </div>
-              )
-            })}
-            {trace.junctions.length > 10 && (
-              <button type="button" className="more" onClick={() => setAll(!all)}>
-                {all ? "Show fewer" : `+${trace.junctions.length - 10} more`}
-              </button>
-            )}
-          </div>
-          <div className="jcol jcol-builds">
-            {builds.map((entry) => {
-              const key = `build:${entry.build.id}`
-              const state = !lit ? "" : lit.has(key) ? " is-lit" : " is-dim"
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  className={`jbuild${state}`}
-                  data-key={key}
-                  onMouseEnter={() => setHover(key)}
-                  onFocus={() => setHover(key)}
-                  onClick={() => onBuild(entry.build.id)}
-                  title="Trace this build"
-                >
-                  <span className="jbuild-name">
-                    <StageMeter stage={entry.build.stage} />
-                    {shortName(entry.build.title)}
-                  </span>
-                  <span className="muted">
-                    via {entry.via.length} {entry.via.length === 1 ? "junction" : "junctions"}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+                  <th scope="row">
+                    <span className="jgrid-title">{card.title}</span>
+                    <span className="jgrid-meta">
+                      {card.kind === "skill" ? "Skill" : "Document"} · {plural(card.logsHere, "log")} here
+                    </span>
+                  </th>
+                  {builds.map((entry) => {
+                    const on = card.sharedWith.includes(entry.build.id)
+                    // Light only the meeting point: the hovered build's column, or the hovered row.
+                    const hit = on && (focus === `build:${entry.build.id}` || focus === card.key)
+                    return (
+                      <td key={entry.build.id} className={hit ? "is-on is-hit" : on ? "is-on" : undefined}>
+                        {on ? <span className="jsq" aria-label="shared" /> : <span className="jgrid-off" aria-hidden="true" />}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {trace.junctions.length > 10 && (
+            <button type="button" className="more" onClick={() => setAll(!all)}>
+              {all ? "Show fewer" : `+${trace.junctions.length - 10} more`}
+            </button>
+          )}
         </div>
       )}
     </section>
   )
+}
+
+/** "10 Dec" for this year, "10 Dec 2025" otherwise. The full date stays in the tooltip. */
+function cardDay(day: string): string {
+  return shortDay(day, day.slice(0, 4) !== String(new Date().getFullYear()))
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`
 }
 
 function Legend() {
