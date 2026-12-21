@@ -8,7 +8,6 @@ import {
   type NodeId,
 } from "./graph"
 import {
-  AGENTS,
   agentWriteCounts,
   allCertified,
   buildsLive,
@@ -38,6 +37,7 @@ type Props = {
   today: string
   selected: NodeId | null
   onSelect: (id: NodeId | null) => void
+  onOpenBuild: () => void
 }
 
 type Point = { x: number; y: number }
@@ -55,13 +55,6 @@ type Wire = {
   to: NodeId
 }
 
-const DEST_LABEL: Record<string, string> = {
-  memories: "Mem",
-  logs: "Log",
-  documents: "Doc",
-  lessons: "Les",
-}
-
 export function MapView({
   data,
   rows,
@@ -70,6 +63,7 @@ export function MapView({
   today,
   selected,
   onSelect,
+  onOpenBuild,
 }: Props) {
   const boardRef = useRef<HTMLDivElement>(null)
   const [wires, setWires] = useState<Wire[]>([])
@@ -145,6 +139,7 @@ export function MapView({
         const toCol = columnIndex(edge.to)
         const span = Math.abs(toCol - fromCol)
         const channelY = span > 1 ? laneBelow(fromCol, toCol, columnBoxes, boxes, lane++) : 0
+        const fan = agentFan(edge.from, edge.to)
         const d = route(
           from,
           to,
@@ -154,6 +149,7 @@ export function MapView({
           toCol,
           channelY,
           columnBoxes,
+          fan,
         )
         next.push({
           id: edge.id,
@@ -199,7 +195,10 @@ export function MapView({
           </marker>
         </defs>
         {wires.map((wire) => {
+          const agentWire = wire.kind === "read" || wire.kind === "write" || wire.kind === "certify"
+          if (agentWire && !focus) return null
           const lit = !focus || wire.from === focus || wire.to === focus
+          if (agentWire && !lit) return null
           const chosen = selected !== null && (wire.from === selected || wire.to === selected)
           return (
             <g key={wire.id} className={lit ? "wire-on" : "wire-off"}>
@@ -218,7 +217,34 @@ export function MapView({
             </g>
           )
         })}
-        {junctions(wires).map((point, index) => (
+        {!focus &&
+          COLUMNS.slice(0, -1).map((column, index) => {
+            const board = boardRef.current
+            if (!board) return null
+            const fromEl = board.querySelector<HTMLElement>(`[data-col="${column.id}"]`)
+            const toEl = board.querySelector<HTMLElement>(`[data-col="${COLUMNS[index + 1].id}"]`)
+            if (!fromEl || !toEl) return null
+            const origin = board.getBoundingClientRect()
+            const a = fromEl.getBoundingClientRect()
+            const b = toEl.getBoundingClientRect()
+            const y = Math.min(a.top, b.top) - origin.top + 8
+            const x1 = a.right - origin.left
+            const x2 = b.left - origin.left
+            return (
+              <path
+                key={`col-${column.id}`}
+                className="wire"
+                d={`M ${x1} ${y} L ${x2} ${y}`}
+                markerEnd="url(#arrow)"
+              />
+            )
+          })}
+        {junctions(wires.filter((wire) => {
+          const agentWire = wire.kind === "read" || wire.kind === "write" || wire.kind === "certify"
+          if (agentWire && !focus) return false
+          if (agentWire && focus && wire.from !== focus && wire.to !== focus) return false
+          return true
+        })).map((point, index) => (
           <rect
             key={`j-${index}`}
             className="junction"
@@ -237,7 +263,7 @@ export function MapView({
           if (columnNodes.length === 0) return null
           return (
           <section key={column.id} className="column" data-col={column.id}>
-            <p className="kicker">{column.kicker}</p>
+            <p className="stage-label">{column.kicker}</p>
             {columnNodes
               .map((node) => (
                 <NodeCard
@@ -253,7 +279,10 @@ export function MapView({
                   deploy={deploy}
                   selected={selected === node.id}
                   faded={Boolean(focus && focus !== node.id && !edges.some((edge) => (edge.from === focus && edge.to === node.id) || (edge.to === focus && edge.from === node.id)))}
-                  onSelect={onSelect}
+                  onSelect={(id) => {
+                    if (id === "builds") onOpenBuild()
+                    else onSelect(id)
+                  }}
                   onHover={setHover}
                 />
               ))}
@@ -314,7 +343,7 @@ function NodeCard({
         <span className={`led led-${face.led}`} />
         <span className="node-name">{label}</span>
       </span>
-      {face.line && <span className="node-line mono">{face.line}</span>}
+      {face.line && <span className="node-line">{face.line}</span>}
       {face.extra}
     </button>
   )
@@ -329,24 +358,15 @@ function nodeFace(
   writes: ReturnType<typeof agentWriteCounts>,
   deploy: ReturnType<typeof deploySummary>,
 ): { led: LedState; line: string; extra: ReactNode } {
-  if (id === "claude" || id === "gemini" || id === "notion-ai" || id === "chatgpt") {
-    const name = id === "notion-ai" ? "Notion AI" : id === "chatgpt" ? "ChatGPT" : id === "claude" ? "Claude" : "Gemini"
-    const counts = writes[name]
+  if (id === "claude" || id === "gemini" || id === "notion-ai" || id === "chatgpt" || id === "other") {
+    const name = id === "notion-ai" ? "Notion AI" : id === "chatgpt" ? "ChatGPT" : id === "claude" ? "Claude" : id === "other" ? "Other" : "Gemini"
+    const counts = writes[name] ?? { memories: 0, logs: 0, documents: 0, lessons: 0 }
     const total = counts.memories + counts.logs + counts.documents + counts.lessons
-    const max = Math.max(1, counts.memories, counts.logs, counts.documents, counts.lessons)
+    const windowLabel = activityWindow === "all" ? "all" : `${activityWindow}d`
     return {
       led: total > 0 ? "active" : "off",
-      line: `${total} writes`,
-      extra: (
-        <span className="bars">
-          {(["memories", "logs", "documents", "lessons"] as const).map((dest) => (
-            <span key={dest} className="bar" title={dest}>
-              <span style={{ width: `${(counts[dest] / max) * 100}%` }} />
-              <em>{DEST_LABEL[dest]}</em>
-            </span>
-          ))}
-        </span>
-      ),
+      line: `writes ${windowLabel} · ${counts.logs} log · ${counts.documents} doc · ${counts.memories} mem`,
+      extra: null,
     }
   }
   if (id === "marcelo") {
@@ -374,7 +394,8 @@ function nodeFace(
 
   const touched = touchedFor(id, rows, activityWindow, today)
   const total = formatTotal(source.total, source.capped)
-  const line = touched === null ? total : `${total} · +${touched}`
+  const windowLabel = activityWindow === "all" ? "all time" : `${activityWindow}d`
+  const line = touched === null ? `${total} rows` : `${total} rows · ${touched} new in ${windowLabel}`
   const signal = source.status === "no-signal"
 
   if (id === "memories" || id === "skills" || id === "lessons") {
@@ -404,7 +425,7 @@ function nodeFace(
               <i key={index} className={index < filled ? "on" : ""} />
             ))}
           </span>
-          <span className="mono">{live} live</span>
+          <span>{live} live</span>
         </span>
       ),
     }
@@ -417,7 +438,7 @@ function nodeFace(
         needsAttention: signal || counts.blocked > 0,
       }),
       line: signal ? `${line} · no signal` : line,
-      extra: <span className="mono">{counts.open} open · {counts.blocked} blocked</span>,
+      extra: <span>{counts.open} open · {counts.blocked} blocked</span>,
     }
   }
   if (id === "logs") {
@@ -425,7 +446,7 @@ function nodeFace(
     return {
       led: ledState({ touched: touched ?? 0, needsAttention: signal || blocked }),
       line: signal ? `${line} · no signal` : line,
-      extra: <span className="mono">Last {lastLogDate(rows.logs) ?? "none"}</span>,
+      extra: <span>Last {lastLogDate(rows.logs) ?? "none"}</span>,
     }
   }
   return {
@@ -505,12 +526,20 @@ function edgeWeight(
   return 1
 }
 
-function agentName(id: NodeId): (typeof AGENTS)[number] | null {
+function agentName(id: NodeId): string | null {
   if (id === "claude") return "Claude"
   if (id === "gemini") return "Gemini"
   if (id === "notion-ai") return "Notion AI"
   if (id === "chatgpt") return "ChatGPT"
+  if (id === "other") return "Other"
   return null
+}
+
+function agentFan(from: NodeId, to: NodeId): number {
+  const id = agentName(from) ? from : agentName(to) ? to : null
+  if (!id) return 0
+  const order: NodeId[] = ["marcelo", "claude", "gemini", "notion-ai", "chatgpt", "other"]
+  return order.indexOf(id) * 6
 }
 
 function columnIndex(id: NodeId): number {
@@ -526,6 +555,7 @@ function route(
   toCol: number,
   channelY: number,
   columns: Map<number, Box>,
+  fan = 0,
 ): string {
   if (loop === "self") {
     const x = from.x + 18
@@ -591,11 +621,11 @@ function route(
   }
 
   if (span === 1) {
-    const gap = goingRight ? (x1 + x2) / 2 : (x1 + x2) / 2
+    const gap = (x1 + x2) / 2
     return rounded([
       { x: x1, y: y1 },
       { x: gap, y: y1 },
-      { x: gap, y: y2 },
+      { x: gap, y: y2 + fan },
       { x: x2, y: y2 },
     ])
   }
@@ -678,6 +708,10 @@ function junctions(wires: Wire[]): Point[] {
 
 export function proofWrites(rows: SystemRows, today: string): number {
   return writeTotal(agentWriteCounts(rows, "30", today), marceloCertifications(rows, "30", today))
+}
+
+export function columnArrows(): Array<{ from: number; to: number }> {
+  return [0, 1, 2, 3].map((index) => ({ from: index, to: index + 1 }))
 }
 
 export function proofRows(data: SystemData): { text: string; capped: boolean } {

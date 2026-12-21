@@ -33,6 +33,8 @@ export type SkillRow = {
   title: string
   certification: string | null
   lastUpdated: string | null
+  version: string | null
+  lessonIds: string[]
 }
 
 export type LessonRow = {
@@ -42,6 +44,8 @@ export type LessonRow = {
   certification: string | null
   certifiedBy: string | null
   date: string | null
+  skillIds: string[]
+  enforcedBy: string | null
 }
 
 export type LogRow = {
@@ -50,6 +54,10 @@ export type LogRow = {
   agent: string | null
   status: string | null
   date: string | null
+  action: string | null
+  buildIds: string[]
+  skillIds: string[]
+  documentIds: string[]
 }
 
 export type DocumentRow = {
@@ -57,6 +65,8 @@ export type DocumentRow = {
   title: string
   agent: string | null
   date: string | null
+  type: string | null
+  buildIds: string[]
 }
 
 export type BuildRow = {
@@ -66,6 +76,9 @@ export type BuildRow = {
   repoUrl: string | null
   liveUrl: string | null
   date: string | null
+  description: string | null
+  nextMilestone: string | null
+  releaseTarget: string | null
 }
 
 export type RoadmapRow = {
@@ -73,6 +86,13 @@ export type RoadmapRow = {
   title: string
   status: string | null
   lastEdited: string | null
+  buildIds: string[]
+  phase: string | null
+  targetDate: string | null
+  verification: string | null
+  testStatus: string | null
+  priority: string | null
+  category: string | null
 }
 
 export type SystemRows = {
@@ -85,8 +105,43 @@ export type SystemRows = {
   roadmap: RoadmapRow[]
 }
 
-export const AGENTS = ["Claude", "Gemini", "Notion AI", "ChatGPT"] as const
+export const AGENTS = ["Claude", "Gemini", "Notion AI", "ChatGPT", "Other"] as const
 export type AgentName = (typeof AGENTS)[number]
+
+/** Gemini and Antigravity are one agent. Other names stay as read. */
+export function canonicalAgent(name: string | null | undefined): string | null {
+  if (!name) return null
+  if (name === "Gemini" || name === "Antigravity") return "Gemini"
+  return name
+}
+
+export function agentLabel(name: string | null | undefined): string {
+  const key = canonicalAgent(name)
+  if (!key) return "No agent"
+  if (key === "Gemini") return "Gemini · Antigravity"
+  return key
+}
+
+export function agentsFromRows(rows: SystemRows): string[] {
+  const seen = new Set<string>()
+  for (const row of rows.memories) {
+    const agent = canonicalAgent(row.source)
+    if (agent) seen.add(agent)
+  }
+  for (const row of [...rows.logs, ...rows.documents, ...rows.lessons]) {
+    const agent = canonicalAgent(row.agent)
+    if (agent) seen.add(agent)
+  }
+  const preferred = ["Claude", "Gemini", "Notion AI", "ChatGPT", "Other"]
+  return [...seen].sort((a, b) => {
+    const ai = preferred.indexOf(a)
+    const bi = preferred.indexOf(b)
+    if (ai === -1 && bi === -1) return a.localeCompare(b)
+    if (ai === -1) return 1
+    if (bi === -1) return -1
+    return ai - bi
+  })
+}
 
 export type WriteDest = "memories" | "logs" | "documents" | "lessons"
 
@@ -246,26 +301,34 @@ export function agentWriteCounts(
   rows: SystemRows,
   window: ActivityWindow,
   today: string,
-): Record<AgentName, AgentWrites> {
-  const out = Object.fromEntries(AGENTS.map((agent) => [agent, emptyWrites()])) as Record<
-    AgentName,
+): Record<string, AgentWrites> {
+  const names = new Set<string>(AGENTS)
+  for (const agent of agentsFromRows(rows)) names.add(agent)
+  const out = Object.fromEntries([...names].map((agent) => [agent, emptyWrites()])) as Record<
+    string,
     AgentWrites
   >
+  const bump = (raw: string | null, dest: WriteDest) => {
+    const agent = canonicalAgent(raw)
+    if (!agent) return
+    if (!out[agent]) out[agent] = emptyWrites()
+    out[agent][dest] += 1
+  }
   for (const row of rows.memories) {
     if (!inWindow(row.date, window, today)) continue
-    if (row.source && row.source in out) out[row.source as AgentName].memories += 1
+    bump(row.source, "memories")
   }
   for (const row of rows.logs) {
     if (!inWindow(row.date, window, today)) continue
-    if (row.agent && row.agent in out) out[row.agent as AgentName].logs += 1
+    bump(row.agent, "logs")
   }
   for (const row of rows.documents) {
     if (!inWindow(row.date, window, today)) continue
-    if (row.agent && row.agent in out) out[row.agent as AgentName].documents += 1
+    bump(row.agent, "documents")
   }
   for (const row of rows.lessons) {
     if (!inWindow(row.date, window, today)) continue
-    if (row.agent && row.agent in out) out[row.agent as AgentName].lessons += 1
+    bump(row.agent, "lessons")
   }
   return out
 }
@@ -291,8 +354,7 @@ export function writeTotal(
   marcelo: { memories: number; lessons: number },
 ): number {
   let total = marcelo.memories + marcelo.lessons
-  for (const agent of AGENTS) {
-    const writes = counts[agent]
+  for (const writes of Object.values(counts)) {
     total += writes.memories + writes.logs + writes.documents + writes.lessons
   }
   return total

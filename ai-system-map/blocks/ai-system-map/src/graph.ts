@@ -16,6 +16,7 @@ export type NodeId =
   | "gemini"
   | "notion-ai"
   | "chatgpt"
+  | "other"
   | "soul"
   | "skills"
   | "lessons"
@@ -59,11 +60,11 @@ export type GraphEdge = {
 }
 
 export const COLUMNS: Array<{ id: ColumnId; kicker: string }> = [
-  { id: "sources", kicker: "01 · SOURCES" },
-  { id: "rules", kicker: "02 · RULES" },
-  { id: "memory", kicker: "03 · MEMORY & RECORD" },
-  { id: "product", kicker: "04 · PRODUCT" },
-  { id: "deploy", kicker: "05 · DEPLOY" },
+  { id: "sources", kicker: "01 Sources" },
+  { id: "rules", kicker: "02 Rules" },
+  { id: "memory", kicker: "03 Memory and record" },
+  { id: "product", kicker: "04 Product" },
+  { id: "deploy", kicker: "05 Deploy" },
 ]
 
 export const NODES: GraphNode[] = [
@@ -84,7 +85,7 @@ export const NODES: GraphNode[] = [
   {
     id: "gemini",
     column: "sources",
-    label: "Gemini",
+    label: "Gemini · Antigravity",
     kind: "agent",
     purpose: "Reads the rules and memory, then writes records back.",
   },
@@ -101,6 +102,13 @@ export const NODES: GraphNode[] = [
     label: "ChatGPT",
     kind: "agent",
     purpose: "Reads the rules and memory, then writes records back.",
+  },
+  {
+    id: "other",
+    column: "sources",
+    label: "Other",
+    kind: "agent",
+    purpose: "Writes that are not from a named agent.",
   },
   {
     id: "soul",
@@ -243,7 +251,7 @@ export const NODES: GraphNode[] = [
 ]
 
 const READ_TARGETS: NodeId[] = ["soul", "skills", "lessons", "memories"]
-const AGENTS: NodeId[] = ["claude", "gemini", "notion-ai", "chatgpt"]
+const AGENTS: NodeId[] = ["claude", "gemini", "notion-ai", "chatgpt", "other"]
 
 function edge(
   from: NodeId,

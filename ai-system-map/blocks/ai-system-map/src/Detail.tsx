@@ -1,7 +1,7 @@
 import { NODES, EDGES, type NodeId } from "./graph"
 import {
-  AGENTS,
   agentWriteCounts,
+  canonicalAgent,
   dayOf,
   inWindow,
   latestRows,
@@ -41,7 +41,7 @@ export function Detail({
 
   return (
     <aside className="detail" aria-label={`${node.label} details`}>
-      <p className="kicker">{node.label}</p>
+      <p className="stage-label">{node.label}</p>
       <p className="detail-purpose">{node.purpose}</p>
 
       {relations.length > 0 && (
@@ -67,7 +67,7 @@ export function Detail({
           rows={rows}
           window={window}
           today={today}
-          writes={writes[node.label as (typeof AGENTS)[number]]}
+          writes={writes[node.id === "gemini" ? "Gemini" : node.id === "other" ? "Other" : node.label]}
           onOpen={onOpen}
         />
       )}
@@ -75,7 +75,7 @@ export function Detail({
       {node.kind === "person" && (
         <section>
           <h2>Certified in this window</h2>
-          <p className="mono">
+          <p>
             {certified.memories} memories · {certified.lessons} lessons
           </p>
         </section>
@@ -90,7 +90,7 @@ export function Detail({
                 <button type="button" onClick={() => onOpen(build.id)}>
                   {build.title}
                 </button>
-                <span className="mono">{build.stage ?? "No stage"}</span>
+                <span>{build.stage ?? "No stage"}</span>
                 {build.repoUrl && (
                   <a href={build.repoUrl} target="_blank" rel="noreferrer">
                     Repo
@@ -138,30 +138,30 @@ function AgentDetail({
   writes: { memories: number; logs: number; documents: number; lessons: number } | undefined
   onOpen: (pageId: string) => void
 }) {
+  const key = canonicalAgent(agent === "Gemini · Antigravity" ? "Gemini" : agent)
   const latest = latestRows(
     [
       ...rows.memories
-        .filter((row) => row.source === agent && inWindow(row.date, window, today))
+        .filter((row) => canonicalAgent(row.source) === key && inWindow(row.date, window, today))
         .map((row) => ({ id: row.id, title: row.title, date: row.date })),
       ...rows.logs
-        .filter((row) => row.agent === agent && inWindow(row.date, window, today))
+        .filter((row) => canonicalAgent(row.agent) === key && inWindow(row.date, window, today))
         .map((row) => ({ id: row.id, title: row.title, date: row.date })),
       ...rows.documents
-        .filter((row) => row.agent === agent && inWindow(row.date, window, today))
+        .filter((row) => canonicalAgent(row.agent) === key && inWindow(row.date, window, today))
         .map((row) => ({ id: row.id, title: row.title, date: row.date })),
       ...rows.lessons
-        .filter((row) => row.agent === agent && inWindow(row.date, window, today))
+        .filter((row) => canonicalAgent(row.agent) === key && inWindow(row.date, window, today))
         .map((row) => ({ id: row.id, title: row.title, date: row.date })),
     ],
     5,
   )
-
   return (
     <section>
       <h2>Reads</h2>
       <p>Soul, Skills, Lessons, Memories</p>
       <h2>Wrote in this window</h2>
-      <p className="mono">
+      <p>
         {writes
           ? `${writes.memories} memories · ${writes.logs} logs · ${writes.documents} documents · ${writes.lessons} lessons`
           : "No writes"}
@@ -176,7 +176,7 @@ function AgentDetail({
               <button type="button" onClick={() => onOpen(row.id)}>
                 {row.title}
               </button>
-              <span className="mono">{dayOf(row.date) ?? "No date"}</span>
+              <span>{dayOf(row.date) ?? "No date"}</span>
             </li>
           ))}
         </ul>

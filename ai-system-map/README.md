@@ -13,7 +13,7 @@ npm test
 npm run preview
 ```
 
-Preview query params: `?theme=dark`, `?view=relations`, `?sel=builds`.
+Preview query params: `?theme=dark`, `?view=trace&build=interlock`, `?view=system`.
 
 ## Deploy
 

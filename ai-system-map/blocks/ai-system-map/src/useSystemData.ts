@@ -106,6 +106,21 @@ function urlOf(item: Item, key: string): string | null {
   return value?.type === "url" && value.url ? value.url : null
 }
 
+function richOf(item: Item, key: string): string | null {
+  const value = prop(item, key)
+  if (value?.type === "rich_text" && !value.restricted) {
+    const written = text(value.richText)
+    return written || null
+  }
+  return null
+}
+
+function relationIds(item: Item, key: string): string[] {
+  const value = prop(item, key)
+  if (value?.type !== "relation" || value.restricted) return []
+  return value.relation.map((entry) => entry.id).filter(Boolean)
+}
+
 function pageId(item: Item): string {
   return item.page.target.pageId
 }
@@ -337,6 +352,8 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
               title: titleOf(item, "skillName"),
               certification: selectOf(item, "certification"),
               lastUpdated: dateOf(item, "lastUpdated") ?? item.data.lastEditedTime,
+              version: richOf(item, "version"),
+              lessonIds: relationIds(item, "lessons"),
             })),
             loaded.capped,
             loaded.failed,
@@ -353,6 +370,8 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
               certification: selectOf(item, "certification"),
               certifiedBy: selectOf(item, "certifiedBy"),
               date: dateOf(item, "date"),
+              skillIds: relationIds(item, "skill"),
+              enforcedBy: selectOf(item, "enforcedBy"),
             })),
             loaded.capped,
             loaded.failed,
@@ -369,6 +388,9 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
               repoUrl: urlOf(item, "repoUrl"),
               liveUrl: urlOf(item, "liveUrl"),
               date: dateOf(item, "date"),
+              description: richOf(item, "description"),
+              nextMilestone: richOf(item, "nextMilestone"),
+              releaseTarget: dateOf(item, "releaseTarget"),
             })),
             loaded.capped,
             loaded.failed,
@@ -383,6 +405,13 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
               title: titleOf(item, "feature"),
               status: selectOf(item, "status"),
               lastEdited: item.data.lastEditedTime,
+              buildIds: relationIds(item, "build"),
+              phase: selectOf(item, "phase"),
+              targetDate: dateOf(item, "targetDate"),
+              verification: richOf(item, "verification"),
+              testStatus: selectOf(item, "testStatus"),
+              priority: selectOf(item, "priority"),
+              category: selectOf(item, "category"),
             })),
             loaded.capped,
             loaded.failed,
@@ -410,6 +439,10 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
             agent: selectOf(item, "agent"),
             status: selectOf(item, "status"),
             date: dateOf(item, "date"),
+            action: selectOf(item, "action"),
+            buildIds: relationIds(item, "build"),
+            skillIds: relationIds(item, "skill"),
+            documentIds: relationIds(item, "document"),
           }),
         },
         {
@@ -419,6 +452,8 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
             title: titleOf(item, "title"),
             agent: selectOf(item, "agent"),
             date: dateOf(item, "date"),
+            type: selectOf(item, "type"),
+            buildIds: relationIds(item, "build"),
           }),
         },
       ]

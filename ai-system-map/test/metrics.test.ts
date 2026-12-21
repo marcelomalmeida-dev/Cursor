@@ -43,6 +43,9 @@ describe("deploySummary", () => {
         repoUrl: "https://github.com/marcelomalmeida-dev/Cursor",
         liveUrl: "https://mmalmeida.dev",
         date: "2026-12-01",
+        description: null,
+        nextMilestone: null,
+        releaseTarget: null,
       },
       {
         id: "2",
@@ -51,6 +54,9 @@ describe("deploySummary", () => {
         repoUrl: null,
         liveUrl: "https://preview.vercel.app",
         date: "2026-12-02",
+        description: null,
+        nextMilestone: null,
+        releaseTarget: null,
       },
     ])
     assert.equal(summary.repos, 1)
@@ -88,6 +94,8 @@ describe("agent writes", () => {
         certification: "Certified",
         certifiedBy: "Marcelo",
         date: "2026-12-18",
+        skillIds: [],
+        enforcedBy: null,
       },
     ],
     logs: [
@@ -97,6 +105,10 @@ describe("agent writes", () => {
         agent: "Gemini",
         status: "Done",
         date: "2026-12-19",
+        action: "Build Milestone",
+        buildIds: [],
+        skillIds: [],
+        documentIds: [],
       },
       {
         id: "g2",
@@ -104,6 +116,21 @@ describe("agent writes", () => {
         agent: "Other",
         status: "Done",
         date: "2026-12-19",
+        action: null,
+        buildIds: [],
+        skillIds: [],
+        documentIds: [],
+      },
+      {
+        id: "g3",
+        title: "Antigravity write",
+        agent: "Antigravity",
+        status: "Done",
+        date: "2026-12-19",
+        action: null,
+        buildIds: [],
+        skillIds: [],
+        documentIds: [],
       },
     ],
     documents: [
@@ -112,6 +139,8 @@ describe("agent writes", () => {
         title: "Plan",
         agent: "ChatGPT",
         date: "2026-12-10",
+        type: "PRD / Plan",
+        buildIds: [],
       },
     ],
     builds: [],
@@ -126,7 +155,8 @@ describe("agent writes", () => {
       documents: 0,
       lessons: 1,
     })
-    assert.equal(counts.Gemini.logs, 1)
+    assert.equal(counts.Gemini.logs, 2)
+    assert.equal(counts.Other.logs, 1)
     assert.equal(counts.Gemini.memories, 0)
     assert.equal(counts.ChatGPT.documents, 1)
     assert.equal(counts["Notion AI"].logs, 0)
