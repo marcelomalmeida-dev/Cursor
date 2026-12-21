@@ -13,7 +13,7 @@ import "./index.css"
 const query = new URLSearchParams(location.search)
 const theme = query.get("theme") === "dark" ? "dark" : "light"
 const viewParam = query.get("view")
-const view = viewParam === "relations" || viewParam === "flow" || viewParam === "system" ? (viewParam === "system" ? "flow" : viewParam) : "trace"
+const view = viewParam && ["schematic", "system", "flow", "relations"].includes(viewParam) ? "schematic" : "trace"
 const windowParam = query.get("window")
 const activity: ActivityWindow =
   windowParam === "7" || windowParam === "all" ? windowParam : "30"

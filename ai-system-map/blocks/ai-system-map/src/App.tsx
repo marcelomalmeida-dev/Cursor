@@ -2,14 +2,15 @@ import { useEffect, useMemo, useState } from "react"
 import { NotionPage } from "@notionhq/custom-blocks/pages"
 import { openPage } from "@notionhq/custom-blocks/navigation"
 import { Detail } from "./Detail"
-import { MapView, proofRows, proofWrites, type MapView as MapViewId } from "./Map"
+import { proofRows, proofWrites } from "./proof"
+import { SchematicView } from "./Schematic"
 import type { ActivityWindow } from "./metrics"
 import type { NodeId } from "./graph"
 import { defaultBuild } from "./trace"
 import { TraceView } from "./Trace"
 import { rowsOf, type SystemData } from "./useSystemData"
 
-export type ViewId = "trace" | MapViewId
+export type ViewId = "trace" | "schematic"
 
 type Props = {
   theme: "light" | "dark"
@@ -27,8 +28,7 @@ type Props = {
 
 const VIEWS: Array<{ id: ViewId; label: string }> = [
   { id: "trace", label: "Build trace" },
-  { id: "flow", label: "System map" },
-  { id: "relations", label: "Relations" },
+  { id: "schematic", label: "System schematic" },
 ]
 const WINDOWS: Array<{ id: ActivityWindow; label: string }> = [
   { id: "30", label: "30 days" },
@@ -92,7 +92,7 @@ export function App({ theme, data, preview = false, initial, onWindowChange }: P
         <p className="lede">
           {view === "trace"
             ? "Pick a build to follow what fed it, who worked on it, which shared skills it ran through and where it shipped."
-            : "Every agent reads the rules and memory, writes logs and documents, and feeds the builds. Hover an agent or a database to see its wires."}
+            : "Each database is a component and each property a pin. Relations are wired pin to pin with ERD marks. Hover a component to trace its wires, click it for detail."}
         </p>
         <p className="proof">
           7 databases · {totals.text} rows · {writes} writes in the last 30 days
@@ -144,20 +144,19 @@ export function App({ theme, data, preview = false, initial, onWindowChange }: P
           initialHover={initial?.hover}
         />
       ) : (
-        <div className={`stage${selected ? " has-detail" : ""}`}>
-          <MapView
-            data={data}
+        <div className={`stage schem-stage${selected ? " has-detail" : ""}`}>
+          <SchematicView
             rows={rows}
-            view={view}
             activityWindow={window}
             today={today}
             selected={selected}
+            initialHover={initial?.hover}
             onSelect={(id) => {
               if (id === "builds") {
                 setView("trace")
                 return
               }
-              setSelected(id)
+              setSelected((current) => (current === id ? null : id))
             }}
           />
           {selected && (

@@ -22,7 +22,7 @@ Hovering a card lights its chain: upstream (what fed it) and downstream (what it
 
 For Junction (the Vault's own build), logs with no build and System = Docs & Vault are folded in, with a checkbox to turn that off.
 
-**System map** and **Relations**: the whole Vault by column. Agent read and write wires only appear for the agent or database in focus.
+**System schematic**: the whole Vault as an ERD drawn like an electrical schematic. Each database is a component (U1 to U8) and each property a pin: the key pin, relation terminals, the Agent or Source input, state fields with live counts. Relations are wired pin to pin with ERD marks (bar for one, crow's foot for many). Agents V1 to V4 drive one write bus that taps every Agent pin, with the orange junction where their work meets the Vault. Marcelo (V0) drives the certify rail. Soul, Skills and Memories loop back over the top to every agent on the dashed read rail. Builds drive output connectors J1 and up (repos, then live hosts). Wires that cross without connecting hop; joins get a dot. Hover a component to light its nets, click it for detail, click Builds to jump to its trace. A title block sits in the corner, as on a drawing sheet.
 
 ## Design
 
@@ -37,7 +37,9 @@ Marcelo Brand & Design System v1.2: Cabinet Grey and Panel Anthracite, Brushed S
 | `blocks/ai-system-map/src/trace.ts` | Pure trace logic: stages, edges, junctions, reach, timeline |
 | `blocks/ai-system-map/src/Trace.tsx` | Build trace view |
 | `blocks/ai-system-map/src/Wires.tsx` | Wire layer that measures cards by `data-key` |
-| `blocks/ai-system-map/src/Map.tsx`, `graph.ts`, `Detail.tsx` | System map |
+| `blocks/ai-system-map/src/schematic.ts` | Pure schematic model, layout, orthogonal routing and hops |
+| `blocks/ai-system-map/src/Schematic.tsx` | System schematic view (SVG) |
+| `blocks/ai-system-map/src/graph.ts`, `Detail.tsx` | Node purposes and the detail panel |
 | `blocks/ai-system-map/src/sample.ts` | Preview data shaped like the Vault |
 
 ## Develop
@@ -49,7 +51,7 @@ npm test
 npm run preview
 ```
 
-Preview params: `?view=trace|system|relations`, `?build=b-interlock` (sample ids are in `sample.ts`), `?hover=skill:sk-save`, `?theme=dark`, `?sel=claude`.
+Preview params: `?view=trace|schematic`, `?build=b-interlock` (sample ids are in `sample.ts`), `?hover=skill:sk-save`, `?theme=dark`, `?sel=skills`, `?hover=logs` (schematic).
 
 ## Deploy
 

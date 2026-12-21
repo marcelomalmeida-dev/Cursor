@@ -1219,3 +1219,370 @@ marker path {
 .more-lit {
   color: var(--signal-text);
 }
+
+/* ------------------------------------------------------------------
+ * System schematic: the Vault as an ERD on a schematic sheet.
+ * Components sit on --raise, wires are 1.25px square-cornered runs,
+ * the only orange is the bus junction and the hovered chain.
+ * ------------------------------------------------------------------ */
+.schem-stage,
+.schem-stage.has-detail {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.schem-stage .detail {
+  padding: 4px 16px 12px;
+  background: var(--raise);
+  border-radius: 8px;
+  max-width: 640px;
+}
+
+.schem-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.schem {
+  display: block;
+  width: 100%;
+  min-width: 1000px;
+  height: auto;
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.schem text {
+  fill: var(--body);
+  font-size: 13px;
+}
+
+/* Boxes */
+.schem .sch-box {
+  fill: var(--raise);
+  stroke: var(--line);
+  stroke-width: 1;
+  rx: 3px;
+}
+
+.sch-comp,
+.sch-src {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.18s var(--ease);
+}
+
+.sch-comp:hover .sch-box,
+.sch-src:hover .sch-box,
+.sch-comp:focus-visible .sch-box,
+.sch-src:focus-visible .sch-box {
+  stroke: var(--graphic);
+}
+
+.sch-comp:focus-visible .sch-box,
+.sch-src:focus-visible .sch-box {
+  stroke: var(--rail-cool);
+  stroke-width: 2;
+}
+
+.sch-comp.is-selected .sch-box,
+.sch-src.is-selected .sch-box {
+  stroke: var(--bright);
+  stroke-width: 1.5;
+}
+
+.sch-comp.is-dim,
+.sch-src.is-dim,
+.sch-out.is-dim {
+  opacity: 0.32;
+}
+
+.schem .sch-rule,
+.schem .sch-tb-rule {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.schem .sch-ref {
+  fill: var(--muted);
+  font-weight: 500;
+}
+
+.schem .sch-name {
+  fill: var(--bright);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.schem .sch-src-name,
+.schem .sch-out-name {
+  fill: var(--bright);
+  font-weight: 500;
+}
+
+.schem .sch-count {
+  fill: var(--text);
+  font-weight: 500;
+}
+
+.schem .sch-sub,
+.schem .sch-pin-note,
+.schem .sch-caption,
+.schem .sch-rail-label,
+.schem .sch-new {
+  fill: var(--muted);
+}
+
+.schem .sch-new {
+  fill: var(--rail-pass);
+}
+
+.schem .sch-pin-label {
+  fill: var(--soft);
+}
+
+.schem .sch-pin-key + .sch-pin-label,
+.sch-pin-key ~ .sch-pin-label {
+  fill: var(--bright);
+  font-weight: 500;
+}
+
+.schem .sch-pin-state {
+  fill: var(--muted);
+}
+
+.schem .sch-pin-state.is-fault {
+  fill: var(--text);
+}
+
+/* Pins and terminals */
+.schem .sch-stub {
+  stroke: var(--graphic);
+  stroke-width: 1.25;
+}
+
+.schem .sch-term {
+  fill: var(--bg);
+  stroke: var(--graphic);
+  stroke-width: 1.25;
+}
+
+.sch-pin-key {
+  fill: var(--bright);
+}
+
+.sch-pin-rel {
+  fill: none;
+  stroke: var(--graphic);
+  stroke-width: 1.25;
+}
+
+.sch-pin-in-agent,
+.sch-pin-out {
+  fill: var(--graphic);
+}
+
+.sch-pin-in-certify {
+  fill: var(--rail-pass);
+}
+
+.sch-pin-read {
+  fill: var(--rail-cool);
+}
+
+.sch-pin-meter rect {
+  fill: var(--graphic-faint);
+}
+
+/* LEDs */
+.sch-led {
+  fill: var(--led-off);
+}
+
+.sch-led-active {
+  fill: var(--bright);
+}
+
+.sch-led-pass {
+  fill: var(--rail-pass);
+}
+
+.sch-led-fault {
+  fill: var(--signal);
+}
+
+/* Source symbol */
+.schem .sch-sym {
+  fill: none;
+  stroke: var(--graphic);
+  stroke-width: 1.25;
+}
+
+.schem .sch-sym.is-pass {
+  stroke: var(--rail-pass);
+}
+
+.schem .sch-sym-mark {
+  stroke: var(--graphic);
+  stroke-width: 1.25;
+}
+
+/* Output connectors */
+.schem .sch-out-pin {
+  fill: var(--graphic-faint);
+}
+
+/* Wires */
+.sch-wire path {
+  fill: none;
+  stroke: var(--graphic);
+  stroke-width: 1.25;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+.sch-wire-relation path {
+  stroke: var(--soft);
+}
+
+.sch-wire-certify path {
+  stroke: var(--rail-pass);
+}
+
+.sch-wire-read path {
+  stroke: var(--rail-cool);
+}
+
+.sch-wire.is-dashed path:first-child {
+  stroke-dasharray: 4 3;
+  stroke-linecap: butt;
+}
+
+.sch-wire .sch-card {
+  stroke-dasharray: none;
+}
+
+.schem .sch-wire {
+  transition: opacity 0.18s var(--ease);
+}
+
+.schem .sch-wire.is-active path {
+  stroke: var(--signal);
+  stroke-width: 2;
+}
+
+.schem .sch-wire.is-dim {
+  opacity: 0.14;
+}
+
+.sch-arrow {
+  fill: var(--graphic);
+}
+
+.sch-arrow-relation {
+  fill: var(--soft);
+}
+
+.sch-arrow-certify {
+  fill: var(--rail-pass);
+}
+
+.sch-arrow-read {
+  fill: var(--rail-cool);
+}
+
+.sch-arrow-active {
+  fill: var(--signal);
+}
+
+.sch-dot {
+  fill: var(--graphic);
+  transition: opacity 0.18s var(--ease);
+}
+
+.sch-dot-read {
+  fill: var(--rail-cool);
+}
+
+.sch-dot-certify {
+  fill: var(--rail-pass);
+}
+
+.sch-dot.is-active {
+  fill: var(--signal);
+}
+
+.sch-dot.is-dim {
+  opacity: 0.14;
+}
+
+.sch-junction {
+  fill: var(--signal);
+}
+
+/* Title block */
+.schem .sch-tb {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.schem .sch-tb-name {
+  fill: var(--bright);
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.schem .sch-stop {
+  fill: var(--signal);
+}
+
+.schem .sch-tb-cell {
+  fill: var(--muted);
+}
+
+/* Legend */
+.sch-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.sch-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sch-comp,
+  .sch-src,
+  .schem .sch-wire,
+  .sch-dot {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .sch-wire path,
+  .schem .sch-stub,
+  .schem .sch-box {
+    stroke: CanvasText;
+  }
+
+  .sch-wire.is-active path {
+    stroke: Highlight;
+  }
+
+  .sch-junction {
+    fill: Highlight;
+  }
+}
