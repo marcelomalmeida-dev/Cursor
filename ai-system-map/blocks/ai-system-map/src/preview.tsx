@@ -25,6 +25,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     theme={theme}
     data={sampleSystemData()}
     preview
-    initial={{ view, sel: query.get("sel") ?? undefined, build: query.get("build") ?? undefined, hover: query.get("hover") ?? undefined, window: activity }}
+    initial={{ view, sel: query.get("sel") ?? undefined, build: query.get("build") ?? undefined, hover: query.get("hover") ?? undefined, select: query.get("select") ?? undefined, window: activity }}
   />,
 )

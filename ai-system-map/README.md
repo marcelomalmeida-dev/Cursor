@@ -18,7 +18,7 @@ Below the flow:
 5. Junctions: every document or skill the build shares with other builds, wired to the builds on the other side. Click a build to trace it.
 6. Timeline: logs, documents and roadmap targets by date, one row per agent.
 
-Hovering a card lights its chain: upstream (what fed it) and downstream (what it fed), never sideways. Clicking opens the row in Notion.
+It is drawn on the same schematic sheet as the system view: every block carries a reference designator (D documents, L logs, S skills, K lessons, B build, R roadmap), wires leave from a terminal on its header row with square corners and hops. Hovering a block lights its chain, upstream and downstream. Clicking selects it: the chain stays lit and an inspector shows its fields, what feeds it (In), what it feeds (Out), the builds it is shared with, and Open in Notion. Esc or Clear deselects. Lanes show 5 blocks, the rest behind "+n more".
 
 For Junction (the Vault's own build), logs with no build and System = Docs & Vault are folded in, with a checkbox to turn that off.
 
@@ -51,7 +51,7 @@ npm test
 npm run preview
 ```
 
-Preview params: `?view=trace|schematic`, `?build=b-interlock` (sample ids are in `sample.ts`), `?hover=skill:sk-save`, `?theme=dark`, `?sel=skills`, `?hover=logs` (schematic).
+Preview params: `?view=trace|schematic`, `?select=skill:sk-save` (trace), `?build=b-interlock` (sample ids are in `sample.ts`), `?hover=skill:sk-save`, `?theme=dark`, `?sel=skills`, `?hover=logs` (schematic).
 
 ## Deploy
 

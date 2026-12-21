@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
+import { pathWithHops, type Point } from "./schematic"
 
 export type WireKind = "informs" | "uses" | "corrects" | "verifies" | "shared"
 
@@ -6,20 +7,31 @@ export type WireSpec = {
   from: string
   to: string
   kind: WireKind
-  /** On the hovered chain. */
+  /** On the lit chain. */
   active: boolean
-  /** Something else is hovered. */
+  /** Something else is lit. */
   dim: boolean
 }
 
-type Drawn = { id: string; d: string; kind: WireKind; active: boolean; dim: boolean; dashed: boolean }
+type Drawn = {
+  id: string
+  d: string
+  kind: WireKind
+  active: boolean
+  dim: boolean
+  dashed: boolean
+  terminals: Point[]
+}
 
-const RADIUS = 6
-const GUTTER = 12
+const STUB = 8
+const LANE = 6
+/** Wires attach level with the card's header row, like a pin on a component. */
+const PIN_Y = 15
 
 /**
- * Pure-geometry wire layer. Cards are HTML with `data-key` inside the layer's parent; it reads their boxes and
- * draws orthogonal wires with rounded corners under them. No text lives in the SVG.
+ * Schematic wire layer. Cards are HTML with `data-key` inside the layer's parent; it reads
+ * their boxes and draws square-cornered wires between terminals on the card edges, with a
+ * hop wherever wires from different sources cross. No text lives in the SVG.
  */
 export function Wires({
   edges,
@@ -33,7 +45,6 @@ export function Wires({
   const [size, setSize] = useState({ w: 0, h: 0 })
   const svgRef = useRef<SVGSVGElement>(null)
 
-  // The layer measures its own parent: the column grid it sits in.
   useLayoutEffect(() => {
     const root = svgRef.current?.parentElement
     if (!root) return
@@ -48,48 +59,65 @@ export function Wires({
           const el = root.querySelector<HTMLElement>(`[data-key="${cssEscape(key)}"]`)
           if (!el || el.offsetParent === null) return null
           const r = el.getBoundingClientRect()
-          return {
-            left: r.left - box.left,
-            right: r.right - box.left,
-            top: r.top - box.top,
-            bottom: r.bottom - box.top,
-            cy: r.top - box.top + Math.min(22, r.height / 2),
-          }
+          const left = Math.round(r.left - box.left)
+          const right = Math.round(r.right - box.left)
+          const top = Math.round(r.top - box.top)
+          return { left, right, top, bottom: Math.round(r.bottom - box.top), cy: top + Math.min(PIN_Y, r.height / 2) }
         }
-        const fan = new Map<string, number>()
-        const next: Drawn[] = []
+
+        // One lane per source within each gap, so a fan shares its trunk.
+        const lanes = new Map<string, Map<string, number>>()
+        const laneOf = (gap: string, source: string) => {
+          const map = lanes.get(gap) ?? new Map<string, number>()
+          lanes.set(gap, map)
+          if (!map.has(source)) map.set(source, map.size)
+          return map.get(source)!
+        }
+
+        const routed: Array<{
+          id: string
+          net: string
+          points: Point[]
+          kind: WireKind
+          active: boolean
+          dim: boolean
+        }> = []
         for (const edge of edges) {
           const a = rectOf(edge.from)
           const b = rectOf(edge.to)
           if (!a || !b) continue
           const id = `${edge.from}>${edge.to}`
-          let d: string
+          let points: Point[]
           if (b.left >= a.right - 2) {
-            // Left to right across a column gap. Fan wires from one source a few px apart.
-            const lane = fan.get(edge.from) ?? fan.size % 5
-            fan.set(edge.from, lane)
-            const mid = a.right + (b.left - a.right) / 2 + (lane - 2) * 3
-            d = orthogonal(a.right, a.cy, mid, b.left - 7, b.cy)
+            const gap = `${a.right}`
+            const width = b.left - a.right
+            const lane = laneOf(gap, edge.from)
+            const x = Math.round(a.right + Math.min(width / 2, STUB + 6 + lane * LANE))
+            points = [[a.right, a.cy], [x, a.cy], [x, b.cy], [b.left - 7, b.cy]]
           } else if (a.left >= b.right - 2) {
-            const mid = b.right + (a.left - b.right) / 2
-            d = orthogonal(a.left, a.cy, mid, b.right + 7, b.cy)
+            const x = Math.round(b.right + (a.left - b.right) / 2)
+            points = [[a.left, a.cy], [x, a.cy], [x, b.cy], [b.right + 7, b.cy]]
           } else {
             // Same column: a bracket on the right edge.
-            const x = Math.max(a.right, b.right) + GUTTER
-            const y1 = a.cy
-            const y2 = b.cy
-            d = bracket(a.right, y1, x, b.right + 7, y2)
+            const gap = `r${Math.max(a.right, b.right)}`
+            const lane = laneOf(gap, edge.from)
+            const x = Math.max(a.right, b.right) + STUB + 4 + lane * LANE
+            points = [[a.right, a.cy], [x, a.cy], [x, b.cy], [b.right + 7, b.cy]]
           }
-          next.push({
-            id,
-            d,
-            kind: edge.kind,
-            active: edge.active,
-            dim: edge.dim,
-            dashed: edge.kind === "corrects",
-          })
+          if (points[0][1] === points[points.length - 1][1]) points = [points[0], points[points.length - 1]]
+          routed.push({ id, net: edge.from, points, kind: edge.kind, active: edge.active, dim: edge.dim })
         }
-        // Active wires last so they draw on top.
+
+        const next: Drawn[] = routed.map((w) => ({
+          id: w.id,
+          d: pathWithHops(w, routed),
+          kind: w.kind,
+          active: w.active,
+          dim: w.dim,
+          dashed: w.kind === "corrects",
+          terminals: [w.points[0]],
+        }))
+        // Lit wires last so they draw on top.
         next.sort((x, y) => Number(x.active) - Number(y.active))
         setPaths(next)
       })
@@ -132,51 +160,27 @@ export function Wires({
           </marker>
         ))}
       </defs>
-      {paths.map((path) => (
-        <path
-          key={path.id}
-          d={path.d}
-          className={[
-            "wire",
-            `wire-${path.kind}`,
-            path.dashed ? "is-dashed" : "",
-            path.active ? "is-active" : "",
-            path.dim ? "is-dim" : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          markerEnd={`url(#arrow-${path.active ? "active" : path.kind})`}
-        />
-      ))}
+      {paths.map((path) => {
+        const cls = [
+          "wire",
+          `wire-${path.kind}`,
+          path.dashed ? "is-dashed" : "",
+          path.active ? "is-active" : "",
+          path.dim ? "is-dim" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")
+        return (
+          <g key={path.id} className={cls}>
+            <path d={path.d} markerEnd={`url(#arrow-${path.active ? "active" : path.kind})`} />
+            {path.terminals.map(([x, y]) => (
+              <circle key={`${x}:${y}`} className="term" cx={x} cy={y} r={2.5} />
+            ))}
+          </g>
+        )
+      })}
     </svg>
   )
-}
-
-function orthogonal(x1: number, y1: number, mid: number, x2: number, y2: number): string {
-  if (Math.abs(y1 - y2) < 1) return `M${x1} ${y1} H${x2}`
-  const dir = y2 > y1 ? 1 : -1
-  const r = Math.min(RADIUS, Math.abs(y2 - y1) / 2, Math.abs(mid - x1), Math.abs(x2 - mid))
-  return [
-    `M${x1} ${y1}`,
-    `H${mid - r}`,
-    `Q${mid} ${y1} ${mid} ${y1 + dir * r}`,
-    `V${y2 - dir * r}`,
-    `Q${mid} ${y2} ${mid + r} ${y2}`,
-    `H${x2}`,
-  ].join(" ")
-}
-
-function bracket(x1: number, y1: number, x: number, x2: number, y2: number): string {
-  const dir = y2 > y1 ? 1 : -1
-  const r = Math.min(RADIUS, Math.abs(y2 - y1) / 2)
-  return [
-    `M${x1} ${y1}`,
-    `H${x - r}`,
-    `Q${x} ${y1} ${x} ${y1 + dir * r}`,
-    `V${y2 - dir * r}`,
-    `Q${x} ${y2} ${x - r} ${y2}`,
-    `H${x2}`,
-  ].join(" ")
 }
 
 function cssEscape(value: string): string {

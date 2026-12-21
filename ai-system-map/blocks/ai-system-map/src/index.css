@@ -464,7 +464,7 @@ marker path {
 /* ---------- Build trace ---------- */
 .trace {
   margin-top: 24px;
-  max-width: 1120px;
+  max-width: 1440px;
 }
 
 .trace .empty {
@@ -1584,5 +1584,312 @@ marker path {
 
   .sch-junction {
     fill: Highlight;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Build trace on a schematic sheet: blocks are components with a
+ * reference designator, wires leave from a terminal on the header row,
+ * square corners and hops, click a block to inspect it.
+ * ------------------------------------------------------------------ */
+.trace .col-index {
+  color: var(--muted);
+}
+
+.trace .col-note {
+  min-height: 0;
+  margin-bottom: 12px;
+}
+
+.trace-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.trace-body.has-inspector {
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+
+.sheet {
+  min-width: 0;
+}
+
+.trace .card,
+.trace .jitem {
+  margin: 0 0 8px;
+  padding: 7px 10px 9px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  outline: none;
+  background: var(--raise);
+  transition:
+    opacity 0.18s var(--ease),
+    border-color 0.18s var(--ease);
+}
+
+.trace .card:hover,
+.trace .jitem:hover {
+  border-color: var(--graphic);
+}
+
+.trace .card:focus-visible {
+  outline: 2px solid var(--rail-cool);
+  outline-offset: 1px;
+}
+
+.trace .card.is-lit,
+.trace .card.is-focus {
+  border-color: var(--signal);
+}
+
+.trace .card.is-selected {
+  border-color: var(--bright);
+  box-shadow: inset 0 0 0 1px var(--bright);
+}
+
+.trace .card.is-junction {
+  box-shadow: none;
+}
+
+.trace .card.is-junction.is-selected {
+  box-shadow: inset 0 0 0 1px var(--bright);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 3px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-head .ref,
+.inspector .ref {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.card-date {
+  flex: 1;
+  min-width: 0;
+}
+
+.trace .card-meta {
+  margin: 3px 0 0;
+}
+
+.trace .card-title .name {
+  font-size: 13px;
+}
+
+/* Wires: the class sits on a group, so stroke and fill inherit to the path. */
+.trace .wire {
+  stroke-width: 1.25;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+  opacity: 0.75;
+}
+
+.trace .wire.is-active {
+  stroke-width: 2;
+}
+
+.trace .wire .term {
+  fill: var(--bg);
+  stroke-width: 1.25;
+}
+
+/* Inspector */
+.inspector {
+  position: sticky;
+  top: 12px;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--raise);
+}
+
+.insp-kicker {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  color: var(--soft);
+}
+
+.insp-close {
+  margin-left: auto;
+  padding: 0;
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.insp-close:hover {
+  color: var(--bright);
+}
+
+.insp-title {
+  margin: 6px 0 10px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--bright);
+  overflow-wrap: anywhere;
+}
+
+.insp-title.logline {
+  font-family: var(--mono);
+  font-weight: 400;
+  font-size: 13px;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
+.insp-props {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.insp-props dt {
+  color: var(--muted);
+}
+
+.insp-props dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.insp-group {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.insp-label {
+  margin: 0 0 6px;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.insp-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.insp-group li {
+  margin: 0 0 4px;
+}
+
+.insp-pin {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.insp-pin:hover .insp-pin-title {
+  color: var(--bright);
+  text-decoration: underline;
+  text-decoration-color: var(--signal);
+  text-underline-offset: 3px;
+}
+
+.insp-pin .ref {
+  flex: none;
+  min-width: 24px;
+}
+
+.insp-pin-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.insp-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.trace .btn {
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--bg);
+  background: var(--bright);
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.trace .btn:hover {
+  background: var(--text);
+}
+
+/* Title block, as on a drawing sheet */
+.title-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  width: min(100%, 380px);
+  margin: 24px 0 0 auto;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.title-block > span {
+  padding: 4px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.title-block > span:nth-child(odd) {
+  border-right: 1px solid var(--line);
+}
+
+.title-block > span:nth-child(-n + 2) {
+  border-bottom: 1px solid var(--line);
+}
+
+.title-block .tb-name {
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--bright);
+}
+
+.title-block .stop {
+  color: var(--signal);
+}
+
+@media (max-width: 1024px) {
+  .trace-body.has-inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inspector {
+    position: static;
+    order: -1;
   }
 }

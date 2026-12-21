@@ -21,6 +21,7 @@ type Props = {
     sel?: string
     build?: string
     hover?: string
+    select?: string
     window?: ActivityWindow
   }
   onWindowChange?: (window: ActivityWindow) => void
@@ -142,6 +143,7 @@ export function App({ theme, data, preview = false, initial, onWindowChange }: P
           onOpen={(id) => void openRow(id)}
           loading={loading}
           initialHover={initial?.hover}
+          initialSelect={initial?.select}
         />
       ) : (
         <div className={`stage schem-stage${selected ? " has-detail" : ""}`}>

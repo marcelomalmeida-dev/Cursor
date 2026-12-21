@@ -8,7 +8,6 @@ import {
   isJunctionBuild,
   logCounts,
   stageFill,
-  stageTone,
   type Lane,
   type Tone,
   type Trace,
@@ -25,10 +24,13 @@ type Props = {
   loading: boolean
   /** Preview only: start with this card hovered so screenshots show a lit chain. */
   initialHover?: string
+  /** Preview only: start with this card selected. */
+  initialSelect?: string
 }
 
-export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHover }: Props) {
+export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHover, initialSelect }: Props) {
   const [hover, setHover] = useState<string | null>(initialHover ?? null)
+  const [selected, setSelected] = useState<string | null>(initialSelect ?? null)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [vaultWide, setVaultWide] = useState(true)
   const flowRef = useRef<HTMLDivElement>(null)
@@ -40,20 +42,30 @@ export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHove
     () => (buildId ? buildTrace(buildId, rows, { vaultWide: junctionBuild && vaultWide }) : null),
     [buildId, rows, junctionBuild, vaultWide],
   )
+  const refs = useMemo(() => (trace ? refDesignators(trace) : new Map<string, string>()), [trace])
+  const cardsByKey = useMemo(() => (trace ? allCards(trace) : new Map<string, TraceCard>()), [trace])
 
+  // A new build clears the selection.
+  const [lastBuild, setLastBuild] = useState(buildId)
+  if (lastBuild !== buildId) {
+    setLastBuild(buildId)
+    setSelected(null)
+  }
+
+  const focus = hover ?? selected
   const lit = useMemo(() => {
-    if (!hover || !trace) return null
-    const set = connected(hover, trace.edges)
+    if (!focus || !trace) return null
+    const set = connected(focus, trace.edges)
     // A junction also lights the builds on the other side, and a build its junctions.
     for (const card of trace.junctions) {
-      if (card.key === hover) for (const id of card.sharedWith) set.add(`build:${id}`)
-      if (hover.startsWith("build:") && card.sharedWith.includes(hover.slice(6))) {
+      if (card.key === focus) for (const id of card.sharedWith) set.add(`build:${id}`)
+      if (focus.startsWith("build:") && card.sharedWith.includes(focus.slice(6))) {
         set.add(card.key)
         for (const key of connected(card.key, trace.edges)) set.add(key)
       }
     }
     return set
-  }, [hover, trace])
+  }, [focus, trace])
 
   if (!trace) {
     return (
@@ -72,23 +84,32 @@ export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHove
       return next
     })
 
-  const cardProps = {
+  const select = (key: string | null) => setSelected((current) => (key === null || current === key ? null : key))
+
+  const cardProps: CardHandlers = {
     lit,
-    hover,
+    focus,
+    selected,
+    refs,
     setHover,
-    onOpen,
+    select,
   }
 
   const flowEdges: WireSpec[] = trace.edges.map((edge) => wireOf(edge, lit))
   const jmapEdges: WireSpec[] = trace.junctions.flatMap((card) =>
-    card.sharedWith.map((id) =>
-      wireOf({ from: card.key, to: `build:${id}`, kind: "shared" }, lit),
-    ),
+    card.sharedWith.map((id) => wireOf({ from: card.key, to: `build:${id}`, kind: "shared" }, lit)),
   )
-  const flowVersion = `${trace.build.id}|${[...expanded].join(",")}|${vaultWide}`
+  const flowVersion = `${trace.build.id}|${[...expanded].join(",")}|${vaultWide}|${selected ? 1 : 0}`
+  const picked = selected ? cardsByKey.get(selected) : undefined
 
   return (
-    <section className="trace" onMouseLeave={() => setHover(null)}>
+    <section
+      className="trace"
+      onMouseLeave={() => setHover(null)}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setSelected(null)
+      }}
+    >
       <BuildPicker rows={rows} value={trace.build.id} onChange={onBuild} />
       <TraceHead trace={trace} />
 
@@ -99,80 +120,115 @@ export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHove
         </label>
       )}
 
-      <div className={`flow${lit ? " has-lit" : ""}`} ref={flowRef}>
-        <Wires edges={flowEdges} version={flowVersion} />
+      <div className={`trace-body${picked ? " has-inspector" : ""}`}>
+        <div className="sheet">
+          <div className={`flow${lit ? " has-lit" : ""}`} ref={flowRef} onMouseLeave={() => setHover(null)}>
+            <Wires edges={flowEdges} version={flowVersion} />
 
-        <Column index="01" label="Context" note="Documents that fed the work. Steel squares are shared with other builds.">
-          <Cards
-            group="context"
-            cards={trace.context}
-            empty="No documents linked yet"
-            expanded={expanded}
-            toggle={toggle}
-            {...cardProps}
+            <Column index="01" label="Context" note="Documents that fed the work">
+              <Cards group="context" cards={trace.context} empty="No documents linked yet" expanded={expanded} toggle={toggle} {...cardProps} />
+            </Column>
+
+            <Column index="02" label="Work" note="Logs, one lane per agent">
+              {trace.work.length === 0 && <p className="empty">No logs linked yet</p>}
+              {trace.work.map((lane) => (
+                <LaneBlock key={lane.agent} lane={lane} expanded={expanded} toggle={toggle} {...cardProps} />
+              ))}
+            </Column>
+
+            <Column index="03" label="Junction" note="Skills it ran through, lessons on them">
+              <Cards group="skills" cards={trace.skills} empty="No skills linked from these logs" expanded={expanded} toggle={toggle} {...cardProps} />
+              {trace.lessons.length > 0 && <p className="group-label">Lessons</p>}
+              <Cards group="lessons" cards={trace.lessons} empty="" expanded={expanded} toggle={toggle} {...cardProps} />
+            </Column>
+
+            <Column index="04" label="Delivery" note="Stage and roadmap by phase">
+              <Card card={trace.ship} {...cardProps} />
+              {trace.phases.length === 0 && <p className="empty">No roadmap items yet</p>}
+              {trace.phases.map((group) => (
+                <div key={group.phase} className="phase">
+                  <p className="group-label">{group.phase}</p>
+                  <Cards group={`phase:${group.phase}`} cards={group.cards} empty="" expanded={expanded} toggle={toggle} {...cardProps} />
+                </div>
+              ))}
+            </Column>
+          </div>
+
+          <JunctionMap trace={trace} edges={jmapEdges} containerRef={jmapRef} onBuild={onBuild} {...cardProps} />
+
+          <TitleBlock name={shortName(trace.build.title)} cards={cardsByKey.size} />
+        </div>
+
+        {picked && (
+          <Inspector
+            card={picked}
+            refName={refs.get(picked.key) ?? ""}
+            trace={trace}
+            rows={rows}
+            cardsByKey={cardsByKey}
+            refs={refs}
+            onSelect={(key) => setSelected(key)}
+            onClose={() => setSelected(null)}
+            onOpen={onOpen}
+            onBuild={onBuild}
           />
-        </Column>
-
-        <Column index="02" label="Work" note="Logs, one lane per agent, newest first.">
-          {trace.work.length === 0 && <p className="empty">No logs linked yet</p>}
-          {trace.work.map((lane) => (
-            <LaneBlock key={lane.agent} lane={lane} expanded={expanded} toggle={toggle} {...cardProps} />
-          ))}
-        </Column>
-
-        <Column index="03" label="Junction" note="Shared skills the work ran through, and the lessons that correct them.">
-          <p className="group-label">Skills</p>
-          <Cards
-            group="skills"
-            cards={trace.skills}
-            empty="No skills linked from these logs"
-            expanded={expanded}
-            toggle={toggle}
-            {...cardProps}
-          />
-          <p className="group-label">Lessons</p>
-          <Cards
-            group="lessons"
-            cards={trace.lessons}
-            empty="No lessons on these skills"
-            expanded={expanded}
-            toggle={toggle}
-            {...cardProps}
-          />
-        </Column>
-
-        <Column index="04" label="Delivery" note="Where it stands and what was verified.">
-          <ShipCard card={trace.ship} build={trace.build} {...cardProps} />
-          {trace.phases.length === 0 && <p className="empty">No roadmap items yet</p>}
-          {trace.phases.map((group) => (
-            <div key={group.phase} className="phase">
-              <p className="group-label">{group.phase}</p>
-              <Cards
-                group={`phase:${group.phase}`}
-                cards={group.cards}
-                empty=""
-                expanded={expanded}
-                toggle={toggle}
-                {...cardProps}
-              />
-            </div>
-          ))}
-        </Column>
+        )}
       </div>
-
-      <JunctionMap
-        trace={trace}
-        edges={jmapEdges}
-        containerRef={jmapRef}
-        onBuild={onBuild}
-        {...cardProps}
-      />
-
-      <Timeline trace={trace} lit={lit} setHover={setHover} />
 
       <Legend />
     </section>
   )
+}
+
+const KIND_PREFIX: Record<TraceCard["kind"], string> = {
+  document: "D",
+  log: "L",
+  skill: "S",
+  lesson: "K",
+  roadmap: "R",
+  ship: "B",
+}
+
+const KIND_LABEL: Record<TraceCard["kind"], string> = {
+  document: "Document",
+  log: "Log",
+  skill: "Skill",
+  lesson: "Lesson",
+  roadmap: "Roadmap item",
+  ship: "Build",
+}
+
+/** Reference designators, numbered in reading order like parts on a sheet. */
+function refDesignators(trace: Trace): Map<string, string> {
+  const refs = new Map<string, string>()
+  const count: Record<string, number> = {}
+  const add = (card: TraceCard) => {
+    if (refs.has(card.key)) return
+    const prefix = KIND_PREFIX[card.kind]
+    count[prefix] = (count[prefix] ?? 0) + 1
+    refs.set(card.key, `${prefix}${count[prefix]}`)
+  }
+  trace.context.forEach(add)
+  trace.work.forEach((lane) => lane.cards.forEach(add))
+  trace.skills.forEach(add)
+  trace.lessons.forEach(add)
+  add(trace.ship)
+  trace.phases.forEach((group) => group.cards.forEach(add))
+  trace.junctions.forEach(add)
+  return refs
+}
+
+function allCards(trace: Trace): Map<string, TraceCard> {
+  const map = new Map<string, TraceCard>()
+  const add = (card: TraceCard) => map.set(card.key, card)
+  trace.context.forEach(add)
+  trace.work.forEach((lane) => lane.cards.forEach(add))
+  trace.skills.forEach(add)
+  trace.lessons.forEach(add)
+  add(trace.ship)
+  trace.phases.forEach((group) => group.cards.forEach(add))
+  trace.junctions.forEach(add)
+  return map
 }
 
 function wireOf(edge: TraceEdge, lit: Set<string> | null): WireSpec {
@@ -182,9 +238,11 @@ function wireOf(edge: TraceEdge, lit: Set<string> | null): WireSpec {
 
 type CardHandlers = {
   lit: Set<string> | null
-  hover: string | null
+  focus: string | null
+  selected: string | null
+  refs: Map<string, string>
   setHover: (key: string | null) => void
-  onOpen: (pageId: string) => void
+  select: (key: string | null) => void
 }
 
 function BuildPicker({
@@ -271,11 +329,8 @@ function TraceHead({ trace }: { trace: Trace }) {
       {build.description && <p className="desc">{build.description}</p>}
       <dl className="impact">
         <Stat value={impact.documents} label="context docs" />
-        <Stat value={impact.logs} label="logs" />
-        <Stat value={impact.agents} label="agents" />
+        <Stat value={impact.logs} label={`logs by ${impact.agents} ${impact.agents === 1 ? "agent" : "agents"}`} />
         <Stat value={impact.skills} label="skills" />
-        <Stat value={impact.lessons} label="lessons" />
-        <Stat value={impact.junctions} label="junctions" tone={impact.junctions > 0 ? "cool" : undefined} />
         <Stat value={impact.sharedBuilds} label="builds reached" tone={impact.sharedBuilds > 0 ? "cool" : undefined} />
         <Stat
           value={`${impact.done}/${impact.roadmap}`}
@@ -356,7 +411,7 @@ function Cards({
   expanded: Set<string>
   toggle: (group: string) => void
 } & CardHandlers) {
-  const { shown, hidden } = capCards(cards, expanded.has(group))
+  const { shown, hidden } = capCards(cards, expanded.has(group), 5)
   const shownKeys = new Set(shown.map((card) => card.key))
   const hiddenLit = handlers.lit
     ? cards.filter((card) => !shownKeys.has(card.key) && handlers.lit?.has(card.key)).length
@@ -367,7 +422,7 @@ function Cards({
       {shown.map((card) => (
         <Card key={card.key} card={card} {...handlers} />
       ))}
-      {(hidden > 0 || expanded.has(group)) && cards.length > 8 && (
+      {(hidden > 0 || expanded.has(group)) && cards.length > 5 && (
         <button type="button" className="more" onClick={() => toggle(group)}>
           {hidden > 0 ? `+${hidden} more` : "Show fewer"}
           {hiddenLit > 0 && <span className="more-lit"> · {hiddenLit} on this chain</span>}
@@ -381,84 +436,220 @@ function ledClass(tone: Tone): string {
   return `led led-${tone}`
 }
 
-function Card({ card, lit, hover, setHover, onOpen }: { card: TraceCard } & CardHandlers) {
-  const state = !lit ? "" : lit.has(card.key) ? (hover === card.key ? " is-focus" : " is-lit") : " is-dim"
+function cardState(key: string, { lit, focus, selected }: Pick<CardHandlers, "lit" | "focus" | "selected">): string {
+  const parts: string[] = []
+  if (lit) parts.push(lit.has(key) ? (focus === key ? "is-focus" : "is-lit") : "is-dim")
+  if (selected === key) parts.push("is-selected")
+  return parts.length ? ` ${parts.join(" ")}` : ""
+}
+
+function Card({ card, ...handlers }: { card: TraceCard } & CardHandlers) {
+  const { refs, setHover, select } = handlers
   const isLog = card.kind === "log"
   const junction = card.sharedWith.length > 0
+  const ref = refs.get(card.key) ?? ""
   return (
     <div
-      className={`card card-${card.kind}${state}${junction ? " is-junction" : ""}`}
+      className={`card card-${card.kind}${cardState(card.key, handlers)}${junction ? " is-junction" : ""}`}
       data-key={card.key}
       role="button"
       tabIndex={0}
+      aria-pressed={handlers.selected === card.key}
+      aria-label={`${ref} ${KIND_LABEL[card.kind]}: ${card.title}`}
       onMouseEnter={() => setHover(card.key)}
       onFocus={() => setHover(card.key)}
-      onClick={() => onOpen(card.rowId)}
+      onClick={() => select(card.key)}
       onKeyDown={(event) => {
-        if (event.key === "Enter") onOpen(card.rowId)
-        if (event.key === "Escape") setHover(null)
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault()
+          select(card.key)
+        }
       }}
-      title="Open in Notion"
     >
-      <p className="card-title">
+      <p className="card-head">
+        <span className="ref">{ref}</span>
+        <span className="card-date">{card.kind === "ship" ? "" : card.date ?? ""}</span>
+        {junction && <span className="jsq" title={`Shared with ${card.sharedWith.length} builds`} />}
         <span className={ledClass(card.tone)} />
-        <span className={isLog ? "logline" : "name"}>{card.title}</span>
       </p>
-      <p className="card-meta">
-        {card.date && <span>{card.date}</span>}
-        {card.meta.map((item) => (
-          <span key={item}>{item}</span>
-        ))}
+      <p className="card-title">
+        <span className={isLog ? "logline" : "name"}>{card.kind === "ship" ? shipTitle(card) : card.title}</span>
       </p>
-      {junction && (
-        <p className="card-junction">
-          <span className="jsq" />
-          <span>
-            Shared with {card.sharedWith.length} {card.sharedWith.length === 1 ? "build" : "builds"}
-            {card.logsTotal > card.logsHere && <span className="muted"> · {card.logsTotal} logs in all</span>}
-          </span>
+      {card.meta.length > 0 && (
+        <p className="card-meta">
+          {card.meta.slice(0, 2).map((item) => (
+            <span key={item}>{item}</span>
+          ))}
         </p>
       )}
     </div>
   )
 }
 
-function ShipCard({ card, build, ...handlers }: { card: TraceCard; build: BuildRow } & CardHandlers) {
-  const { lit, hover, setHover, onOpen } = handlers
-  const state = !lit ? "" : lit.has(card.key) ? (hover === card.key ? " is-focus" : " is-lit") : " is-dim"
+function shipTitle(card: TraceCard): string {
+  return shortName(card.title) || "Build"
+}
+
+function Inspector({
+  card,
+  refName,
+  trace,
+  rows,
+  cardsByKey,
+  refs,
+  onSelect,
+  onClose,
+  onOpen,
+  onBuild,
+}: {
+  card: TraceCard
+  refName: string
+  trace: Trace
+  rows: SystemRows
+  cardsByKey: Map<string, TraceCard>
+  refs: Map<string, string>
+  onSelect: (key: string) => void
+  onClose: () => void
+  onOpen: (pageId: string) => void
+  onBuild: (id: string) => void
+}) {
+  const fedBy = trace.edges.filter((edge) => edge.to === card.key).map((edge) => cardsByKey.get(edge.from)).filter(isCard)
+  const feeds = trace.edges.filter((edge) => edge.from === card.key).map((edge) => cardsByKey.get(edge.to)).filter(isCard)
+  const shared = card.sharedWith.map((id) => rows.builds.find((row) => row.id === id)).filter((row): row is BuildRow => Boolean(row))
+  const build = card.kind === "ship" ? trace.build : null
   return (
-    <div
-      className={`card card-ship${state}`}
-      data-key={card.key}
-      onMouseEnter={() => setHover(card.key)}
-    >
-      <p className="card-title">
-        <span className={ledClass(stageTone(build.stage))} />
-        <span className="name">{build.stage ?? "No stage"}</span>
-      </p>
-      <p className="card-meta">
-        {build.releaseTarget && <span>Target {build.releaseTarget}</span>}
-        <StageMeter stage={build.stage} />
-      </p>
-      <p className="ship-links">
-        {build.repoUrl ? (
-          <a href={build.repoUrl} target="_blank" rel="noreferrer">
-            Repo · {host(build.repoUrl)}
-          </a>
-        ) : (
-          <span className="muted">No repo</span>
-        )}
-        {build.liveUrl ? (
-          <a href={build.liveUrl} target="_blank" rel="noreferrer">
-            Live · {host(build.liveUrl)}
-          </a>
-        ) : (
-          <span className="muted">Not live</span>
-        )}
-        <button type="button" className="link" onClick={() => onOpen(build.id)}>
-          Open build in Notion
+    <aside className="inspector" aria-label="Selected block">
+      <p className="insp-kicker">
+        <span className="ref">{refName}</span> {KIND_LABEL[card.kind]}
+        {card.agent && <span className="muted"> · {agentLabel(card.agent)}</span>}
+        <button type="button" className="insp-close" onClick={onClose} aria-label="Clear selection">
+          Clear
         </button>
       </p>
+      <h3 className={card.kind === "log" ? "insp-title logline" : "insp-title"}>
+        {card.kind === "ship" ? trace.build.title : card.title}
+      </h3>
+      <dl className="insp-props">
+        {card.date && !build && (
+          <>
+            <dt>Date</dt>
+            <dd>{card.date}</dd>
+          </>
+        )}
+        {!build && card.meta.length > 0 && (
+          <>
+            <dt>Details</dt>
+            <dd>{card.meta.join(" · ")}</dd>
+          </>
+        )}
+        {card.logsTotal > 0 && (
+          <>
+            <dt>Logs</dt>
+            <dd>
+              {card.logsHere} here · {card.logsTotal} system-wide
+            </dd>
+          </>
+        )}
+        {build && (
+          <>
+            <dt>Stage</dt>
+            <dd>{build.stage ?? "No stage"}</dd>
+            {build.releaseTarget && (
+              <>
+                <dt>Target</dt>
+                <dd>{build.releaseTarget}</dd>
+              </>
+            )}
+            {build.nextMilestone && (
+              <>
+                <dt>Next</dt>
+                <dd>{build.nextMilestone}</dd>
+              </>
+            )}
+          </>
+        )}
+      </dl>
+
+      {fedBy.length > 0 && <PinList label="In" cards={fedBy} refs={refs} onSelect={onSelect} />}
+      {feeds.length > 0 && <PinList label="Out" cards={feeds} refs={refs} onSelect={onSelect} />}
+
+      {shared.length > 0 && (
+        <div className="insp-group">
+          <p className="insp-label">Shared with</p>
+          <ul>
+            {shared.map((row) => (
+              <li key={row.id}>
+                <button type="button" className="link" onClick={() => onBuild(row.id)}>
+                  {shortName(row.title)}
+                </button>
+                <span className="muted"> · {row.stage ?? "No stage"}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="insp-actions">
+        <button type="button" className="btn" onClick={() => onOpen(card.kind === "ship" ? trace.build.id : card.rowId)}>
+          Open in Notion
+        </button>
+        {build?.repoUrl && (
+          <a className="link" href={build.repoUrl} target="_blank" rel="noreferrer">
+            Repo · {host(build.repoUrl)}
+          </a>
+        )}
+        {build?.liveUrl && (
+          <a className="link" href={build.liveUrl} target="_blank" rel="noreferrer">
+            Live · {host(build.liveUrl)}
+          </a>
+        )}
+      </div>
+    </aside>
+  )
+}
+
+function isCard(card: TraceCard | undefined): card is TraceCard {
+  return Boolean(card)
+}
+
+function PinList({
+  label,
+  cards,
+  refs,
+  onSelect,
+}: {
+  label: string
+  cards: TraceCard[]
+  refs: Map<string, string>
+  onSelect: (key: string) => void
+}) {
+  return (
+    <div className="insp-group">
+      <p className="insp-label">{label}</p>
+      <ul>
+        {cards.map((item) => (
+          <li key={item.key}>
+            <button type="button" className="insp-pin" onClick={() => onSelect(item.key)}>
+              <span className="ref">{refs.get(item.key)}</span>
+              <span className="insp-pin-title">{item.title}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function TitleBlock({ name, cards }: { name: string; cards: number }) {
+  const rev = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+  return (
+    <div className="title-block" aria-hidden="true">
+      <span className="tb-name">
+        Build trace<span className="stop">.</span> {name}
+      </span>
+      <span>Sheet 2 of 2</span>
+      <span>{cards} blocks</span>
+      <span>Rev {rev}</span>
     </div>
   )
 }
@@ -480,7 +671,10 @@ function JunctionMap({
   onBuild,
   lit,
   setHover,
-  onOpen,
+  select,
+  selected,
+  focus,
+  refs,
 }: {
   trace: Trace
   edges: WireSpec[]
@@ -497,8 +691,7 @@ function JunctionMap({
         <span className="col-index">05</span> Junctions
       </p>
       <p className="col-note">
-        Where {shortName(trace.build.title)} meets the rest of the system: the documents and skills it shares, and the
-        builds on the other side. Hover one to follow it.
+        What {shortName(trace.build.title)} shares with other builds. Click a build to trace it.
       </p>
       {trace.junctions.length === 0 ? (
         <p className="empty">Nothing shared with other builds yet. This build's context and skills are its own.</p>
@@ -507,27 +700,29 @@ function JunctionMap({
           <Wires edges={edges} version={`${trace.build.id}|${all}`} />
           <div className="jcol">
             {junctions.map((card) => {
-              const state = !lit ? "" : lit.has(card.key) ? " is-lit" : " is-dim"
               return (
                 <div
                   key={card.key}
-                  className={`jitem${state}`}
+                  className={`card jitem${cardState(card.key, { lit, focus, selected })}`}
                   data-key={card.key}
                   role="button"
                   tabIndex={0}
+                  aria-pressed={selected === card.key}
                   onMouseEnter={() => setHover(card.key)}
                   onFocus={() => setHover(card.key)}
-                  onClick={() => onOpen(card.rowId)}
-                  onKeyDown={(event) => event.key === "Enter" && onOpen(card.rowId)}
+                  onClick={() => select(card.key)}
+                  onKeyDown={(event) => event.key === "Enter" && select(card.key)}
                 >
-                  <p className="card-title">
+                  <p className="card-head">
+                    <span className="ref">{refs.get(card.key)}</span>
+                    <span className="card-date" />
                     <span className="jsq" />
+                  </p>
+                  <p className="card-title">
                     <span className="name">{card.title}</span>
                   </p>
                   <p className="card-meta">
-                    <span>{card.kind === "skill" ? "Skill" : card.meta[0]}</span>
-                    <span>{card.logsHere} here</span>
-                    <span>{card.logsTotal} system-wide</span>
+                    <span>{card.logsHere} logs here</span>
                     <span>{card.sharedWith.length} builds</span>
                   </p>
                 </div>
@@ -571,78 +766,6 @@ function JunctionMap({
   )
 }
 
-function Timeline({
-  trace,
-  lit,
-  setHover,
-}: {
-  trace: Trace
-  lit: Set<string> | null
-  setHover: (key: string | null) => void
-}) {
-  const points = trace.timeline
-  if (points.length === 0) return null
-  const first = Date.parse(`${points[0].date}T00:00:00Z`)
-  const last = Date.parse(`${points[points.length - 1].date}T00:00:00Z`)
-  const span = Math.max(last - first, 86_400_000)
-  const rows = [...new Set(points.map((point) => point.agent))]
-  const ticks = monthTicks(points[0].date, points[points.length - 1].date)
-  const x = (date: string) => ((Date.parse(`${date}T00:00:00Z`) - first) / span) * 100
-  return (
-    <section className="timeline-wrap">
-      <p className="col-label">
-        <span className="col-index">06</span> Timeline
-      </p>
-      <div className={`timeline${lit ? " has-lit" : ""}`}>
-        {rows.map((agent) => (
-          <div key={agent} className="tl-row">
-            <span className="tl-label">{agent === "Roadmap" ? "Roadmap" : agentLabel(agent)}</span>
-            <span className="tl-track">
-              {points
-                .filter((point) => point.agent === agent)
-                .map((point) => {
-                  const state = !lit ? "" : lit.has(point.key) ? " is-lit" : " is-dim"
-                  return (
-                    <span
-                      key={`${point.key}-${point.date}`}
-                      className={`tl-dot tl-${point.kind}${state}`}
-                      style={{ left: `${x(point.date)}%` }}
-                      title={`${point.date} · ${point.kind}`}
-                      onMouseEnter={() => setHover(point.key)}
-                    />
-                  )
-                })}
-            </span>
-          </div>
-        ))}
-        <div className="tl-row tl-axis">
-          <span className="tl-label" />
-          <span className="tl-track">
-            {ticks.map((tick) => (
-              <span key={tick} className="tl-tick" style={{ left: `${x(tick)}%` }}>
-                {tick.slice(0, 7)}
-              </span>
-            ))}
-            <span className="tl-end tl-start">{points[0].date}</span>
-            <span className="tl-end">{points[points.length - 1].date}</span>
-          </span>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function monthTicks(start: string, end: string): string[] {
-  const out: string[] = []
-  const date = new Date(`${start.slice(0, 7)}-01T00:00:00Z`)
-  date.setUTCMonth(date.getUTCMonth() + 1)
-  while (date.toISOString().slice(0, 10) < end) {
-    out.push(date.toISOString().slice(0, 10))
-    date.setUTCMonth(date.getUTCMonth() + 1)
-  }
-  return out
-}
-
 function Legend() {
   return (
     <footer className="legend" aria-label="Legend">
@@ -659,11 +782,12 @@ function Legend() {
         <i className="lg-wire lg-verifies" /> Verified roadmap item
       </span>
       <span>
-        <span className="jsq" /> Junction, shared with other builds
+        <span className="jsq" /> Shared with other builds
       </span>
       <span>
         <span className="led led-fault" /> Blocked or needs review
       </span>
+      <span className="muted">Click a block to inspect it. Esc clears.</span>
     </footer>
   )
 }

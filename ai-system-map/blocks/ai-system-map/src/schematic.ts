@@ -185,7 +185,6 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
       touched: touched(rows.memories.map((r) => r.date)),
       led: mem.fault ? "fault" : "active",
       pins: [
-        { id: "title", label: "Title", kind: "key", note: "key", side: "none" },
         { id: "source", label: "Source", kind: "agent", note: "write bus", side: "l" },
         { id: "certifiedBy", label: "Certified by", kind: "certify", note: "Marcelo, agent", side: "l" },
         { id: "certification", label: "Certification", kind: "state", note: mem.text, side: "none", fault: mem.fault },
@@ -202,7 +201,7 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
       touched: touched(rows.documents.map((r) => r.date)),
       led: "active",
       pins: [
-        { id: "title", label: "Title", kind: "key", note: "key", side: "r" },
+        { id: "title", label: "Title", kind: "key", note: "from Logs", side: "r" },
         { id: "agent", label: "Agent", kind: "agent", note: "write bus", side: "l" },
         { id: "build", label: "Build", kind: "relation", note: linked(rows.documents.filter((r) => has(r.buildIds)).length), side: "r" },
       ],
@@ -217,7 +216,6 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
       touched: touched(rows.logs.map((r) => r.date)),
       led: blockedLogs ? "fault" : "active",
       pins: [
-        { id: "entry", label: "Entry", kind: "key", note: "key", side: "none" },
         { id: "document", label: "Document", kind: "relation", note: linked(rows.logs.filter((r) => has(r.documentIds)).length), side: "r" },
         { id: "agent", label: "Agent", kind: "agent", note: "write bus", side: "l" },
         { id: "skill", label: "Skill", kind: "relation", note: linked(rows.logs.filter((r) => has(r.skillIds)).length), side: "r" },
@@ -242,7 +240,6 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
       touched: touched(rows.lessons.map((r) => r.date)),
       led: les.fault ? "fault" : "pass",
       pins: [
-        { id: "lesson", label: "Lesson", kind: "key", note: "key", side: "none" },
         { id: "agent", label: "Agent", kind: "agent", note: "write bus", side: "l" },
         { id: "certifiedBy", label: "Certified by", kind: "certify", note: "Marcelo", side: "l" },
         { id: "skill", label: "Skill", kind: "relation", note: linked(rows.lessons.filter((r) => has(r.skillIds)).length), side: "r" },
@@ -271,7 +268,6 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
       touched: touched(rows.skills.map((r) => r.lastUpdated)),
       led: skl.fault ? "fault" : "active",
       pins: [
-        { id: "name", label: "Skill name", kind: "key", note: "key", side: "none" },
         { id: "logs", label: "Logs", kind: "relation", note: `${rows.skills.filter((r) => skillIdsUsed.has(r.id)).length} used`, side: "l" },
         { id: "lessons", label: "Lessons", kind: "relation", note: linked(rows.skills.filter((r) => has(r.lessonIds)).length), side: "l" },
         { id: "certification", label: "Certification", kind: "state", note: skl.text, side: "none", fault: skl.fault },
@@ -289,7 +285,6 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
       touched: null,
       led: "active",
       pins: [
-        { id: "name", label: "Name", kind: "key", note: "key", side: "none" },
         { id: "documents", label: "Documents", kind: "relation", note: "two-way", side: "l" },
         { id: "logs", label: "Logs", kind: "relation", note: "two-way", side: "l" },
         { id: "stage", label: "Stage", kind: "state", note: `${liveBuilds} live of ${rows.builds.length}`, side: "none" },
@@ -308,7 +303,6 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
       touched: null,
       led: blockedRoad ? "fault" : "active",
       pins: [
-        { id: "feature", label: "Feature", kind: "key", note: "key", side: "none" },
         { id: "build", label: "Build", kind: "relation", note: linked(rows.roadmap.filter((r) => has(r.buildIds)).length), side: "r" },
         {
           id: "status",
@@ -392,7 +386,7 @@ export const GEO = {
   certX: 198,
   busX: 214,
   col1X: 246,
-  colW: 210,
+  colW: 220,
   outW: 164,
   outH: 36,
   outGap: 10,
@@ -506,7 +500,7 @@ export function layoutSchematic(schematic: Schematic): SchematicLayout {
   }
   if (skills) {
     const target = (pinY("logs", "skill") + pinY("lessons", "skill")) / 2
-    const offset = GEO.head + GEO.pinH * 1.5 + 12
+    const offset = GEO.head + GEO.pinH
     placed.set("skills", place(skills, columnX(2), Math.max(col2Bottom, Math.round(target - offset))))
   }
 
@@ -722,7 +716,9 @@ function segments(points: Point[]): Segment[] {
 }
 
 /** Every crossing between a horizontal run of `wire` and a vertical run of another net. */
-export function crossings(wire: Omit<RoutedWire, "d">, all: Array<Omit<RoutedWire, "d">>): Point[] {
+type Run = { net: string; points: Point[] }
+
+export function crossings(wire: Run, all: Run[]): Point[] {
   const hits: Point[] = []
   const verticals = all
     .filter((o) => o.net !== wire.net)
@@ -741,7 +737,7 @@ export function crossings(wire: Omit<RoutedWire, "d">, all: Array<Omit<RoutedWir
 }
 
 /** Orthogonal path with square corners and a small hop over every crossing of another net. */
-export function pathWithHops(wire: Omit<RoutedWire, "d">, all: Array<Omit<RoutedWire, "d">>): string {
+export function pathWithHops(wire: Run, all: Run[]): string {
   const hops = crossings(wire, all)
   const r = GEO.hop
   const parts: string[] = []

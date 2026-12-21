@@ -89,7 +89,7 @@ export function SchematicView({ rows, activityWindow, today, selected, onSelect,
 
           {/* Rail labels */}
           <text className="sch-rail-label" x={rails.readX + 8} y={rails.topY - 8}>
-            Read before work: Soul, Skills and Memories loop back to every agent
+            Read rail: rules and memory, read by every agent before work
           </text>
 
           {/* Wires under everything */}
@@ -150,13 +150,6 @@ export function SchematicView({ rows, activityWindow, today, selected, onSelect,
             )
           })}
 
-          <text className="sch-caption" x={GEO.srcX} y={layout.sources[layout.sources.length - 1].y + GEO.srcH + 30}>
-            <tspan x={GEO.srcX}>V0 certifies. V1 to V4 drive</tspan>
-            <tspan x={GEO.srcX} dy={18}>one write bus. The orange</tspan>
-            <tspan x={GEO.srcX} dy={18}>junction is where every</tspan>
-            <tspan x={GEO.srcX} dy={18}>agent's work meets the Vault.</tspan>
-          </text>
-
           {/* Components */}
           {layout.components.map((c) => (
             <ComponentBox
@@ -196,7 +189,7 @@ export function SchematicView({ rows, activityWindow, today, selected, onSelect,
               AI system<tspan className="sch-stop">.</tspan> Vault schematic
             </text>
             <text className="sch-tb-cell" x={tb.x + 250} y={tb.y + 18}>
-              Sheet 1 of 1
+              Sheet 1 of 2
             </text>
             <text className="sch-tb-cell" x={tb.x + 10} y={tb.y + 44}>
               {layout.components.length} components · {wireCount} relations · {layout.outputs.length} outputs
