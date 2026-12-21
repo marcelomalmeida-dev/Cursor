@@ -17,6 +17,7 @@ import {
   type LessonRow,
   type LogRow,
   type MemoryRow,
+  type PostRow,
   type RoadmapRow,
   type SkillRow,
   type SystemRows,
@@ -45,6 +46,8 @@ export type SystemData = {
   documents: SourceState<DocumentRow>
   builds: SourceState<BuildRow>
   roadmap: SourceState<RoadmapRow>
+  /** Optional source: "no-signal" when Posts is not bound to the block. */
+  posts: SourceState<PostRow>
 }
 
 function emptySource<T>(): SourceState<T> {
@@ -59,6 +62,7 @@ const EMPTY: SystemData = {
   documents: emptySource(),
   builds: emptySource(),
   roadmap: emptySource(),
+  posts: emptySource(),
 }
 
 const lastGood = new Map<string, { rows: unknown[]; total: number; capped: boolean }>()
@@ -314,7 +318,7 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
     const activityStart = windowStart(activityWindow, today)
 
     async function load() {
-      let sources: Record<keyof SystemData, NotionDataSource>
+      let sources: Record<Exclude<keyof SystemData, "posts">, NotionDataSource>
       try {
         sources = {
           memories: NotionDataSource.fromKey("memories"),
@@ -335,11 +339,19 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
           documents: { ...emptySource(), status: "no-signal" },
           builds: { ...emptySource(), status: "no-signal" },
           roadmap: { ...emptySource(), status: "no-signal" },
+          posts: { ...emptySource(), status: "no-signal" },
         })
         return
       }
+      // Posts is optional: an instance bound before it existed keeps working.
+      let postsSource: NotionDataSource | null = null
+      try {
+        postsSource = NotionDataSource.fromKey("posts")
+      } catch {
+        postsSource = null
+      }
 
-      const next: SystemData = { ...EMPTY }
+      const next: SystemData = { ...EMPTY, posts: { ...emptySource(), status: "no-signal" } }
 
       const jobs: Array<() => Promise<void>> = [
         async () => {
@@ -417,6 +429,26 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
           )
         },
       ]
+
+      if (postsSource) {
+        const source = postsSource
+        jobs.push(async () => {
+          const loaded = await loadSource(source, null, null, end)
+          next.posts = settle(
+            "posts",
+            loaded.items.map((item) => ({
+              id: pageId(item),
+              title: titleOf(item, "title"),
+              agent: normalizeAgent(selectOf(item, "agent")),
+              state: selectOf(item, "state"),
+              // Ideas have no publish date yet: fall back to when the row was made.
+              date: dateOf(item, "date") ?? item.data.createdTime?.slice(0, 10) ?? null,
+            })),
+            loaded.capped,
+            loaded.failed,
+          )
+        })
+      }
 
       const large = [
         {
@@ -496,5 +528,6 @@ export function rowsOf(data: SystemData): SystemRows {
     documents: data.documents.rows,
     builds: data.builds.rows,
     roadmap: data.roadmap.rows,
+    posts: data.posts.rows,
   }
 }

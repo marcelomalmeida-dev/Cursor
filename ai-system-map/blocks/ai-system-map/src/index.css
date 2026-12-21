@@ -616,10 +616,112 @@ marker path {
   color: var(--signal-text);
 }
 
-.span-line {
-  margin: 12px 0 0;
+/* Next milestone: one labelled line per sentence, to-dos as a checklist. */
+.next {
+  margin: 18px 0 0;
+  padding: 14px 16px 12px;
+  max-width: 880px;
+  border-radius: 10px;
+  background: var(--raise);
+}
+
+.next-kicker {
+  margin: 0 0 8px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
+}
+
+.next-lines {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 18px;
+  margin: 0;
+}
+
+.next-line {
+  display: contents;
+}
+
+.next-line dt {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.next-note {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--soft);
+  background: var(--bg);
+}
+
+.next-line dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+
+.next-ref {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.next-line code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--bright);
+}
+
+.next-link {
+  color: var(--rail-cool);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.next-link:hover {
+  color: var(--bright);
+}
+
+.next-todo {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next-todo li {
+  position: relative;
+  padding-left: 18px;
+}
+
+/* An empty 8px square, the brand's off LED: open work, not yet done. */
+.next-todo li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.5em;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1.5px var(--graphic);
+}
+
+@media (max-width: 560px) {
+  .next-lines {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .next-line dd {
+    margin-bottom: 6px;
+  }
 }
 
 .vault-toggle {

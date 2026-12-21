@@ -8,6 +8,7 @@ import type {
   BuildRow,
   DocumentRow,
   LessonRow,
+  PostRow,
   LogRow,
   MemoryRow,
   RoadmapRow,
@@ -34,7 +35,7 @@ const B = {
 const builds: BuildRow[] = [
   { id: B.junction, title: "Junction · Notion Vault", stage: "Live / Shipped", type: "Template / Playbook", repoUrl: null, liveUrl: "https://mmalmeida.dev/builds/notion-vault", date: "2026-11-22", description: "Shared memory, skills and lessons for every agent, with one operating guide.", nextMilestone: "Certification review pass" },
   { id: B.interlock, title: "Interlock · agent-interlocks", stage: "In Development", type: "Automation / Skill", repoUrl: "https://github.com/marcelomalmeida-dev/agent-interlocks", liveUrl: null, date: "2026-12-10", description: "Human-gated writes for agents: four rules, an audit command and a Notion backend.", nextMilestone: "GitHub adapter behind the same rules" },
-  { id: B.panel, title: "Panel · Personal site", stage: "Live / Shipped", type: "SaaS / Web App", repoUrl: "https://github.com/marcelomalmeida-dev/mmalmeida.dev", liveUrl: "https://mmalmeida.dev", date: "2026-12-01", description: "Personal site with builds, writing and agent endpoints." },
+  { id: B.panel, title: "Panel · Personal site", stage: "Live / Shipped", type: "SaaS / Web App", repoUrl: "https://github.com/marcelomalmeida-dev/mmalmeida.dev", liveUrl: "https://mmalmeida.dev", date: "2026-12-01", description: "Personal site with builds, writing and agent endpoints.", nextMilestone: "Tasks 1-7 shipped (PR #4 ab214b8, PR #5 e79a05d, junction-starter renamed and private at 8f66c97). Unlocked preview: https://mmalmeida-gxtpqnz4g-marcelo21almeida-4171.vercel.app. Remaining (Task 8): flip SITE_COMING_SOON to false, run iPhone/Safari + production curl checks, publish junction-starter." },
   { id: B.dial, title: "Dial · Finance analytics", stage: "Testing & QA", type: "Automation / Skill", repoUrl: "https://github.com/marcelomalmeida-dev/Cursor", liveUrl: "https://app.notion.com/p/43469d3ce30a81a8b624f3f2747f8b07", date: "2026-12-12", description: "Budget-first finance block inside Notion." },
   { id: B.kit, title: "Personal AI OS Kit", stage: "In Development", type: "Template / Playbook", repoUrl: "https://github.com/marcelomalmeida-dev/personal-ai-os-kit", liveUrl: null, date: "2026-12-06" },
   { id: B.gauge, title: "Gauge · skill-eval", stage: "Discovery & Context", type: "CLI / Dev Tool", repoUrl: null, liveUrl: null, date: "2026-11-24" },
@@ -55,8 +56,8 @@ const skills: SkillRow[] = [
 
 const lessons: LessonRow[] = [
   { id: "le-icons", title: "Every core database page gets its blue icon", agent: "Claude", certification: "Certified", certifiedBy: "Marcelo", date: "2026-12-06", enforcedBy: "Check", skillIds: ["sk-save"] },
-  { id: "le-deploy", title: "Update an existing worker with plain deploy, never --name", agent: "Other", certification: "Certified", certifiedBy: "Marcelo", date: "2026-12-13", enforcedBy: "Skill", skillIds: ["sk-blocks"] },
-  { id: "le-dashboard", title: "Never put the finance block on the dashboard unasked", agent: "Other", certification: "Certified", certifiedBy: "Marcelo", date: "2026-12-13", enforcedBy: "Prose", skillIds: ["sk-blocks"] },
+  { id: "le-deploy", title: "Update an existing worker with plain deploy, never --name", agent: "Grok Build", certification: "Certified", certifiedBy: "Marcelo", date: "2026-12-13", enforcedBy: "Skill", skillIds: ["sk-blocks"] },
+  { id: "le-dashboard", title: "Never put the finance block on the dashboard unasked", agent: "Grok Build", certification: "Certified", certifiedBy: "Marcelo", date: "2026-12-13", enforcedBy: "Prose", skillIds: ["sk-blocks"] },
   { id: "le-public", title: "Keep internal method labels out of public copy", agent: "Claude", certification: "Certified", certifiedBy: "Marcelo", date: "2026-12-10", enforcedBy: "Prose", skillIds: ["sk-brand"] },
 ]
 
@@ -119,7 +120,7 @@ const logs: LogRow[] = [
   log("Plan: public skill set for traction", "2026-12-10", "Claude", "Doc Update", "Pending Review", [B.panel, B.interlock], { documentIds: ["d-skillset"], skillIds: ["sk-bloat"] }),
   log("Finance block: final pass and Cartões toggle", "2026-12-12", "Claude", "Build Milestone", "Done", [B.dial], { documentIds: ["d-finance-spec", "d-guide"], skillIds: ["sk-blocks"] }),
   log("Finance block: tabs for Contas and Subscrições", "2026-12-12", "Claude", "Build Milestone", "Pending Review", [B.dial], { documentIds: ["d-finance-spec"], skillIds: ["sk-blocks"] }),
-  log("Dial ship state recorded", "2026-12-13", "Other", "Build Milestone", "Done", [B.dial], { skillIds: ["sk-blocks"] }),
+  log("Dial ship state recorded", "2026-12-13", "Grok Build", "Build Milestone", "Done", [B.dial], { skillIds: ["sk-blocks"] }),
   log("Kit PR 1 merged; layer 1 mirror synced", "2026-12-10", "Claude", "Doc Update", "Done", [B.kit], { documentIds: ["d-kit-blueprint"], skillIds: ["sk-save"] }),
   log("Kit: two-layer architecture and five skills", "2026-12-06", "Gemini", "Build Milestone", "Done", [B.kit], { documentIds: ["d-kit-blueprint"] }),
   log("Moss Kids: Story Maker shipped", "2026-11-28", "Gemini", "Build Milestone", "Done", [B.moss], { system: "Moss Kids" }),
@@ -152,6 +153,14 @@ const memories: MemoryRow[] = [
   { id: "mem-4", title: "Vault is the hub for every agent", source: "Notion AI", certification: "Draft", certifiedBy: null, date: "2026-12-04" },
 ]
 
+const posts: PostRow[] = [
+  { id: "po-daft", title: "X — My AI team (Daft Punk)", agent: "Grok Bot", state: "Pronto", date: "2026-12-12" },
+  { id: "po-daft-ig", title: "Instagram — Carrossel My AI team", agent: "Grok Bot", state: "Pronto", date: "2026-12-12" },
+  { id: "po-teaser", title: "X — I tried to break my own AI agents", agent: "Grok Bot", state: "Publicado", date: "2026-12-14" },
+  { id: "po-walk", title: "X — Death Stranding (Low Roar walk)", agent: "Grok Bot", state: "Publicado", date: "2026-12-14" },
+  { id: "po-soc", title: "X + LinkedIn — Separation of Concerns", agent: "Grok Bot", state: "Ideia", date: "2026-12-20" },
+]
+
 export function sampleSystemData(): SystemData {
   return {
     memories: ready(memories),
@@ -161,6 +170,7 @@ export function sampleSystemData(): SystemData {
     documents: ready(documents),
     builds: ready(builds),
     roadmap: ready(roadmap),
+    posts: ready(posts),
   }
 }
 

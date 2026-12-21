@@ -193,3 +193,27 @@ describe("Grok", () => {
     assert.equal(normalizeAgent("Grok Bot"), "Grok Bot")
   })
 })
+
+describe("Posts source", () => {
+  it("is left out when Posts is not bound", () => {
+    const s = buildSchematic({ ...rows, posts: undefined }, "30", today)
+    assert.ok(!s.components.some((c) => c.id === "posts"))
+  })
+
+  it("adds a Posts component on the write bus and credits Grok Bot", () => {
+    const withPosts: SystemRows = {
+      ...rows,
+      posts: [{ id: "p1", title: "X post", agent: "Grok Bot", state: "Publicado", date: today }],
+    }
+    const s = buildSchematic(withPosts, "30", today)
+    const posts = s.components.find((c) => c.id === "posts")
+    assert.ok(posts)
+    assert.equal(posts?.column, 1)
+    const grok = s.sources.find((src) => src.id === "grok-bot")
+    assert.deepEqual(grok?.dests, ["posts"])
+    assert.equal(grok?.writes, 1)
+    assert.ok(s.wires.some((w) => w.from === "bus:write" && w.to === "pin:posts:agent"))
+    const layout = layoutSchematic(s)
+    assert.ok(layout.height > layoutSchematic(buildSchematic(rows, "30", today)).height)
+  })
+})

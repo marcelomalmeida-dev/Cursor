@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
+import { activeSpan, milestoneLines, type MilestoneLine, type Segment } from "./headText"
 import { agentLabel, type BuildRow, type SystemRows } from "./metrics"
 import {
   buildTrace,
@@ -273,18 +274,15 @@ function shortName(title: string): string {
 function TraceHead({ trace }: { trace: Trace }) {
   const { build, impact } = trace
   const [name, ...rest] = build.title.split(" · ")
-  const span =
-    impact.first && impact.last
-      ? impact.first === impact.last
-        ? impact.first
-        : `${impact.first} to ${impact.last}`
-      : "no dates"
+  const span = activeSpan(impact.first, impact.last)
+  const lines = milestoneLines(build.nextMilestone)
   return (
     <header className="trace-head">
       <p className="stage-line">
         <StageMeter stage={build.stage} />
         <span>{build.stage ?? "No stage"}</span>
         {build.type && <span className="muted">· {build.type}</span>}
+        {span && <span className="muted">· {span}</span>}
       </p>
       <h2>
         {name}
@@ -303,11 +301,65 @@ function TraceHead({ trace }: { trace: Trace }) {
         />
         {impact.blocked > 0 && <Stat value={impact.blocked} label="blocked" tone="fault" />}
       </dl>
-      <p className="span-line">
-        Active {span}
-        {build.nextMilestone && <> · Next: {build.nextMilestone}</>}
-      </p>
+      {lines.length > 0 && <NextMilestone lines={lines} />}
     </header>
+  )
+}
+
+/** The Builds "Next Milestone" text, one labelled line per sentence, to-dos as a checklist. */
+function NextMilestone({ lines }: { lines: MilestoneLine[] }) {
+  return (
+    <section className="next" aria-label="Next milestone">
+      <h3 className="next-kicker">Next milestone</h3>
+      <dl className="next-lines">
+        {lines.map((line, index) => (
+          <div className={`next-line${line.items ? " is-todo" : ""}`} key={index}>
+            <dt>
+              {line.label ?? (index === 0 ? "Status" : "")}
+              {line.note && <span className="next-note">{line.note}</span>}
+            </dt>
+            <dd>
+              {line.items ? (
+                <ul className="next-todo">
+                  {line.items.map((item, i) => (
+                    <li key={i}>
+                      <Segments parts={item} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Segments parts={line.segments} />
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+function Segments({ parts }: { parts: Segment[] }) {
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (part.kind === "link") {
+          return (
+            <a key={i} className="next-link" href={part.href} target="_blank" rel="noreferrer" title={part.href}>
+              {part.text}
+            </a>
+          )
+        }
+        if (part.kind === "ref") {
+          return (
+            <span key={i} className="next-ref" title={part.full}>
+              {part.text}
+            </span>
+          )
+        }
+        if (part.kind === "code") return <code key={i}>{part.text}</code>
+        return <span key={i}>{part.text}</span>
+      })}
+    </>
   )
 }
 
@@ -516,12 +568,6 @@ function Inspector({
               <>
                 <dt>Target</dt>
                 <dd>{build.releaseTarget}</dd>
-              </>
-            )}
-            {build.nextMilestone && (
-              <>
-                <dt>Next</dt>
-                <dd>{build.nextMilestone}</dd>
               </>
             )}
           </>

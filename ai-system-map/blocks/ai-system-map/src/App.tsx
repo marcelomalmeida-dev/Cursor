@@ -96,7 +96,7 @@ export function App({ theme, data, preview = false, initial, onWindowChange }: P
             : "Agents write into the Vault on one bus, Marcelo certifies, and every agent reads the rules and memory before it works. Hover a database to follow its wires, click it for detail."}
         </p>
         <p className="proof">
-          7 databases · {totals.text} rows · {writes} writes in the last 30 days
+          {data.posts.status === "no-signal" ? 7 : 8} databases · {totals.text} rows · {writes} writes in the last 30 days
         </p>
         <div className="toggles">
           <div className="seg" role="tablist" aria-label="View">

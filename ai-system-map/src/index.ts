@@ -109,6 +109,16 @@ worker.customBlock("aiSystemMap", {
         verification: { name: "Verification / PR", type: "rich_text" },
       },
     },
+    posts: {
+      name: "Posts",
+      description: "Social posts (Posts Redes Sociais) and the agent that wrote each one.",
+      properties: {
+        title: { name: "Título", type: "title" },
+        agent: { name: "Agent", type: "select" },
+        state: { name: "Estado", type: "status" },
+        date: { name: "Data de publicação", type: "date" },
+      },
+    },
   },
   pages: {},
   grants: [
@@ -123,6 +133,7 @@ worker.customBlock("aiSystemMap", {
         "data_source:documents",
         "data_source:builds",
         "data_source:roadmap",
+        "data_source:posts",
       ],
     },
   ],

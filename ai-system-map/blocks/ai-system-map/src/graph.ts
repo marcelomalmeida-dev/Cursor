@@ -24,6 +24,7 @@ export type NodeId =
   | "memories"
   | "logs"
   | "documents"
+  | "posts"
   | "builds"
   | "roadmap"
   | "projects"
@@ -167,6 +168,14 @@ export const NODES: GraphNode[] = [
     notionUrl: "https://app.notion.com/p/56315a1661f246728881db833f28af98",
   },
   {
+    id: "posts",
+    column: "memory",
+    label: "Posts",
+    kind: "database",
+    purpose: "Social posts for X, Instagram and LinkedIn, with the agent that wrote each one.",
+    notionUrl: "https://app.notion.com/p/43469d3ce30a81ebac0ccfae4be8aa08",
+  },
+  {
     id: "builds",
     column: "product",
     label: "Builds",
@@ -282,7 +291,7 @@ export const EDGES: GraphEdge[] = [
     READ_TARGETS.map((target) => edge(agent, target, "read")),
   ),
   ...AGENTS.flatMap((agent) =>
-    (["memories", "logs", "documents", "lessons"] as NodeId[]).map((target) =>
+    (["memories", "logs", "documents", "lessons", "posts"] as NodeId[]).map((target) =>
       edge(agent, target, "write"),
     ),
   ),

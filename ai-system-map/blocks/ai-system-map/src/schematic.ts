@@ -129,6 +129,8 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
   const touched = (dates: Array<string | null>) => dates.filter((d) => inWindow(d, window, today)).length
   const recent = <T extends { date: string | null }>(list: T[]) => list.filter((r) => inWindow(r.date, window, today))
 
+  const posts = rows.posts ?? []
+
   // Sources: Marcelo certifies, the agents write.
   const sources: Source[] = []
   AGENTS.forEach((agent, index) => {
@@ -137,17 +139,19 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
     const docs = recent(rows.documents).filter((r) => r.agent === agent).length
     const mems = recent(rows.memories).filter((r) => r.source === agent).length
     const less = recent(rows.lessons).filter((r) => r.agent === agent).length
-    const parts = [logs && `${logs} log`, docs && `${docs} doc`, mems && `${mems} mem`, less && `${less} lesson`].filter(Boolean)
+    const post = recent(posts).filter((r) => r.agent === agent).length
+    const parts = [logs && `${logs} log`, docs && `${docs} doc`, mems && `${mems} mem`, less && `${less} lesson`, post && `${post} post`].filter(Boolean)
     const dests: NodeId[] = []
     if (rows.memories.some((r) => r.source === agent)) dests.push("memories")
     if (rows.documents.some((r) => r.agent === agent)) dests.push("documents")
     if (rows.logs.some((r) => r.agent === agent)) dests.push("logs")
     if (rows.lessons.some((r) => r.agent === agent)) dests.push("lessons")
+    if (posts.some((r) => r.agent === agent)) dests.push("posts")
     sources.push({
       id,
       ref: `V${index + 1}`,
       name: agent === "Gemini" ? "Gemini · Antigravity" : agent,
-      writes: logs + docs + mems + less,
+      writes: logs + docs + mems + less + post,
       split: parts.length ? parts.join(" · ") : "idle",
       dests,
     })
@@ -248,6 +252,35 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
         { id: "certification", label: "Certification", kind: "state", note: les.text, side: "none", fault: les.fault },
       ],
     },
+    ...(rows.posts
+      ? [
+          {
+            id: "posts" as NodeId,
+            ref: "U9",
+            name: "Posts",
+            role: "Social posts, X and LinkedIn",
+            column: 1 as const,
+            rows: posts.length,
+            touched: touched(posts.map((r) => r.date)),
+            led: "active" as const,
+            pins: [
+              { id: "agent", label: "Agent", kind: "agent" as const, note: "write bus", side: "l" as const },
+              {
+                id: "state",
+                label: "Estado",
+                kind: "state" as const,
+                note: countBy(posts, (r) => r.state, ["Publicado", "Pronto", "Rascunho", "Ideia"], {
+                  Publicado: "published",
+                  Pronto: "ready",
+                  Rascunho: "draft",
+                  Ideia: "idea",
+                }) || "none",
+                side: "none" as const,
+              },
+            ],
+          },
+        ]
+      : []),
     // Column 2: the rules every agent reads.
     {
       id: "soul",
@@ -343,7 +376,7 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
   const readers = agents.map((s) => s.id)
   const wires: SchematicWire[] = [
     // The write bus taps every Agent or Source pin.
-    ...(["memories", "documents", "logs", "lessons"] as NodeId[]).map((dest) => ({
+    ...(["memories", "documents", "logs", "lessons", ...(rows.posts ? ["posts"] : [])] as NodeId[]).map((dest) => ({
       from: "bus:write",
       to: P(dest, dest === "memories" ? "source" : "agent"),
       kind: "write" as const,
@@ -677,7 +710,7 @@ export function layoutSchematic(schematic: Schematic): SchematicLayout {
   const agentOut = agents.map((s) => s.outY)
   const busTop = Math.min(...agentOut, ...writeTaps)
   const busBottom = Math.max(...agentOut, ...writeTaps)
-  const allWriters: NodeId[] = ["memories", "documents", "logs", "lessons", ...allAgentIds]
+  const allWriters: NodeId[] = ["memories", "documents", "logs", "lessons", "posts", ...allAgentIds]
   routed.push({ id: "rail:write", kind: "write", net: "write", points: [[GEO.busX, busTop], [GEO.busX, busBottom]], arrow: false, dashed: false, ends: allWriters })
   for (const s of agents) {
     routed.push({ id: `src:${s.id}>bus`, kind: "write", net: "write", points: [[s.x + s.w, s.outY], [GEO.busX, s.outY]], arrow: false, dashed: false, ends: [s.id, ...s.dests] })

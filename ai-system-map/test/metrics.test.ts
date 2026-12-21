@@ -116,6 +116,10 @@ describe("agent writes", () => {
     ],
     builds: [],
     roadmap: [],
+    posts: [
+      { id: "p1", title: "X post", agent: "Grok Bot", state: "Publicado", date: "2026-12-14" },
+      { id: "p2", title: "Old post", agent: "Grok Bot", state: "Publicado", date: "2026-01-01" },
+    ],
   }
 
   it("counts each agent by destination inside the window", () => {
@@ -125,7 +129,9 @@ describe("agent writes", () => {
       logs: 0,
       documents: 0,
       lessons: 1,
+      posts: 0,
     })
+    assert.equal(counts["Grok Bot"].posts, 1)
     assert.equal(counts.Gemini.logs, 1)
     assert.equal(counts.Gemini.memories, 0)
     assert.equal(counts.ChatGPT.documents, 1)

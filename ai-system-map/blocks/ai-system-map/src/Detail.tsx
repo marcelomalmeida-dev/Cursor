@@ -135,7 +135,7 @@ function AgentDetail({
   rows: SystemRows
   window: ActivityWindow
   today: string
-  writes: { memories: number; logs: number; documents: number; lessons: number } | undefined
+  writes: { memories: number; logs: number; documents: number; lessons: number; posts: number } | undefined
   onOpen: (pageId: string) => void
 }) {
   const latest = latestRows(
@@ -152,6 +152,9 @@ function AgentDetail({
       ...rows.lessons
         .filter((row) => row.agent === agent && inWindow(row.date, window, today))
         .map((row) => ({ id: row.id, title: row.title, date: row.date })),
+      ...(rows.posts ?? [])
+        .filter((row) => row.agent === agent && inWindow(row.date, window, today))
+        .map((row) => ({ id: row.id, title: row.title, date: row.date })),
     ],
     5,
   )
@@ -163,7 +166,7 @@ function AgentDetail({
       <h2>Wrote in this window</h2>
       <p className="mono">
         {writes
-          ? `${writes.memories} memories · ${writes.logs} logs · ${writes.documents} documents · ${writes.lessons} lessons`
+          ? `${writes.memories} memories · ${writes.logs} logs · ${writes.documents} documents · ${writes.lessons} lessons${writes.posts ? ` · ${writes.posts} posts` : ""}`
           : "No writes"}
       </p>
       <h2>Latest rows</h2>

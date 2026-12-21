@@ -70,6 +70,15 @@ export type DocumentRow = {
   buildIds?: string[]
 }
 
+/** A social post (Posts Redes Sociais). Only the agent and the date matter here. */
+export type PostRow = {
+  id: string
+  title: string
+  agent: string | null
+  date: string | null
+  state?: string | null
+}
+
 export type BuildRow = {
   id: string
   title: string
@@ -104,6 +113,8 @@ export type SystemRows = {
   documents: DocumentRow[]
   builds: BuildRow[]
   roadmap: RoadmapRow[]
+  /** Optional: the block still works when Posts is not bound. */
+  posts?: PostRow[]
 }
 
 export const AGENTS = ["Claude", "Gemini", "Notion AI", "ChatGPT", "Grok Bot", "Grok Build"] as const
@@ -132,7 +143,7 @@ export function normId(id: string): string {
 }
 export type AgentName = (typeof AGENTS)[number]
 
-export type WriteDest = "memories" | "logs" | "documents" | "lessons"
+export type WriteDest = "memories" | "logs" | "documents" | "lessons" | "posts"
 
 export type AgentWrites = Record<WriteDest, number>
 
@@ -283,7 +294,7 @@ export function lastLogDate(rows: LogRow[]): string | null {
 }
 
 function emptyWrites(): AgentWrites {
-  return { memories: 0, logs: 0, documents: 0, lessons: 0 }
+  return { memories: 0, logs: 0, documents: 0, lessons: 0, posts: 0 }
 }
 
 export function agentWriteCounts(
@@ -311,6 +322,10 @@ export function agentWriteCounts(
     if (!inWindow(row.date, window, today)) continue
     if (row.agent && row.agent in out) out[row.agent as AgentName].lessons += 1
   }
+  for (const row of rows.posts ?? []) {
+    if (!inWindow(row.date, window, today)) continue
+    if (row.agent && row.agent in out) out[row.agent as AgentName].posts += 1
+  }
   return out
 }
 
@@ -337,7 +352,7 @@ export function writeTotal(
   let total = marcelo.memories + marcelo.lessons
   for (const agent of AGENTS) {
     const writes = counts[agent]
-    total += writes.memories + writes.logs + writes.documents + writes.lessons
+    total += writes.memories + writes.logs + writes.documents + writes.lessons + writes.posts
   }
   return total
 }

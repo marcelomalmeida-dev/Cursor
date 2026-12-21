@@ -2,7 +2,7 @@
 
 Notion Worker custom block. It shows how information moves through the Vault, and for any build, what fed it, who worked on it, which shared skills it ran through and where it shipped.
 
-Read-only. Seven data sources: Memories, Skills, Lessons, Logs, Documents, Builds, Roadmap.
+Read-only. Eight data sources: Memories, Skills, Lessons, Logs, Documents, Builds, Roadmap, and Posts (Posts Redes Sociais, optional: the block works without it).
 
 ## Views
 
@@ -55,4 +55,4 @@ Preview params: `?view=trace|schematic`, `?select=skill:sk-save` (trace), `?buil
 
 ## Deploy
 
-From this folder. First deploy only: `ntn workers deploy --name ai-system-map`. Later updates: plain `ntn workers deploy`. Compare `ntn workers databases list` with the seven declared sources before you confirm.
+From this folder. First deploy only: `ntn workers deploy --name ai-system-map`. Later updates: plain `ntn workers deploy`. Compare `ntn workers databases list` with the eight declared sources before you confirm.
