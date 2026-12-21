@@ -95,7 +95,7 @@ const SPECS: Spec[] = [
   // 1.º andar
   { id: "ac-principal", tipo: "ac", rot: -90, nome: "Ar condicionado", divisao: "quarto1", x: 410, y: 543, potencia: 2500, kwhDia: 1.0, uso: 0.7, estado: "ligado", agora: 620 },
   { id: "tv-principal", tipo: "tv", rot: 90, nome: "TV", divisao: "quarto1", x: 66, y: 330, potencia: 55, kwhDia: 0.08, uso: 0.7, ruido: 0.15, estado: "espera", agora: 0.5, marca: "Sharp", modelo: "LC-40CFG6452E" },
-  { id: "ac-quarto", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto3", x: 642, y: 634, potencia: 2500, kwhDia: 1.0, uso: 0.6, estado: "espera", agora: 3 },
+  { id: "ac-quarto", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto3", x: 900, y: 650, potencia: 2500, kwhDia: 1.0, uso: 0.6, estado: "espera", agora: 3 },
   { id: "ac-escritorio", tipo: "ac", rot: 0, nome: "Ar condicionado", divisao: "quarto2", x: 500, y: 634, potencia: 2500, kwhDia: 1.4, uso: 0.75, fds: 0.3, estado: "ligado", agora: 540 },
   { id: "bomba-calor", tipo: "bomba-calor", rot: -90, nome: "Bomba de calor (AQS)", divisao: "cave-wc", x: 930, y: 522, potencia: 650, kwhDia: 2.0, uso: 1, ruido: 0.1, estado: "ligado", agora: 520, marca: "Insuatherm", modelo: "AquaOne 300L", nota: "COP 2,98; no inverno rende menos." },
   { id: "bomba-agua", tipo: "bomba-agua", rot: 180, nome: "Bomba de água", divisao: "cave-wc", x: 845, y: 572, potencia: 750, kwhDia: 0.35, uso: 1, ruido: 0.15, estado: "espera", agora: 2, marca: "Alanol", modelo: "VN 5/6 (submersível)", nota: "Autoclave de 200 L." },

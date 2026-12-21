@@ -101,7 +101,17 @@ export function diasParado(diario: number[]): number {
   return n
 }
 
-export type Alerta = { id: string; aparelho: string; texto: string; tom: "bad" | "warn" }
+export type AlertaCodigo = "avariado" | "avariado-dias" | "sem-sinal" | "acima"
+
+export type Alerta = {
+  id: string
+  aparelho: string
+  texto: string
+  tom: "bad" | "warn"
+  codigo: AlertaCodigo
+  dias?: number
+  pct?: number
+}
 
 export function alertas(lista: Appliance[]): Alerta[] {
   const out: Alerta[] = []
@@ -113,21 +123,99 @@ export function alertas(lista: Appliance[]): Alerta[] {
         aparelho: a.nome,
         texto: parado > 0 ? `avariado, sem consumo há ${parado} dias` : "marcado como avariado",
         tom: "bad",
+        codigo: parado > 0 ? "avariado-dias" : "avariado",
+        dias: parado > 0 ? parado : undefined,
       })
     } else if (a.estado === "sem-sinal") {
-      out.push({ id: a.id, aparelho: a.nome, texto: "a tomada não responde", tom: "warn" })
+      out.push({ id: a.id, aparelho: a.nome, texto: "a tomada não responde", tom: "warn", codigo: "sem-sinal" })
     }
     const anormal = consumoAnormal(a.diario)
     if (anormal !== null && a.estado !== "avariado") {
+      const pct = Math.round(anormal * 100)
       out.push({
         id: a.id,
         aparelho: a.nome,
-        texto: `consumo ${Math.round(anormal * 100)}% acima do normal nos últimos 3 dias`,
+        texto: `consumo ${pct}% acima do normal nos últimos 3 dias`,
         tom: "warn",
+        codigo: "acima",
+        pct,
       })
     }
   }
   return out
+}
+
+export type Fatia = { id: string; kwh: number; parte: number }
+
+export function porPiso(lista: Appliance[], rooms: Room[], dias: number): Fatia[] {
+  const pisoDe = new Map(rooms.map((r) => [r.id, r.piso]))
+  const soma = new Map<Piso, number>()
+  let total = 0
+  for (const a of lista) {
+    const piso = pisoDe.get(a.divisao)
+    if (!piso) continue
+    const k = kwhPeriodo(a.diario, dias)
+    soma.set(piso, (soma.get(piso) ?? 0) + k)
+    total += k
+  }
+  return (["cave", "rc", "andar"] as Piso[]).map((id) => {
+    const kwh = soma.get(id) ?? 0
+    return { id, kwh, parte: total > 0 ? kwh / total : 0 }
+  })
+}
+
+export function fatiasDivisao(lista: Appliance[], rooms: Room[], dias: number): Fatia[] {
+  const soma = new Map<string, number>()
+  let total = 0
+  for (const a of lista) {
+    const k = kwhPeriodo(a.diario, dias)
+    soma.set(a.divisao, (soma.get(a.divisao) ?? 0) + k)
+    total += k
+  }
+  return rooms
+    .map((r) => {
+      const kwh = soma.get(r.id) ?? 0
+      return { id: r.id, kwh, parte: total > 0 ? kwh / total : 0 }
+    })
+    .filter((f) => f.kwh > 0)
+    .sort((a, b) => b.kwh - a.kwh)
+}
+
+/** Média diária da casa nos últimos 30 dias, dias úteis e fim de semana. */
+export function mediaSemana(lista: Appliance[], hoje: Date, dias = 30): { uteis: number; fimSemana: number } {
+  let uteis = 0
+  let fim = 0
+  let nUteis = 0
+  let nFim = 0
+  const len = lista[0]?.diario.length ?? 0
+  const n = Math.min(dias, len)
+  for (let i = 0; i < n; i++) {
+    const idx = len - n + i
+    let dia = 0
+    for (const a of lista) dia += a.diario[idx] ?? 0
+    const d = new Date(hoje)
+    d.setDate(d.getDate() - (n - 1 - i))
+    if (d.getDay() === 0 || d.getDay() === 6) {
+      fim += dia
+      nFim++
+    } else {
+      uteis += dia
+      nUteis++
+    }
+  }
+  return { uteis: nUteis ? uteis / nUteis : 0, fimSemana: nFim ? fim / nFim : 0 }
+}
+
+export function maiorSubida(lista: Appliance[], dias: number): { id: string; delta: number; atual: number } | null {
+  let best: { id: string; delta: number; atual: number } | null = null
+  for (const a of lista) {
+    const atual = kwhPeriodo(a.diario, dias)
+    const antes = kwhPeriodo(a.diario, dias, 1)
+    const v = variacao(atual, antes)
+    if (v === null || v <= 0.02) continue
+    if (!best || v > best.delta) best = { id: a.id, delta: v, atual }
+  }
+  return best
 }
 
 export function porDivisao(lista: Appliance[], dias: number): Map<string, number> {
