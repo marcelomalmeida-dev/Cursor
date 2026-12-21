@@ -1,0 +1,410 @@
+@import "@fontsource/archivo/600.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+:root {
+  color-scheme: light dark;
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  background: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: transparent;
+}
+
+.app {
+  --bg: var(--bg-base, #eceeec);
+  --raise: var(--bg-muted, #e1e4e1);
+  --text: var(--content-primary, #1f2326);
+  --bright: var(--content-primary, #15181a);
+  --muted: var(--content-secondary, #565c5f);
+  --line: var(--border-primary, #c9cecb);
+  --wire: var(--border-strong, #a6ada9);
+  --led-off: #aeb5b1;
+  --rail-cool: #3b5b76;
+  --rail-pass: #2e6f52;
+  --signal: #e54400;
+  --signal-text: #b63200;
+  width: 100%;
+  min-height: 100%;
+  padding: 20px 24px 28px;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.app[data-map-theme="dark"] {
+  --bg: var(--bg-base, #1f2326);
+  --raise: var(--bg-muted, #2a2f33);
+  --text: var(--content-primary, #dde1de);
+  --bright: var(--content-primary, #eef0ee);
+  --muted: var(--content-secondary, #a1a8a6);
+  --line: var(--border-primary, #3c4347);
+  --wire: var(--border-strong, #596268);
+  --led-off: #545d63;
+  --rail-cool: #7fa1be;
+  --rail-pass: #5cb085;
+  --signal: #ff5514;
+  --signal-text: #ff6b33;
+}
+
+.kicker,
+.mono,
+.proof,
+.node-line {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.kicker {
+  margin: 0 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sec-index {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.sec-bar {
+  width: 16px;
+  height: 2px;
+  background: var(--signal);
+}
+
+h1 {
+  margin: 0;
+  font-family: Archivo, "Segoe UI", sans-serif;
+  font-weight: 600;
+  font-size: 28px;
+  letter-spacing: -0.035em;
+  color: var(--bright);
+}
+
+.proof {
+  margin: 8px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.toggle {
+  display: flex;
+  gap: 4px;
+}
+
+.toggle button,
+.open-notion,
+.detail button {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.toggle button.on {
+  color: var(--bright);
+  box-shadow: inset 0 -1px 0 var(--bright);
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 22px;
+}
+
+.stage.has-detail {
+  grid-template-columns: minmax(0, 1fr) 260px;
+}
+
+.map {
+  position: relative;
+  min-width: 0;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.columns,
+.node {
+  position: relative;
+  z-index: 1;
+}
+
+.wire {
+  fill: none;
+  stroke: var(--wire);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wire.kind-read {
+  stroke: var(--rail-cool);
+}
+
+.wire.kind-certify,
+.wire.kind-loop {
+  stroke: var(--rail-pass);
+}
+
+.wire.is-selected {
+  stroke: var(--signal);
+}
+
+#arrow path {
+  fill: var(--wire);
+}
+
+#arrow-focus path {
+  fill: var(--signal);
+}
+
+.wire.kind-read + *,
+.kind-read {
+  /* arrow fill follows the wire via currentColor fallback below */
+}
+
+marker path {
+  fill: context-stroke;
+}
+
+.wire-off {
+  opacity: 0.35;
+}
+
+.junction {
+  fill: var(--raise);
+  stroke: var(--wire);
+  stroke-width: 1;
+}
+
+.pulse {
+  fill: var(--signal);
+}
+
+.columns {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 28px;
+}
+
+.node {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 10px 10px 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--raise);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.node.is-selected {
+  border-color: var(--signal);
+}
+
+.node.is-faded,
+.node.is-dim {
+  opacity: 0.35;
+}
+
+.node-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--led-off);
+  flex: none;
+}
+
+.led-active {
+  background: var(--bright);
+}
+
+.led-certified {
+  background: var(--rail-pass);
+}
+
+.led-signal {
+  background: var(--signal);
+}
+
+.node-name {
+  font-family: Archivo, "Segoe UI", sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--bright);
+}
+
+.node-line,
+.meter-line,
+.detail .mono {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cert,
+.meter {
+  display: flex;
+  height: 6px;
+  gap: 2px;
+}
+
+.cert i,
+.meter i {
+  display: block;
+  height: 6px;
+  background: var(--line);
+}
+
+.cert .cert-ok {
+  background: var(--rail-pass);
+}
+
+.cert .cert-draft {
+  background: var(--wire);
+}
+
+.cert .cert-review {
+  background: var(--signal);
+}
+
+.meter i {
+  flex: 1;
+}
+
+.meter i.on {
+  background: var(--rail-pass);
+}
+
+.meter-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bars {
+  display: grid;
+  gap: 2px;
+}
+
+.bar {
+  display: grid;
+  grid-template-columns: 1fr 28px;
+  align-items: center;
+  gap: 4px;
+}
+
+.bar span {
+  display: block;
+  height: 3px;
+  background: var(--wire);
+}
+
+.bar em {
+  font-style: normal;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.detail {
+  min-width: 0;
+}
+
+.detail h2 {
+  margin: 14px 0 4px;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.detail ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+.detail-purpose,
+.muted {
+  color: var(--muted);
+}
+
+.build-list a {
+  color: var(--signal-text);
+}
+
+.map.is-narrow .columns,
+.stage.has-detail {
+  /* narrow override lives in the media query */
+}
+
+@media (max-width: 719px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+
+  .stage.has-detail {
+    grid-template-columns: 1fr;
+  }
+
+  h1 {
+    font-size: 21px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    display: none;
+  }
+}
