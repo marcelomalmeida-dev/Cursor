@@ -42,7 +42,6 @@ export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHove
     () => (buildId ? buildTrace(buildId, rows, { vaultWide: junctionBuild && vaultWide }) : null),
     [buildId, rows, junctionBuild, vaultWide],
   )
-  const refs = useMemo(() => (trace ? refDesignators(trace) : new Map<string, string>()), [trace])
   const cardsByKey = useMemo(() => (trace ? allCards(trace) : new Map<string, TraceCard>()), [trace])
 
   // A new build clears the selection.
@@ -90,7 +89,6 @@ export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHove
     lit,
     focus,
     selected,
-    refs,
     setHover,
     select,
   }
@@ -155,18 +153,14 @@ export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHove
           </div>
 
           <JunctionMap trace={trace} edges={jmapEdges} containerRef={jmapRef} onBuild={onBuild} {...cardProps} />
-
-          <TitleBlock name={shortName(trace.build.title)} cards={cardsByKey.size} />
         </div>
 
         {picked && (
           <Inspector
             card={picked}
-            refName={refs.get(picked.key) ?? ""}
             trace={trace}
             rows={rows}
             cardsByKey={cardsByKey}
-            refs={refs}
             onSelect={(key) => setSelected(key)}
             onClose={() => setSelected(null)}
             onOpen={onOpen}
@@ -180,15 +174,6 @@ export function TraceView({ rows, buildId, onBuild, onOpen, loading, initialHove
   )
 }
 
-const KIND_PREFIX: Record<TraceCard["kind"], string> = {
-  document: "D",
-  log: "L",
-  skill: "S",
-  lesson: "K",
-  roadmap: "R",
-  ship: "B",
-}
-
 const KIND_LABEL: Record<TraceCard["kind"], string> = {
   document: "Document",
   log: "Log",
@@ -196,26 +181,6 @@ const KIND_LABEL: Record<TraceCard["kind"], string> = {
   lesson: "Lesson",
   roadmap: "Roadmap item",
   ship: "Build",
-}
-
-/** Reference designators, numbered in reading order like parts on a sheet. */
-function refDesignators(trace: Trace): Map<string, string> {
-  const refs = new Map<string, string>()
-  const count: Record<string, number> = {}
-  const add = (card: TraceCard) => {
-    if (refs.has(card.key)) return
-    const prefix = KIND_PREFIX[card.kind]
-    count[prefix] = (count[prefix] ?? 0) + 1
-    refs.set(card.key, `${prefix}${count[prefix]}`)
-  }
-  trace.context.forEach(add)
-  trace.work.forEach((lane) => lane.cards.forEach(add))
-  trace.skills.forEach(add)
-  trace.lessons.forEach(add)
-  add(trace.ship)
-  trace.phases.forEach((group) => group.cards.forEach(add))
-  trace.junctions.forEach(add)
-  return refs
 }
 
 function allCards(trace: Trace): Map<string, TraceCard> {
@@ -240,7 +205,6 @@ type CardHandlers = {
   lit: Set<string> | null
   focus: string | null
   selected: string | null
-  refs: Map<string, string>
   setHover: (key: string | null) => void
   select: (key: string | null) => void
 }
@@ -444,10 +408,9 @@ function cardState(key: string, { lit, focus, selected }: Pick<CardHandlers, "li
 }
 
 function Card({ card, ...handlers }: { card: TraceCard } & CardHandlers) {
-  const { refs, setHover, select } = handlers
+  const { setHover, select } = handlers
   const isLog = card.kind === "log"
   const junction = card.sharedWith.length > 0
-  const ref = refs.get(card.key) ?? ""
   return (
     <div
       className={`card card-${card.kind}${cardState(card.key, handlers)}${junction ? " is-junction" : ""}`}
@@ -455,7 +418,7 @@ function Card({ card, ...handlers }: { card: TraceCard } & CardHandlers) {
       role="button"
       tabIndex={0}
       aria-pressed={handlers.selected === card.key}
-      aria-label={`${ref} ${KIND_LABEL[card.kind]}: ${card.title}`}
+      aria-label={`${KIND_LABEL[card.kind]}: ${card.title}`}
       onMouseEnter={() => setHover(card.key)}
       onFocus={() => setHover(card.key)}
       onClick={() => select(card.key)}
@@ -467,8 +430,7 @@ function Card({ card, ...handlers }: { card: TraceCard } & CardHandlers) {
       }}
     >
       <p className="card-head">
-        <span className="ref">{ref}</span>
-        <span className="card-date">{card.kind === "ship" ? "" : card.date ?? ""}</span>
+        <span className="card-date">{card.kind === "ship" ? "Build" : card.date ?? ""}</span>
         {junction && <span className="jsq" title={`Shared with ${card.sharedWith.length} builds`} />}
         <span className={ledClass(card.tone)} />
       </p>
@@ -492,22 +454,18 @@ function shipTitle(card: TraceCard): string {
 
 function Inspector({
   card,
-  refName,
   trace,
   rows,
   cardsByKey,
-  refs,
   onSelect,
   onClose,
   onOpen,
   onBuild,
 }: {
   card: TraceCard
-  refName: string
   trace: Trace
   rows: SystemRows
   cardsByKey: Map<string, TraceCard>
-  refs: Map<string, string>
   onSelect: (key: string) => void
   onClose: () => void
   onOpen: (pageId: string) => void
@@ -520,7 +478,7 @@ function Inspector({
   return (
     <aside className="inspector" aria-label="Selected block">
       <p className="insp-kicker">
-        <span className="ref">{refName}</span> {KIND_LABEL[card.kind]}
+        {KIND_LABEL[card.kind]}
         {card.agent && <span className="muted"> · {agentLabel(card.agent)}</span>}
         <button type="button" className="insp-close" onClick={onClose} aria-label="Clear selection">
           Clear
@@ -570,8 +528,8 @@ function Inspector({
         )}
       </dl>
 
-      {fedBy.length > 0 && <PinList label="In" cards={fedBy} refs={refs} onSelect={onSelect} />}
-      {feeds.length > 0 && <PinList label="Out" cards={feeds} refs={refs} onSelect={onSelect} />}
+      {fedBy.length > 0 && <PinList label="In" cards={fedBy} onSelect={onSelect} />}
+      {feeds.length > 0 && <PinList label="Out" cards={feeds} onSelect={onSelect} />}
 
       {shared.length > 0 && (
         <div className="insp-group">
@@ -615,12 +573,10 @@ function isCard(card: TraceCard | undefined): card is TraceCard {
 function PinList({
   label,
   cards,
-  refs,
   onSelect,
 }: {
   label: string
   cards: TraceCard[]
-  refs: Map<string, string>
   onSelect: (key: string) => void
 }) {
   return (
@@ -630,26 +586,12 @@ function PinList({
         {cards.map((item) => (
           <li key={item.key}>
             <button type="button" className="insp-pin" onClick={() => onSelect(item.key)}>
-              <span className="ref">{refs.get(item.key)}</span>
+              <span className="insp-pin-kind">{KIND_LABEL[item.kind]}</span>
               <span className="insp-pin-title">{item.title}</span>
             </button>
           </li>
         ))}
       </ul>
-    </div>
-  )
-}
-
-function TitleBlock({ name, cards }: { name: string; cards: number }) {
-  const rev = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
-  return (
-    <div className="title-block" aria-hidden="true">
-      <span className="tb-name">
-        Build trace<span className="stop">.</span> {name}
-      </span>
-      <span>Sheet 2 of 2</span>
-      <span>{cards} blocks</span>
-      <span>Rev {rev}</span>
     </div>
   )
 }
@@ -674,7 +616,6 @@ function JunctionMap({
   select,
   selected,
   focus,
-  refs,
 }: {
   trace: Trace
   edges: WireSpec[]
@@ -714,8 +655,7 @@ function JunctionMap({
                   onKeyDown={(event) => event.key === "Enter" && select(card.key)}
                 >
                   <p className="card-head">
-                    <span className="ref">{refs.get(card.key)}</span>
-                    <span className="card-date" />
+                    <span className="card-date">{card.kind === "skill" ? "Skill" : "Document"}</span>
                     <span className="jsq" />
                   </p>
                   <p className="card-title">

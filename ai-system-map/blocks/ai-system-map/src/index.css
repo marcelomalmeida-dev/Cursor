@@ -1221,9 +1221,10 @@ marker path {
 }
 
 /* ------------------------------------------------------------------
- * System schematic: the Vault as an ERD on a schematic sheet.
- * Components sit on --raise, wires are 1.25px square-cornered runs,
- * the only orange is the bus junction and the hovered chain.
+ * System schematic, Braun signal-bus style (brand v1.2, section 6).
+ * Unbordered --raise modules, Brushed Steel input rails, Industrial
+ * Green certify rail, dashed return loop, neutral relations on --graphic,
+ * one orange junction at rest. Orange otherwise only on hover and faults.
  * ------------------------------------------------------------------ */
 .schem-stage,
 .schem-stage.has-detail {
@@ -1233,7 +1234,7 @@ marker path {
 .schem-stage .detail {
   padding: 4px 16px 12px;
   background: var(--raise);
-  border-radius: 8px;
+  border-radius: 10px;
   max-width: 640px;
 }
 
@@ -1246,7 +1247,7 @@ marker path {
 .schem {
   display: block;
   width: 100%;
-  min-width: 1000px;
+  min-width: 1040px;
   height: auto;
   font-family: var(--sans);
   font-variant-numeric: tabular-nums;
@@ -1257,12 +1258,11 @@ marker path {
   font-size: 13px;
 }
 
-/* Boxes */
 .schem .sch-box {
   fill: var(--raise);
-  stroke: var(--line);
-  stroke-width: 1;
-  rx: 3px;
+  stroke: transparent;
+  stroke-width: 1.5;
+  transition: stroke 0.18s var(--ease);
 }
 
 .sch-comp,
@@ -1273,10 +1273,8 @@ marker path {
 }
 
 .sch-comp:hover .sch-box,
-.sch-src:hover .sch-box,
-.sch-comp:focus-visible .sch-box,
-.sch-src:focus-visible .sch-box {
-  stroke: var(--graphic);
+.sch-src:hover .sch-box {
+  stroke: var(--ring);
 }
 
 .sch-comp:focus-visible .sch-box,
@@ -1288,7 +1286,6 @@ marker path {
 .sch-comp.is-selected .sch-box,
 .sch-src.is-selected .sch-box {
   stroke: var(--bright);
-  stroke-width: 1.5;
 }
 
 .sch-comp.is-dim,
@@ -1297,13 +1294,16 @@ marker path {
   opacity: 0.32;
 }
 
-.schem .sch-rule,
-.schem .sch-tb-rule {
+.sch-src.is-idle text {
+  fill: var(--muted);
+}
+
+.schem .sch-rule {
   stroke: var(--line);
   stroke-width: 1;
 }
 
-.schem .sch-ref {
+.schem .sch-kicker {
   fill: var(--muted);
   font-weight: 500;
 }
@@ -1313,7 +1313,7 @@ marker path {
   font-family: var(--display);
   font-weight: 600;
   font-size: 15px;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .schem .sch-src-name,
@@ -1329,74 +1329,25 @@ marker path {
 
 .schem .sch-sub,
 .schem .sch-pin-note,
-.schem .sch-caption,
 .schem .sch-rail-label,
-.schem .sch-new {
+.schem .sch-pin-state {
   fill: var(--muted);
-}
-
-.schem .sch-new {
-  fill: var(--rail-pass);
 }
 
 .schem .sch-pin-label {
   fill: var(--soft);
 }
 
-.schem .sch-pin-key + .sch-pin-label,
-.sch-pin-key ~ .sch-pin-label {
-  fill: var(--bright);
-  font-weight: 500;
-}
-
-.schem .sch-pin-state {
-  fill: var(--muted);
-}
-
 .schem .sch-pin-state.is-fault {
   fill: var(--text);
 }
 
-/* Pins and terminals */
 .schem .sch-stub {
   stroke: var(--graphic);
-  stroke-width: 1.25;
+  stroke-width: 1.5;
 }
 
-.schem .sch-term {
-  fill: var(--bg);
-  stroke: var(--graphic);
-  stroke-width: 1.25;
-}
-
-.sch-pin-key {
-  fill: var(--bright);
-}
-
-.sch-pin-rel {
-  fill: none;
-  stroke: var(--graphic);
-  stroke-width: 1.25;
-}
-
-.sch-pin-in-agent,
-.sch-pin-out {
-  fill: var(--graphic);
-}
-
-.sch-pin-in-certify {
-  fill: var(--rail-pass);
-}
-
-.sch-pin-read {
-  fill: var(--rail-cool);
-}
-
-.sch-pin-meter rect {
-  fill: var(--graphic-faint);
-}
-
-/* LEDs */
+/* LEDs: 7px, brand states */
 .sch-led {
   fill: var(--led-off);
 }
@@ -1413,76 +1364,74 @@ marker path {
   fill: var(--signal);
 }
 
-/* Source symbol */
-.schem .sch-sym {
-  fill: none;
-  stroke: var(--graphic);
-  stroke-width: 1.25;
-}
-
-.schem .sch-sym.is-pass {
-  stroke: var(--rail-pass);
-}
-
-.schem .sch-sym-mark {
-  stroke: var(--graphic);
-  stroke-width: 1.25;
-}
-
-/* Output connectors */
-.schem .sch-out-pin {
-  fill: var(--graphic-faint);
-}
-
 /* Wires */
 .sch-wire path {
   fill: none;
   stroke: var(--graphic);
-  stroke-width: 1.25;
-  stroke-linecap: square;
-  stroke-linejoin: miter;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.sch-wire-relation path {
-  stroke: var(--soft);
+.sch-wire .sch-term {
+  fill: var(--bg);
+  stroke: var(--graphic);
+  stroke-width: 1.5;
+}
+
+.sch-wire-write path,
+.sch-wire-write .sch-term {
+  stroke: var(--rail-cool);
+  stroke-width: 2.2;
+}
+
+.sch-wire-write.is-bus path {
+  stroke: var(--bright);
+  stroke-width: 3;
+  stroke-linecap: butt;
 }
 
 .sch-wire-certify path {
   stroke: var(--rail-pass);
+  stroke-width: 2.2;
 }
 
 .sch-wire-read path {
-  stroke: var(--rail-cool);
+  stroke: var(--graphic-faint);
 }
 
-.sch-wire.is-dashed path:first-child {
-  stroke-dasharray: 4 3;
+.sch-wire.is-dashed path {
+  stroke-dasharray: 3 3;
   stroke-linecap: butt;
-}
-
-.sch-wire .sch-card {
-  stroke-dasharray: none;
 }
 
 .schem .sch-wire {
   transition: opacity 0.18s var(--ease);
 }
 
-.schem .sch-wire.is-active path {
+.schem .sch-wire.is-active path,
+.schem .sch-wire.is-active .sch-term {
   stroke: var(--signal);
-  stroke-width: 2;
+}
+
+.schem .sch-wire.is-active path {
+  stroke-width: 2.2;
+}
+
+.schem .sch-wire.is-active.is-bus path {
+  stroke-width: 3;
 }
 
 .schem .sch-wire.is-dim {
-  opacity: 0.14;
+  opacity: 0.12;
 }
 
 .sch-arrow {
   fill: var(--graphic);
 }
 
-.sch-arrow-relation {
-  fill: var(--soft);
+.sch-arrow-write {
+  fill: var(--rail-cool);
 }
 
 .sch-arrow-certify {
@@ -1490,58 +1439,15 @@ marker path {
 }
 
 .sch-arrow-read {
-  fill: var(--rail-cool);
+  fill: var(--graphic-faint);
 }
 
 .sch-arrow-active {
   fill: var(--signal);
 }
 
-.sch-dot {
-  fill: var(--graphic);
-  transition: opacity 0.18s var(--ease);
-}
-
-.sch-dot-read {
-  fill: var(--rail-cool);
-}
-
-.sch-dot-certify {
-  fill: var(--rail-pass);
-}
-
-.sch-dot.is-active {
-  fill: var(--signal);
-}
-
-.sch-dot.is-dim {
-  opacity: 0.14;
-}
-
 .sch-junction {
   fill: var(--signal);
-}
-
-/* Title block */
-.schem .sch-tb {
-  fill: none;
-  stroke: var(--line);
-  stroke-width: 1;
-}
-
-.schem .sch-tb-name {
-  fill: var(--bright);
-  font-family: var(--display);
-  font-weight: 600;
-  font-size: 13px;
-}
-
-.schem .sch-stop {
-  fill: var(--signal);
-}
-
-.schem .sch-tb-cell {
-  fill: var(--muted);
 }
 
 /* Legend */
@@ -1566,14 +1472,17 @@ marker path {
   .sch-comp,
   .sch-src,
   .schem .sch-wire,
-  .sch-dot {
+  .schem .sch-box {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
   .sch-wire path,
-  .schem .sch-stub,
+  .schem .sch-stub {
+    stroke: CanvasText;
+  }
+
   .schem .sch-box {
     stroke: CanvasText;
   }
@@ -1619,19 +1528,20 @@ marker path {
 .trace .card,
 .trace .jitem {
   margin: 0 0 8px;
-  padding: 7px 10px 9px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
+  padding: 9px 12px 10px;
+  border: 0;
+  border-radius: 10px;
   outline: none;
   background: var(--raise);
+  box-shadow: inset 0 0 0 1px transparent;
   transition:
     opacity 0.18s var(--ease),
-    border-color 0.18s var(--ease);
+    box-shadow 0.18s var(--ease);
 }
 
 .trace .card:hover,
 .trace .jitem:hover {
-  border-color: var(--graphic);
+  box-shadow: inset 0 0 0 1px var(--ring);
 }
 
 .trace .card:focus-visible {
@@ -1640,21 +1550,18 @@ marker path {
 }
 
 .trace .card.is-lit,
-.trace .card.is-focus {
-  border-color: var(--signal);
+.trace .card.is-focus,
+.trace .card.is-junction.is-lit {
+  box-shadow: inset 0 0 0 1px var(--signal);
 }
 
-.trace .card.is-selected {
-  border-color: var(--bright);
-  box-shadow: inset 0 0 0 1px var(--bright);
+.trace .card.is-selected,
+.trace .card.is-junction.is-selected {
+  box-shadow: inset 0 0 0 1.5px var(--bright);
 }
 
 .trace .card.is-junction {
-  box-shadow: none;
-}
-
-.trace .card.is-junction.is-selected {
-  box-shadow: inset 0 0 0 1px var(--bright);
+  box-shadow: inset 0 0 0 1px transparent;
 }
 
 .card-head {
@@ -1689,10 +1596,10 @@ marker path {
 
 /* Wires: the class sits on a group, so stroke and fill inherit to the path. */
 .trace .wire {
-  stroke-width: 1.25;
-  stroke-linecap: butt;
-  stroke-linejoin: miter;
-  opacity: 0.75;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
 }
 
 .trace .wire.is-active {
@@ -1708,9 +1615,8 @@ marker path {
 .inspector {
   position: sticky;
   top: 12px;
-  padding: 12px 16px 16px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
+  padding: 14px 16px 16px;
+  border-radius: 10px;
   background: var(--raise);
 }
 
@@ -1815,9 +1721,10 @@ marker path {
   text-underline-offset: 3px;
 }
 
-.insp-pin .ref {
+.insp-pin-kind {
   flex: none;
-  min-width: 24px;
+  width: 62px;
+  color: var(--muted);
 }
 
 .insp-pin-title {
@@ -1840,7 +1747,7 @@ marker path {
   color: var(--bg);
   background: var(--bright);
   border: 0;
-  border-radius: 3px;
+  border-radius: 6px;
   cursor: pointer;
 }
 

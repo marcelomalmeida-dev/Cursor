@@ -121,6 +121,8 @@ const SOURCE_ID: Record<string, NodeId> = {
   Gemini: "gemini",
   "Notion AI": "notion-ai",
   ChatGPT: "chatgpt",
+  "Grok Bot": "grok-bot",
+  "Grok Build": "grok-build",
 }
 
 export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: string): Schematic {
@@ -379,24 +381,24 @@ export function buildSchematic(rows: SystemRows, window: ActivityWindow, today: 
 
 export const GEO = {
   srcX: 16,
-  srcW: 150,
+  srcW: 164,
   srcH: 44,
   srcGap: 12,
-  readX: 182,
-  certX: 198,
-  busX: 214,
-  col1X: 246,
-  colW: 220,
-  outW: 164,
+  readX: 198,
+  certX: 214,
+  busX: 232,
+  col1X: 268,
+  colW: 240,
+  outW: 176,
   outH: 36,
   outGap: 10,
-  stub: 12,
-  head: 54,
+  stub: 10,
+  head: 58,
   pinH: 24,
   stateH: 40,
-  compGap: 28,
+  compGap: 32,
   lane: 10,
-  top: 72,
+  top: 100,
   /** Lanes reserved in the gap after each column. */
   gapLanes: { 1: 6, 2: 4, 3: 3 } as Record<1 | 2 | 3, number>,
   hop: 4,
@@ -404,7 +406,12 @@ export const GEO = {
 
 export type Point = [number, number]
 
-export type PlacedPin = Pin & { y: number; tx: number | null }
+export type PlacedPin = Pin & {
+  y: number
+  tx: number | null
+  /** The note on its own lines under the label, when it doesn't fit beside it. */
+  lines: string[] | null
+}
 
 export type PlacedComponent = Component & {
   x: number
@@ -443,7 +450,6 @@ export type SchematicLayout = {
   dots: Dot[]
   junction: { x: number; y: number }
   rails: { readX: number; certX: number; busX: number; topY: number }
-  titleBlock: { x: number; y: number; w: number; h: number }
 }
 
 const gapWidth = (lanes: number) => 2 * GEO.stub + 20 + (lanes - 1) * GEO.lane
@@ -458,20 +464,55 @@ function laneX(column: 1 | 2 | 3, index: number): number {
   return columnX(column) + GEO.colW + GEO.stub + 10 + index * GEO.lane
 }
 
+/** Average advance of 13px IBM Plex Sans, a little generous so text never meets the edge. */
+const CHAR = 6.8
+const INNER = () => GEO.colW - 28
+const textWidth = (text: string) => text.length * CHAR
+
+/** Greedy wrap on the " · " separators, then on spaces for a segment that is still too long. */
+export function wrapNote(note: string, width: number): string[] {
+  const lines: string[] = []
+  let line = ""
+  const push = (part: string, sep: string) => {
+    const next = line ? `${line}${sep}${part}` : part
+    if (textWidth(next) <= width || !line) line = next
+    else {
+      lines.push(line)
+      line = part
+    }
+  }
+  for (const segment of note.split(" · ")) {
+    if (textWidth(segment) <= width) push(segment, " · ")
+    else for (const word of segment.split(" ")) push(word, line ? " " : "")
+  }
+  if (line) lines.push(line)
+  return lines
+}
+
+function pinLines(pin: Pin): string[] | null {
+  if (pin.kind !== "state" && textWidth(`${pin.label}    ${pin.note}`) <= INNER()) return null
+  return wrapNote(pin.note, INNER())
+}
+
+function pinHeight(pin: Pin): number {
+  const lines = pinLines(pin)
+  return lines ? GEO.pinH + lines.length * 18 : GEO.pinH
+}
+
 export function componentHeight(component: Component): number {
-  return GEO.head + component.pins.reduce((sum, pin) => sum + (pin.kind === "state" ? GEO.stateH : GEO.pinH), 0) + 8
+  return GEO.head + component.pins.reduce((sum, pin) => sum + pinHeight(pin), 0) + 10
 }
 
 function place(component: Component, x: number, y: number): PlacedComponent {
   let at = y + GEO.head
   const pinsAt: PlacedPin[] = component.pins.map((pin) => {
-    const h = pin.kind === "state" ? GEO.stateH : GEO.pinH
     const placed: PlacedPin = {
       ...pin,
       y: at + 12,
       tx: pin.side === "l" ? x - GEO.stub : pin.side === "r" ? x + GEO.colW + GEO.stub : null,
+      lines: pinLines(pin),
     }
-    at += h
+    at += pinHeight(pin)
     return placed
   })
   return { ...component, x, y, w: GEO.colW, h: componentHeight(component), pinsAt }
@@ -686,10 +727,9 @@ export function layoutSchematic(schematic: Schematic): SchematicLayout {
     for (const yy of [...ys, startY]) if (yy > lo && yy < hi) dots.push({ x, y: yy, net, ends: ["builds"] })
   }
 
-  const wires: RoutedWire[] = routed.map((w) => ({ ...w, d: pathWithHops(w, routed) }))
+  const wires: RoutedWire[] = routed.map((w) => ({ ...w, d: plainPath(w.points) }))
   const streetBottom = boardBottom + 24 + Math.max(0, streets - 1) * GEO.lane
-  const titleBlock = { x: width - 16 - 360, y: streetBottom + 28, w: 360, h: 52 }
-  const height = titleBlock.y + titleBlock.h + 12
+  const height = streetBottom + 20
 
   return {
     width,
@@ -701,8 +741,12 @@ export function layoutSchematic(schematic: Schematic): SchematicLayout {
     dots,
     junction: { x: GEO.busX, y: agents.length ? agents[agents.length - 1].outY : top },
     rails: { readX: GEO.readX, certX: GEO.certX, busX: GEO.busX, topY },
-    titleBlock,
   }
+}
+
+/** Orthogonal path, square corners. */
+export function plainPath(points: Point[]): string {
+  return points.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x} ${y}`).join(" ")
 }
 
 type Segment = { x1: number; y1: number; x2: number; y2: number }

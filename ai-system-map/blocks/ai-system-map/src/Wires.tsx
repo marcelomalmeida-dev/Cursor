@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { pathWithHops, type Point } from "./schematic"
+import { plainPath, type Point } from "./schematic"
 
 export type WireKind = "informs" | "uses" | "corrects" | "verifies" | "shared"
 
@@ -30,8 +30,8 @@ const PIN_Y = 15
 
 /**
  * Schematic wire layer. Cards are HTML with `data-key` inside the layer's parent; it reads
- * their boxes and draws square-cornered wires between terminals on the card edges, with a
- * hop wherever wires from different sources cross. No text lives in the SVG.
+ * their boxes and draws orthogonal wires between terminals on the card edges. No text
+ * lives in the SVG.
  */
 export function Wires({
   edges,
@@ -110,7 +110,7 @@ export function Wires({
 
         const next: Drawn[] = routed.map((w) => ({
           id: w.id,
-          d: pathWithHops(w, routed),
+          d: plainPath(w.points),
           kind: w.kind,
           active: w.active,
           dim: w.dim,

@@ -16,6 +16,8 @@ export type NodeId =
   | "gemini"
   | "notion-ai"
   | "chatgpt"
+  | "grok-bot"
+  | "grok-build"
   | "soul"
   | "skills"
   | "lessons"
@@ -101,6 +103,20 @@ export const NODES: GraphNode[] = [
     label: "ChatGPT",
     kind: "agent",
     purpose: "Reads the rules and memory, then writes records back.",
+  },
+  {
+    id: "grok-bot",
+    column: "sources",
+    label: "Grok Bot",
+    kind: "agent",
+    purpose: "Reads the rules and memory, then writes records back.",
+  },
+  {
+    id: "grok-build",
+    column: "sources",
+    label: "Grok Build",
+    kind: "agent",
+    purpose: "Coding agent. Reads the rules and memory, then writes records back.",
   },
   {
     id: "soul",
@@ -243,7 +259,7 @@ export const NODES: GraphNode[] = [
 ]
 
 const READ_TARGETS: NodeId[] = ["soul", "skills", "lessons", "memories"]
-const AGENTS: NodeId[] = ["claude", "gemini", "notion-ai", "chatgpt"]
+const AGENTS: NodeId[] = ["claude", "gemini", "notion-ai", "chatgpt", "grok-bot", "grok-build"]
 
 function edge(
   from: NodeId,

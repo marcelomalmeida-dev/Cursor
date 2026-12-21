@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import type { SystemRows } from "../blocks/ai-system-map/src/metrics.ts"
+import { normalizeAgent } from "../blocks/ai-system-map/src/metrics.ts"
 import {
+  GEO,
+  wrapNote,
   buildSchematic,
   crossings,
   focusSet,
@@ -35,10 +38,10 @@ const rows: SystemRows = {
 describe("buildSchematic", () => {
   const s = buildSchematic(rows, "30", today)
 
-  it("numbers sources V0..V4 with Marcelo first", () => {
+  it("lists Marcelo first, then every agent including both Grok agents", () => {
     assert.deepEqual(
-      s.sources.map((x) => `${x.ref} ${x.id}`),
-      ["V0 marcelo", "V1 claude", "V2 gemini", "V3 notion-ai", "V4 chatgpt"],
+      s.sources.map((x) => x.id),
+      ["marcelo", "claude", "gemini", "notion-ai", "chatgpt", "grok-bot", "grok-build"],
     )
   })
 
@@ -110,8 +113,8 @@ describe("layoutSchematic", () => {
     const w = layout.wires.find((x) => x.id === `${pinKey("lessons", "skill")}>${pinKey("skills", "lessons")}`)!
     const lessons = layout.components.find((c) => c.id === "lessons")!
     const skills = layout.components.find((c) => c.id === "skills")!
-    assert.deepEqual(w.points[0], [lessons.x + lessons.w + 12, lessons.pinsAt.find((p) => p.id === "skill")!.y])
-    assert.deepEqual(w.points.at(-1), [skills.x - 12, skills.pinsAt.find((p) => p.id === "lessons")!.y])
+    assert.deepEqual(w.points[0], [lessons.x + lessons.w + GEO.stub, lessons.pinsAt.find((p) => p.id === "skill")!.y])
+    assert.deepEqual(w.points.at(-1), [skills.x - GEO.stub, skills.pinsAt.find((p) => p.id === "lessons")!.y])
   })
 
   it("sends street wires under the board", () => {
@@ -165,5 +168,28 @@ describe("focusSet", () => {
 
   it("returns nothing without focus", () => {
     assert.equal(focusSet(null, wires).wires.size, 0)
+  })
+})
+
+describe("text fit", () => {
+  it("wraps long state notes on their separators so nothing leaves the module", () => {
+    const lines = wrapNote("12 done · 9 active · 11 QA · 32 backlog", 160)
+    assert.ok(lines.length > 1)
+    assert.equal(lines.join(" · "), "12 done · 9 active · 11 QA · 32 backlog")
+    for (const line of lines) assert.ok(line.length * 6.8 <= 160)
+  })
+
+  it("puts a long note under its label", () => {
+    const layout = layoutSchematic(buildSchematic(rows, "30", today))
+    const mem = layout.components.find((c) => c.id === "memories")!
+    assert.ok(mem.pinsAt.find((p) => p.id === "certification")!.lines)
+  })
+})
+
+describe("Grok", () => {
+  it("maps Grok Bot and Grok Build to their own agents", () => {
+    assert.equal(normalizeAgent("Grok Build"), "Grok Build")
+    assert.equal(normalizeAgent("Grok"), "Grok Bot")
+    assert.equal(normalizeAgent("Grok Bot"), "Grok Bot")
   })
 })

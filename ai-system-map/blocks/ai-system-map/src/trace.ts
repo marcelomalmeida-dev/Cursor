@@ -115,7 +115,7 @@ export const STAGES = [
   "Idea",
   "Paused / Archived",
 ]
-export const AGENT_ORDER = ["Claude", "Gemini", "ChatGPT", "Notion AI", "Other"]
+export const AGENT_ORDER = ["Claude", "Gemini", "ChatGPT", "Grok Build", "Grok Bot", "Notion AI", "Other"]
 export const CARD_CAP = 8
 
 const DONE = "Passed / Done"

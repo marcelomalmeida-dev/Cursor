@@ -106,7 +106,7 @@ export type SystemRows = {
   roadmap: RoadmapRow[]
 }
 
-export const AGENTS = ["Claude", "Gemini", "Notion AI", "ChatGPT"] as const
+export const AGENTS = ["Claude", "Gemini", "Notion AI", "ChatGPT", "Grok Bot", "Grok Build"] as const
 
 /**
  * The Memories Source select says "Antigravity" where the other databases still say
@@ -116,6 +116,9 @@ export function normalizeAgent(value: string | null | undefined): string | null 
   if (!value) return null
   const trimmed = value.trim()
   if (/^(gemini|antigravity)/i.test(trimmed)) return "Gemini"
+  // Grok has two agents: the chat bot and Grok Build, the coding agent.
+  if (/^grok\s*build/i.test(trimmed)) return "Grok Build"
+  if (/^grok/i.test(trimmed)) return "Grok Bot"
   return trimmed
 }
 
