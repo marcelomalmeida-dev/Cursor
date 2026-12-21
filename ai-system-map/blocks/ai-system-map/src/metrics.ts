@@ -33,6 +33,8 @@ export type SkillRow = {
   title: string
   certification: string | null
   lastUpdated: string | null
+  version?: string | null
+  lessonIds?: string[]
 }
 
 export type LessonRow = {
@@ -42,6 +44,8 @@ export type LessonRow = {
   certification: string | null
   certifiedBy: string | null
   date: string | null
+  enforcedBy?: string | null
+  skillIds?: string[]
 }
 
 export type LogRow = {
@@ -50,6 +54,11 @@ export type LogRow = {
   agent: string | null
   status: string | null
   date: string | null
+  action?: string | null
+  system?: string | null
+  buildIds?: string[]
+  skillIds?: string[]
+  documentIds?: string[]
 }
 
 export type DocumentRow = {
@@ -57,6 +66,8 @@ export type DocumentRow = {
   title: string
   agent: string | null
   date: string | null
+  type?: string | null
+  buildIds?: string[]
 }
 
 export type BuildRow = {
@@ -66,6 +77,10 @@ export type BuildRow = {
   repoUrl: string | null
   liveUrl: string | null
   date: string | null
+  type?: string | null
+  description?: string | null
+  nextMilestone?: string | null
+  releaseTarget?: string | null
 }
 
 export type RoadmapRow = {
@@ -73,6 +88,12 @@ export type RoadmapRow = {
   title: string
   status: string | null
   lastEdited: string | null
+  buildIds?: string[]
+  phase?: string | null
+  testStatus?: string | null
+  priority?: string | null
+  targetDate?: string | null
+  verification?: string | null
 }
 
 export type SystemRows = {
@@ -86,6 +107,26 @@ export type SystemRows = {
 }
 
 export const AGENTS = ["Claude", "Gemini", "Notion AI", "ChatGPT"] as const
+
+/**
+ * The Memories Source select says "Antigravity" where the other databases still say
+ * "Gemini". Both are the same agent, so counts never split.
+ */
+export function normalizeAgent(value: string | null | undefined): string | null {
+  if (!value) return null
+  const trimmed = value.trim()
+  if (/^(gemini|antigravity)/i.test(trimmed)) return "Gemini"
+  return trimmed
+}
+
+export function agentLabel(agent: string): string {
+  return agent === "Gemini" ? "Gemini · Antigravity" : agent
+}
+
+/** Page ids arrive with and without dashes. Compare them in one form. */
+export function normId(id: string): string {
+  return id.replace(/-/g, "").toLowerCase()
+}
 export type AgentName = (typeof AGENTS)[number]
 
 export type WriteDest = "memories" | "logs" | "documents" | "lessons"

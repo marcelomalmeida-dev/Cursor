@@ -55,12 +55,6 @@ type Wire = {
   to: NodeId
 }
 
-const DEST_LABEL: Record<string, string> = {
-  memories: "Mem",
-  logs: "Log",
-  documents: "Doc",
-  lessons: "Les",
-}
 
 export function MapView({
   data,
@@ -76,6 +70,12 @@ export function MapView({
   const [hover, setHover] = useState<NodeId | null>(null)
   const [narrow, setNarrow] = useState(false)
   const focus = hover ?? selected
+  // Agent read and write wires all share the same gaps. Drawn together they merge into one
+  // trunk, so they only appear for the agent or database in focus.
+  const shownWires = wires.filter((wire) => {
+    const agentWire = wire.kind === "read" || wire.kind === "write" || wire.kind === "certify"
+    return !agentWire || (focus !== null && (wire.from === focus || wire.to === focus))
+  })
 
   const writes = useMemo(() => agentWriteCounts(rows, activityWindow, today), [rows, activityWindow, today])
   const writes7 = useMemo(() => agentWriteCounts(rows, "7", today), [rows, today])
@@ -198,7 +198,7 @@ export function MapView({
             <path d="M0 0 L6 3.5 L0 7 Z" />
           </marker>
         </defs>
-        {wires.map((wire) => {
+        {shownWires.map((wire) => {
           const lit = !focus || wire.from === focus || wire.to === focus
           const chosen = selected !== null && (wire.from === selected || wire.to === selected)
           return (
@@ -218,7 +218,7 @@ export function MapView({
             </g>
           )
         })}
-        {junctions(wires).map((point, index) => (
+        {junctions(shownWires).map((point, index) => (
           <rect
             key={`j-${index}`}
             className="junction"
@@ -314,7 +314,7 @@ function NodeCard({
         <span className={`led led-${face.led}`} />
         <span className="node-name">{label}</span>
       </span>
-      {face.line && <span className="node-line mono">{face.line}</span>}
+      {face.line && <span className="node-sub">{face.line}</span>}
       {face.extra}
     </button>
   )
@@ -333,20 +333,16 @@ function nodeFace(
     const name = id === "notion-ai" ? "Notion AI" : id === "chatgpt" ? "ChatGPT" : id === "claude" ? "Claude" : "Gemini"
     const counts = writes[name]
     const total = counts.memories + counts.logs + counts.documents + counts.lessons
-    const max = Math.max(1, counts.memories, counts.logs, counts.documents, counts.lessons)
+    const parts = [
+      counts.logs && `${counts.logs} log`,
+      counts.documents && `${counts.documents} doc`,
+      counts.memories && `${counts.memories} mem`,
+      counts.lessons && `${counts.lessons} lesson`,
+    ].filter(Boolean)
     return {
       led: total > 0 ? "active" : "off",
       line: `${total} writes`,
-      extra: (
-        <span className="bars">
-          {(["memories", "logs", "documents", "lessons"] as const).map((dest) => (
-            <span key={dest} className="bar" title={dest}>
-              <span style={{ width: `${(counts[dest] / max) * 100}%` }} />
-              <em>{DEST_LABEL[dest]}</em>
-            </span>
-          ))}
-        </span>
-      ),
+      extra: <span className="node-sub">{parts.length ? parts.join(" · ") : "nothing written"}</span>,
     }
   }
   if (id === "marcelo") {
@@ -374,7 +370,7 @@ function nodeFace(
 
   const touched = touchedFor(id, rows, activityWindow, today)
   const total = formatTotal(source.total, source.capped)
-  const line = touched === null ? total : `${total} · +${touched}`
+  const line = touched === null ? `${total} rows` : `${total} rows · ${touched} new`
   const signal = source.status === "no-signal"
 
   if (id === "memories" || id === "skills" || id === "lessons") {
@@ -404,7 +400,7 @@ function nodeFace(
               <i key={index} className={index < filled ? "on" : ""} />
             ))}
           </span>
-          <span className="mono">{live} live</span>
+          <span className="node-sub">{live} live</span>
         </span>
       ),
     }
@@ -417,7 +413,7 @@ function nodeFace(
         needsAttention: signal || counts.blocked > 0,
       }),
       line: signal ? `${line} · no signal` : line,
-      extra: <span className="mono">{counts.open} open · {counts.blocked} blocked</span>,
+      extra: <span className="node-sub">{counts.open} open · {counts.blocked} blocked</span>,
     }
   }
   if (id === "logs") {
@@ -425,7 +421,7 @@ function nodeFace(
     return {
       led: ledState({ touched: touched ?? 0, needsAttention: signal || blocked }),
       line: signal ? `${line} · no signal` : line,
-      extra: <span className="mono">Last {lastLogDate(rows.logs) ?? "none"}</span>,
+      extra: <span className="node-sub">Last entry {lastLogDate(rows.logs) ?? "none"}</span>,
     }
   }
   return {

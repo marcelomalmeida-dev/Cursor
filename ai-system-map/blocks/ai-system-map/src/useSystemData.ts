@@ -8,6 +8,8 @@ import {
 } from "@notionhq/custom-blocks/data-sources"
 import {
   TOTAL_CAP,
+  normId,
+  normalizeAgent,
   windowStart,
   type ActivityWindow,
   type BuildRow,
@@ -106,8 +108,20 @@ function urlOf(item: Item, key: string): string | null {
   return value?.type === "url" && value.url ? value.url : null
 }
 
+function richOf(item: Item, key: string): string | null {
+  const value = prop(item, key)
+  if (value?.type === "rich_text" && !value.restricted) return text(value.richText) || null
+  return null
+}
+
+function relationOf(item: Item, key: string): string[] {
+  const value = prop(item, key)
+  if (value?.type !== "relation" || value.restricted) return []
+  return value.relation.map((entry) => normId(entry.id))
+}
+
 function pageId(item: Item): string {
-  return item.page.target.pageId
+  return normId(item.page.target.pageId)
 }
 
 function once(
@@ -337,6 +351,8 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
               title: titleOf(item, "skillName"),
               certification: selectOf(item, "certification"),
               lastUpdated: dateOf(item, "lastUpdated") ?? item.data.lastEditedTime,
+              version: richOf(item, "version"),
+              lessonIds: relationOf(item, "lessons"),
             })),
             loaded.capped,
             loaded.failed,
@@ -349,10 +365,12 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
             loaded.items.map((item) => ({
               id: pageId(item),
               title: titleOf(item, "lesson"),
-              agent: selectOf(item, "agent"),
+              agent: normalizeAgent(selectOf(item, "agent")),
               certification: selectOf(item, "certification"),
               certifiedBy: selectOf(item, "certifiedBy"),
               date: dateOf(item, "date"),
+              enforcedBy: selectOf(item, "enforcedBy"),
+              skillIds: relationOf(item, "skill"),
             })),
             loaded.capped,
             loaded.failed,
@@ -369,6 +387,10 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
               repoUrl: urlOf(item, "repoUrl"),
               liveUrl: urlOf(item, "liveUrl"),
               date: dateOf(item, "date"),
+              type: selectOf(item, "type"),
+              description: richOf(item, "description"),
+              nextMilestone: richOf(item, "nextMilestone"),
+              releaseTarget: dateOf(item, "releaseTarget"),
             })),
             loaded.capped,
             loaded.failed,
@@ -383,6 +405,12 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
               title: titleOf(item, "feature"),
               status: selectOf(item, "status"),
               lastEdited: item.data.lastEditedTime,
+              buildIds: relationOf(item, "build"),
+              phase: selectOf(item, "phase"),
+              testStatus: selectOf(item, "testStatus"),
+              priority: selectOf(item, "priority"),
+              targetDate: dateOf(item, "targetDate"),
+              verification: richOf(item, "verification"),
             })),
             loaded.capped,
             loaded.failed,
@@ -396,7 +424,7 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
           parse: (item: Item): MemoryRow => ({
             id: pageId(item),
             title: titleOf(item, "title"),
-            source: selectOf(item, "source"),
+            source: normalizeAgent(selectOf(item, "source")),
             certification: selectOf(item, "certification"),
             certifiedBy: selectOf(item, "certifiedBy"),
             date: dateOf(item, "date"),
@@ -407,9 +435,14 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
           parse: (item: Item): LogRow => ({
             id: pageId(item),
             title: titleOf(item, "entry"),
-            agent: selectOf(item, "agent"),
+            agent: normalizeAgent(selectOf(item, "agent")),
             status: selectOf(item, "status"),
             date: dateOf(item, "date"),
+            action: selectOf(item, "action"),
+            system: selectOf(item, "system"),
+            buildIds: relationOf(item, "build"),
+            skillIds: relationOf(item, "skill"),
+            documentIds: relationOf(item, "document"),
           }),
         },
         {
@@ -417,8 +450,10 @@ export function useSystemData(activityWindow: ActivityWindow): SystemData {
           parse: (item: Item): DocumentRow => ({
             id: pageId(item),
             title: titleOf(item, "title"),
-            agent: selectOf(item, "agent"),
+            agent: normalizeAgent(selectOf(item, "agent")),
             date: dateOf(item, "date"),
+            type: selectOf(item, "type"),
+            buildIds: relationOf(item, "build"),
           }),
         },
       ]

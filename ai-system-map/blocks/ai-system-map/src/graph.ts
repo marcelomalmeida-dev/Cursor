@@ -59,11 +59,11 @@ export type GraphEdge = {
 }
 
 export const COLUMNS: Array<{ id: ColumnId; kicker: string }> = [
-  { id: "sources", kicker: "01 · SOURCES" },
-  { id: "rules", kicker: "02 · RULES" },
-  { id: "memory", kicker: "03 · MEMORY & RECORD" },
-  { id: "product", kicker: "04 · PRODUCT" },
-  { id: "deploy", kicker: "05 · DEPLOY" },
+  { id: "sources", kicker: "01 Sources" },
+  { id: "rules", kicker: "02 Rules" },
+  { id: "memory", kicker: "03 Memory and record" },
+  { id: "product", kicker: "04 Product" },
+  { id: "deploy", kicker: "05 Deploy" },
 ]
 
 export const NODES: GraphNode[] = [
@@ -84,7 +84,7 @@ export const NODES: GraphNode[] = [
   {
     id: "gemini",
     column: "sources",
-    label: "Gemini",
+    label: "Gemini · Antigravity",
     kind: "agent",
     purpose: "Reads the rules and memory, then writes records back.",
   },

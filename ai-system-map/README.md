@@ -1,8 +1,44 @@
 # AI system map
 
-Notion Worker custom block. It draws how the Vault moves information: sources, rules, memory, product, and deploy.
+Notion Worker custom block. It shows how information moves through the Vault, and for any build, what fed it, who worked on it, which shared skills it ran through and where it shipped.
 
 Read-only. Seven data sources: Memories, Skills, Lessons, Logs, Documents, Builds, Roadmap.
+
+## Views
+
+**Build trace** (default). Pick a build. The workflow reads left to right:
+
+1. Context: documents linked to the build, plus documents its logs link ("via logs").
+2. Work: the build's logs, one lane per agent, newest first.
+3. Junction: skills those logs used, and the lessons that correct them.
+4. Delivery: stage, repo, live URL and roadmap items by phase. Done items with a PR or check in Verification / PR wire to the ship card.
+
+Below the flow:
+
+5. Junctions: every document or skill the build shares with other builds, wired to the builds on the other side. Click a build to trace it.
+6. Timeline: logs, documents and roadmap targets by date, one row per agent.
+
+Hovering a card lights its chain: upstream (what fed it) and downstream (what it fed), never sideways. Clicking opens the row in Notion.
+
+For Junction (the Vault's own build), logs with no build and System = Docs & Vault are folded in, with a checkbox to turn that off.
+
+**System map** and **Relations**: the whole Vault by column. Agent read and write wires only appear for the agent or database in focus.
+
+## Design
+
+Marcelo Brand & Design System v1.2: Cabinet Grey and Panel Anthracite, Brushed Steel for inputs and junctions, Industrial Green for verified and live, Signal Orange only for faults and the hovered chain. Archivo for names, IBM Plex Sans for text and labels (sentence case), IBM Plex Mono only for log lines. The block follows Notion's light or dark theme but uses brand colours, not Notion's.
+
+## Code
+
+| File | Job |
+|---|---|
+| `src/index.ts` | Manifest, data sources, grants |
+| `blocks/ai-system-map/src/useSystemData.ts` | Queries, relation parsing, last-good cache |
+| `blocks/ai-system-map/src/trace.ts` | Pure trace logic: stages, edges, junctions, reach, timeline |
+| `blocks/ai-system-map/src/Trace.tsx` | Build trace view |
+| `blocks/ai-system-map/src/Wires.tsx` | Wire layer that measures cards by `data-key` |
+| `blocks/ai-system-map/src/Map.tsx`, `graph.ts`, `Detail.tsx` | System map |
+| `blocks/ai-system-map/src/sample.ts` | Preview data shaped like the Vault |
 
 ## Develop
 
@@ -13,15 +49,8 @@ npm test
 npm run preview
 ```
 
-Preview query params: `?theme=dark`, `?view=relations`, `?sel=builds`.
+Preview params: `?view=trace|system|relations`, `?build=b-interlock` (sample ids are in `sample.ts`), `?hover=skill:sk-save`, `?theme=dark`, `?sel=claude`.
 
 ## Deploy
 
-Do not deploy until Marcelo asks. First deploy only:
-
-```bash
-ntn workers databases list
-ntn workers deploy --name ai-system-map
-```
-
-Later updates are plain `ntn workers deploy` from this folder. Bind the seven databases on a test page and accept read access.
+From this folder. First deploy only: `ntn workers deploy --name ai-system-map`. Later updates: plain `ntn workers deploy`. Compare `ntn workers databases list` with the seven declared sources before you confirm.

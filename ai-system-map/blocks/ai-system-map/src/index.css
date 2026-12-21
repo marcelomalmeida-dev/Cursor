@@ -21,34 +21,57 @@ body {
   background: transparent;
 }
 
+/*
+ * Marcelo Brand & Design System v1.2 (mmalmeida.dev 80d2618).
+ * The block is one unbordered brand module. It follows Notion's light/dark switch,
+ * but every colour is a brand token. No token resolves to a Notion variable.
+ */
 .app {
-  --bg: var(--bg-base, #eceeec);
-  --raise: var(--bg-muted, #e1e4e1);
-  --text: var(--content-primary, #1f2326);
-  --bright: var(--content-primary, #15181a);
-  --muted: var(--content-secondary, #565c5f);
-  --line: var(--border-primary, #c9cecb);
-  --wire: var(--border-strong, #a6ada9);
+  --bg: #eceeec;
+  --raise: #e1e4e1;
+  --bright: #15181a;
+  --text: #1f2326;
+  --body: #2b2f31;
+  --soft: #42484b;
+  --muted: #565c5f;
+  --line: #c9cecb;
+  --wire: #a6ada9;
+  --ring: #9ea5a1;
+  --graphic: #6d7477;
+  --graphic-faint: #9fa6a2;
   --led-off: #aeb5b1;
   --rail-cool: #3b5b76;
   --rail-pass: #2e6f52;
   --signal: #e54400;
   --signal-text: #b63200;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --display: Archivo, "Segoe UI", sans-serif;
+  --sans: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
   width: 100%;
   min-height: 100%;
-  padding: 20px 24px 28px;
+  padding: 24px 24px 28px;
+  border-radius: 10px;
   color: var(--text);
   background: var(--bg);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .app[data-map-theme="dark"] {
-  --bg: var(--bg-base, #1f2326);
-  --raise: var(--bg-muted, #2a2f33);
-  --text: var(--content-primary, #dde1de);
-  --bright: var(--content-primary, #eef0ee);
-  --muted: var(--content-secondary, #a1a8a6);
-  --line: var(--border-primary, #3c4347);
-  --wire: var(--border-strong, #596268);
+  --bg: #1f2326;
+  --raise: #2a2f33;
+  --bright: #eef0ee;
+  --text: #dde1de;
+  --body: #d2d6d3;
+  --soft: #b7beba;
+  --muted: #a1a8a6;
+  --line: #3c4347;
+  --wire: #596268;
+  --ring: #616b71;
+  --graphic: #8b9499;
+  --graphic-faint: #626c72;
   --led-off: #545d63;
   --rail-cool: #7fa1be;
   --rail-pass: #5cb085;
@@ -56,48 +79,53 @@ body {
   --signal-text: #ff6b33;
 }
 
-.kicker,
 .mono,
-.proof,
-.node-line {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
+.node-line,
+.logline {
+  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
+/* Labels are sentence case in Plex Sans, no letter spacing (brand v1.2). */
 .kicker {
   margin: 0 0 10px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
   color: var(--muted);
 }
 
-.sec-index {
+.head h1 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
-}
-
-.sec-bar {
-  width: 16px;
-  height: 2px;
-  background: var(--signal);
-}
-
-h1 {
+  gap: 12px;
   margin: 0;
-  font-family: Archivo, "Segoe UI", sans-serif;
-  font-weight: 600;
-  font-size: 28px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(21px, 3.2vw, 28px);
+  line-height: 1.1;
   letter-spacing: -0.035em;
   color: var(--bright);
+  text-wrap: balance;
+}
+
+.head h1 .stop {
+  color: var(--signal);
+}
+
+.symbol {
+  flex: none;
+}
+
+.lede {
+  margin: 8px 0 0;
+  max-width: 64ch;
+  font-size: 15px;
+  color: var(--body);
 }
 
 .proof {
-  margin: 8px 0 0;
-  font-size: 11px;
-  letter-spacing: 0.04em;
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 
@@ -108,25 +136,42 @@ h1 {
   margin-top: 16px;
 }
 
-.toggle {
-  display: flex;
-  gap: 4px;
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--raise);
 }
 
-.toggle button,
+.seg button,
 .open-notion,
 .detail button {
   font: inherit;
-  color: var(--text);
+  color: var(--soft);
   background: transparent;
   border: 0;
-  padding: 4px 8px;
+  border-radius: 6px;
+  padding: 6px 12px;
   cursor: pointer;
+  transition: transform 0.1s var(--ease);
 }
 
-.toggle button.on {
+.seg button.on {
   color: var(--bright);
-  box-shadow: inset 0 -1px 0 var(--bright);
+  background: var(--bg);
+  font-weight: 500;
+}
+
+.seg button:active {
+  transform: scale(0.98);
+}
+
+button:focus-visible,
+[role="button"]:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--rail-cool);
+  outline-offset: 2px;
 }
 
 .stage {
@@ -407,4 +452,770 @@ marker path {
   .pulse {
     display: none;
   }
+}
+
+/* ---------- System map: labelled counts ---------- */
+.node-sub {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* ---------- Build trace ---------- */
+.trace {
+  margin-top: 24px;
+  max-width: 1120px;
+}
+
+.trace .empty {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.trace .muted {
+  color: var(--muted);
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.picker-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.picker-label {
+  color: var(--muted);
+}
+
+.picker select {
+  min-width: 260px;
+  max-width: 100%;
+  padding: 7px 32px 7px 12px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--bright);
+  background: var(--raise)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236d7477' stroke-width='1.5'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+  border: 1px solid var(--ring);
+  border-radius: 6px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.quick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font: inherit;
+  color: var(--soft);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.chip.on {
+  color: var(--bright);
+  border-color: var(--bright);
+}
+
+.chip-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.trace-head {
+  padding: 20px 0 18px;
+}
+
+.stage-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--soft);
+}
+
+.trace-head h2 {
+  margin: 6px 0 0;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: var(--bright);
+}
+
+.trace-head .former {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.trace-head .desc {
+  margin: 8px 0 0;
+  max-width: 72ch;
+  font-size: 15px;
+  color: var(--body);
+}
+
+.impact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 16px 0 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0;
+}
+
+.stat dt {
+  color: var(--muted);
+}
+
+.stat dd {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--bright);
+}
+
+.stat.is-cool dd {
+  color: var(--rail-cool);
+}
+
+.stat.is-pass dd {
+  color: var(--rail-pass);
+}
+
+.stat.is-fault dd {
+  color: var(--signal-text);
+}
+
+.span-line {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.vault-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--soft);
+  cursor: pointer;
+}
+
+.vault-toggle input {
+  accent-color: var(--rail-cool);
+}
+
+/* The workflow: four columns, wires underneath. */
+.flow {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 40px;
+  padding: 4px 0 8px;
+}
+
+.flow > .col,
+.jmap > .jcol {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.trace .wires {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.col-label {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  color: var(--bright);
+}
+
+.col-index {
+  margin-right: 4px;
+  font-family: var(--sans);
+  font-weight: 500;
+  font-size: 13px;
+  letter-spacing: 0;
+  color: var(--signal-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.col-note {
+  margin: 4px 0 14px;
+  min-height: 3em;
+  color: var(--muted);
+}
+
+.group-label,
+.lane-label {
+  display: flex;
+  justify-content: space-between;
+  margin: 14px 0 6px;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.col-body > .group-label:first-child,
+.lane:first-child .lane-label,
+.phase:first-of-type .group-label {
+  margin-top: 0;
+}
+
+.lane + .lane {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.card,
+.jitem {
+  position: relative;
+  margin: 0 0 8px;
+  padding: 9px 11px 10px;
+  border-radius: 10px;
+  background: var(--raise);
+  outline: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    opacity 0.18s var(--ease),
+    outline-color 0.18s var(--ease);
+}
+
+.card:hover,
+.jitem:hover {
+  outline-color: var(--ring);
+}
+
+.card.is-dim,
+.jitem.is-dim,
+.jbuild.is-dim {
+  opacity: 0.3;
+}
+
+.card.is-lit,
+.jitem.is-lit,
+.jbuild.is-lit {
+  outline-color: var(--signal);
+}
+
+.card.is-focus {
+  outline: 1px solid var(--signal);
+}
+
+.card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+
+.card-title .led,
+.card-title .jsq {
+  position: relative;
+  top: -1px;
+}
+
+.card-title .name {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--bright);
+  overflow-wrap: anywhere;
+}
+
+.card-title .logline {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  margin: 4px 0 0 15px;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-junction {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0 15px;
+  font-size: 13px;
+  color: var(--rail-cool);
+}
+
+.card.is-junction {
+  box-shadow: inset 2px 0 0 var(--rail-cool);
+}
+
+.card-ship {
+  cursor: default;
+}
+
+.ship-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0 0 15px;
+}
+
+.ship-links a,
+.trace .link {
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.ship-links a:hover,
+.trace .link:hover {
+  text-decoration-color: var(--signal);
+}
+
+.more {
+  margin: 0 0 10px;
+  padding: 4px 0;
+  font: inherit;
+  color: var(--soft);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--bright);
+}
+
+/* LEDs and the junction square. */
+.trace .led {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--led-off);
+  flex: none;
+}
+
+.trace .led-off {
+  background: var(--led-off);
+}
+
+.trace .led-neutral {
+  background: var(--graphic);
+}
+
+.trace .led-active {
+  background: var(--bright);
+}
+
+.trace .led-pass {
+  background: var(--rail-pass);
+}
+
+.trace .led-fault {
+  background: var(--signal);
+}
+
+.jsq {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 1.5px;
+  background: var(--rail-cool);
+  flex: none;
+}
+
+/* StageMeter: four 13x5 bars. */
+.trace .meter {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.trace .meter > span {
+  width: 13px;
+  height: 5px;
+  border-radius: 1.5px;
+  background: var(--led-off);
+}
+
+.trace .meter > span.on {
+  background: var(--bright);
+}
+
+.trace .meter > span.on.half {
+  background: color-mix(in srgb, var(--bright) 58%, transparent);
+}
+
+.trace .meter.is-live > span.on {
+  background: var(--rail-pass);
+}
+
+/* Wires */
+.trace .wire {
+  fill: none;
+  stroke: var(--graphic);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+  transition: opacity 0.18s var(--ease);
+}
+
+.trace .wire-uses,
+.trace .wire-shared {
+  stroke: var(--rail-cool);
+}
+
+.trace .wire-verifies {
+  stroke: var(--rail-pass);
+}
+
+.trace .wire.is-dashed {
+  stroke: var(--graphic-faint);
+  stroke-dasharray: 3 3;
+  opacity: 0.9;
+}
+
+.trace .wire.is-active {
+  stroke: var(--signal);
+  stroke-width: 2.2;
+  opacity: 1;
+}
+
+.trace .wire.is-dim {
+  opacity: 0.08;
+}
+
+.trace .arrow {
+  fill: var(--graphic);
+}
+
+.trace .arrow-uses,
+.trace .arrow-shared {
+  fill: var(--rail-cool);
+}
+
+.trace .arrow-verifies {
+  fill: var(--rail-pass);
+}
+
+.trace .arrow-corrects {
+  fill: var(--graphic-faint);
+}
+
+.trace .arrow-active {
+  fill: var(--signal);
+}
+
+/* Junction map */
+.jmap-wrap,
+.timeline-wrap {
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.jmap-wrap .col-note {
+  max-width: 72ch;
+  min-height: 0;
+}
+
+.jmap {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 96px;
+}
+
+.jcol-builds {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: center;
+}
+
+.jbuild {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 11px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--raise);
+  border: 0;
+  border-radius: 10px;
+  outline: 1px solid transparent;
+  cursor: pointer;
+  transition: opacity 0.18s var(--ease);
+}
+
+.jbuild:hover {
+  outline-color: var(--ring);
+}
+
+.jbuild-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--display);
+  font-weight: 600;
+  color: var(--bright);
+}
+
+/* Timeline */
+.timeline {
+  margin-top: 12px;
+}
+
+.tl-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  min-height: 22px;
+}
+
+.tl-label {
+  color: var(--soft);
+}
+
+.tl-track {
+  position: relative;
+  height: 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tl-dot {
+  position: absolute;
+  top: 8px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--graphic);
+  cursor: pointer;
+  transition: opacity 0.18s var(--ease);
+}
+
+.tl-document {
+  background: var(--rail-cool);
+  border-radius: 1.5px;
+}
+
+.tl-roadmap {
+  background: var(--rail-pass);
+}
+
+.tl-dot.is-lit {
+  background: var(--signal);
+  z-index: 1;
+}
+
+.tl-dot.is-dim {
+  opacity: 0.2;
+}
+
+.tl-axis .tl-track {
+  height: 24px;
+  border: 0;
+}
+
+.tl-tick {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-end {
+  position: absolute;
+  right: 0;
+  top: 4px;
+  display: none;
+}
+
+/* Legend */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lg-wire {
+  display: inline-block;
+  width: 22px;
+  height: 0;
+  border-top: 1.5px solid var(--graphic);
+}
+
+.lg-uses {
+  border-color: var(--rail-cool);
+}
+
+.lg-verifies {
+  border-color: var(--rail-pass);
+}
+
+.lg-corrects {
+  border-top-style: dashed;
+  border-color: var(--graphic-faint);
+}
+
+/* Breakpoints 1024 / 820 / 560 */
+@media (max-width: 1024px) {
+  .flow {
+    gap: 28px;
+  }
+  .jmap {
+    gap: 64px;
+  }
+}
+
+@media (max-width: 820px) {
+  .flow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: 32px;
+  }
+  .flow .wires,
+  .jmap .wires {
+    display: none;
+  }
+  .jmap {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .col-note {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .app {
+    padding: 16px;
+  }
+  .flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .picker select {
+    min-width: 0;
+    width: 100%;
+  }
+  .picker-field {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+  .tl-row {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  .tl-tick {
+    display: none;
+  }
+  .tl-end {
+    display: block;
+  }
+  .tl-start {
+    left: 0;
+    right: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::before,
+  .app *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .trace .led,
+  .jsq,
+  .tl-dot {
+    background: Highlight;
+  }
+  .card.is-lit,
+  .card.is-focus,
+  .jitem.is-lit {
+    outline-color: Highlight;
+  }
+}
+
+.trace .wires {
+  inset: auto;
+  width: auto;
+  height: auto;
+}
+
+.more-lit {
+  color: var(--signal-text);
 }
