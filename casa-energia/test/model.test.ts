@@ -4,6 +4,7 @@ import {
   alertas,
   consumoAnormal,
   diasParado,
+  estadoDivisao,
   kwhPeriodo,
   raio,
   variacao,
@@ -44,7 +45,7 @@ test("raio cresce com a raiz do consumo, dentro dos limites", () => {
   assert.ok(raio(2.5, 10) > 9 && raio(2.5, 10) < 22)
 })
 
-test("dados de exemplo: só os alertas pensados, em qualquer dia da semana", () => {
+test("só os alertas pensados, em qualquer dia da semana", () => {
   for (let d = 0; d < 7; d++) {
     const hoje = new Date(2026, 11, 14 + d, 12)
     const ids = alertas(sampleAppliances(hoje)).map((a) => a.id).sort()
@@ -52,7 +53,36 @@ test("dados de exemplo: só os alertas pensados, em qualquer dia da semana", () 
   }
 })
 
-test("dados de exemplo: a máquina de secar (nova) não está parada", () => {
+test("a máquina de secar (nova) não está parada", () => {
   const secar = sampleAppliances(new Date(2026, 11, 19)).find((a) => a.id === "secar")!
   assert.equal(diasParado(secar.diario) < 4, true)
+  assert.equal(secar.estado, "espera")
+})
+
+function ap(id: string, divisao: string, estado: "ligado" | "espera" | "sem-sinal" | "avariado") {
+  return {
+    id,
+    nome: id,
+    divisao,
+    x: 0,
+    y: 0,
+    potencia: 1,
+    agora: 0,
+    estado,
+    diario: [1],
+  }
+}
+
+test("estado da divisão: avaria ganha à falta de sinal", () => {
+  assert.equal(estadoDivisao([ap("a", "despensa", "avariado"), ap("b", "despensa", "sem-sinal")], "despensa"), "avariado")
+  assert.equal(estadoDivisao([ap("a", "sala", "sem-sinal"), ap("b", "sala", "ligado")], "sala"), "sem-sinal")
+  assert.equal(estadoDivisao([ap("a", "cozinha", "ligado"), ap("b", "cozinha", "espera")], "cozinha"), null)
+  assert.equal(estadoDivisao([ap("a", "sala", "avariado")], "despensa"), null)
+})
+
+test("nos dados da casa, a Despensa já não fica avariada e a Sala continua sem sinal", () => {
+  const lista = sampleAppliances(new Date(2026, 11, 19))
+  assert.equal(estadoDivisao(lista, "despensa"), null)
+  assert.equal(estadoDivisao(lista, "sala"), "sem-sinal")
+  assert.equal(estadoDivisao(lista, "hall"), null)
 })

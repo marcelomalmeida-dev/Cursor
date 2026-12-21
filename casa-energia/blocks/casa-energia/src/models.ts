@@ -35,11 +35,11 @@ export function makeMats(theme: "light" | "dark") {
     darkGrey: std("#3a3c40", 0.5),
     chrome: std("#e2e4e6", 0.2, 0.35),
     counter: std(dark ? "#5b5550" : "#e7e2da", 0.4),
-    cabinet: std(dark ? "#3f3b37" : "#ffffff", 0.55),
+    cabinet: std(dark ? "#3f3b37" : "#f6f4f1", 0.55),
     wood: std(dark ? "#5a4636" : "#b08963", 0.7),
     fabric: std(dark ? "#4a4e57" : "#9aa1ab", 0.95),
     fabricLight: std(dark ? "#6b6f78" : "#e9e6df", 0.95),
-    pillow: std(dark ? "#8a8d93" : "#ffffff", 0.95),
+    pillow: std(dark ? "#8a8d93" : "#f6f4f1", 0.95),
     // Cozinha: móveis antracite, superiores em folha de madeira
     anthracite: std(dark ? "#3a3e43" : "#5d636b", 0.45),
     veneer: std(dark ? "#6b4f37" : "#a97c52", 0.65),

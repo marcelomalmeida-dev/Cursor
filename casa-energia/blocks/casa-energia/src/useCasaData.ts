@@ -2,8 +2,9 @@ import { useCallback, useMemo, useState } from "react"
 import type { Appliance, Estado } from "./model"
 import { FATURA_EXEMPLO_KWH, ROOMS, TARIFA_EXEMPLO, sampleAppliances } from "./sample"
 
-// Ponto único de troca: hoje devolve dados de exemplo; amanhã lê a base
-// Aparelhos e as leituras das tomadas. O resto do bloco não muda.
+// Ponto único de troca: hoje devolve os aparelhos da casa e consumos
+// gerados; amanhã lê a base Equipamentos e as leituras das tomadas.
+// O resto do bloco não muda.
 
 type Overrides = Record<string, Estado>
 
