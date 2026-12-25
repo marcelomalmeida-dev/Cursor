@@ -1,0 +1,176 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  boundsOf,
+  clusterPins,
+  fitView,
+  focusPlaces,
+  project,
+  unproject,
+  type MapPlace,
+} from "../../../shared/placesMap.ts"
+
+type Props = {
+  places: MapPlace[]
+  selectedId: string | null
+  onSelect: (id: string) => void
+}
+
+type View = { zoom: number; lat: number; lon: number }
+
+export function MapView({ places, selectedId, onSelect }: Props) {
+  const frame = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ width: 800, height: 460 })
+  const [view, setView] = useState<View>({ zoom: 5, lat: 54.5, lon: -3.2 })
+  const drag = useRef<{ x: number; y: number; lat: number; lon: number } | null>(null)
+  const pinned = useMemo(
+    () =>
+      places.filter(
+        (place): place is MapPlace & { lat: number; lon: number } =>
+          place.lat !== null && place.lon !== null,
+      ),
+    [places],
+  )
+
+  useEffect(() => {
+    const node = frame.current
+    if (!node) return
+    const update = () => setSize({ width: node.clientWidth, height: node.clientHeight })
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (selectedId) return
+    const bounds = boundsOf(focusPlaces(pinned))
+    if (!bounds || size.width < 40) return
+    setView(fitView(bounds, size.width, size.height))
+  }, [pinned, selectedId, size.width, size.height])
+
+  useEffect(() => {
+    if (!selectedId) return
+    const place = pinned.find((entry) => entry.id === selectedId)
+    if (!place) return
+    setView((current) => ({
+      zoom: Math.max(current.zoom, 12),
+      lat: place.lat,
+      lon: place.lon,
+    }))
+  }, [selectedId, pinned])
+
+  const center = project(view.lat, view.lon, view.zoom)
+  const origin = { x: center.x - size.width / 2, y: center.y - size.height / 2 }
+  const pins = clusterPins(pinned, view.zoom)
+  const tiles = useMemo(() => {
+    const z = Math.round(view.zoom)
+    const scale = 2 ** (view.zoom - z)
+    const tileSize = 256 * scale
+    const minX = Math.floor(origin.x / tileSize)
+    const maxX = Math.floor((origin.x + size.width) / tileSize)
+    const minY = Math.floor(origin.y / tileSize)
+    const maxY = Math.floor((origin.y + size.height) / tileSize)
+    const limit = 2 ** z
+    const list: Array<{ key: string; left: number; top: number; size: number; url: string }> = []
+    for (let x = minX; x <= maxX; x += 1) {
+      for (let y = minY; y <= maxY; y += 1) {
+        if (y < 0 || y >= limit) continue
+        const wrapped = ((x % limit) + limit) % limit
+        list.push({
+          key: `${z}-${x}-${y}`,
+          left: x * tileSize - origin.x,
+          top: y * tileSize - origin.y,
+          size: tileSize,
+          url: `https://tile.openstreetmap.org/${z}/${wrapped}/${y}.png`,
+        })
+      }
+    }
+    return list
+  }, [origin.x, origin.y, size.height, size.width, view.zoom])
+
+  function zoomBy(delta: number) {
+    setView((current) => ({
+      ...current,
+      zoom: Math.min(16, Math.max(3, current.zoom + delta)),
+    }))
+  }
+
+  return (
+    <div
+      ref={frame}
+      className="map"
+      onPointerDown={(event) => {
+        if ((event.target as HTMLElement).closest("button")) return
+        drag.current = { x: event.clientX, y: event.clientY, lat: view.lat, lon: view.lon }
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }}
+      onPointerMove={(event) => {
+        if (!drag.current) return
+        const start = project(drag.current.lat, drag.current.lon, view.zoom)
+        const next = unproject(
+          start.x - (event.clientX - drag.current.x),
+          start.y - (event.clientY - drag.current.y),
+          view.zoom,
+        )
+        setView((current) => ({ ...current, lat: next.lat, lon: next.lon }))
+      }}
+      onPointerUp={() => {
+        drag.current = null
+      }}
+      onWheel={(event) => {
+        event.preventDefault()
+        zoomBy(event.deltaY > 0 ? -0.5 : 0.5)
+      }}
+    >
+      {tiles.map((tile) => (
+        <img
+          key={tile.key}
+          className="tile"
+          alt=""
+          draggable={false}
+          src={tile.url}
+          style={{ left: tile.left, top: tile.top, width: tile.size, height: tile.size }}
+        />
+      ))}
+      {pins.map((pin) => {
+        const left = pin.x - origin.x
+        const top = pin.y - origin.y
+        const only = pin.places.length === 1 ? pin.places[0] : null
+        const selected = pin.places.some((place) => place.id === selectedId)
+        const visited = pin.places.every((place) => place.visited)
+        return (
+          <button
+            key={pin.id}
+            type="button"
+            className={`pin${selected ? " selected" : ""}${visited ? " visited" : ""}${only ? "" : " cluster"}`}
+            style={{ left, top }}
+            aria-label={only ? only.name : `${pin.places.length} locais`}
+            aria-pressed={selected}
+            onClick={() => {
+              if (!only) {
+                setView((current) => ({
+                  zoom: Math.min(16, current.zoom + 2),
+                  lat: pin.places[0]!.lat!,
+                  lon: pin.places[0]!.lon!,
+                }))
+                return
+              }
+              onSelect(only.id)
+            }}
+          >
+            {only ? <span className="pin-dot" /> : pin.places.length}
+          </button>
+        )
+      })}
+      <div className="map-zoom">
+        <button type="button" onClick={() => zoomBy(1)} aria-label="Aproximar">
+          +
+        </button>
+        <button type="button" onClick={() => zoomBy(-1)} aria-label="Afastar">
+          −
+        </button>
+      </div>
+      <p className="map-credit">© OpenStreetMap</p>
+    </div>
+  )
+}

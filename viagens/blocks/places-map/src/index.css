@@ -1,0 +1,211 @@
+@import "../../../shared/brand.css";
+
+.now {
+  margin-bottom: 16px;
+}
+
+.map {
+  position: relative;
+  height: 460px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--raise);
+  touch-action: none;
+  cursor: grab;
+}
+
+.map:active {
+  cursor: grabbing;
+}
+
+.tile {
+  position: absolute;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+  filter: grayscale(1) contrast(0.92);
+}
+
+.app[data-theme="dark"] .tile {
+  filter: grayscale(1) invert(1) contrast(0.88);
+}
+
+.pin {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.pin-dot {
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 15px;
+  border-radius: 50%;
+  background: var(--bright);
+  outline: 2px solid var(--bg);
+}
+
+.pin.visited .pin-dot {
+  background: var(--rail-pass);
+}
+
+.pin.selected .pin-dot {
+  width: 18px;
+  height: 18px;
+  margin: 13px;
+  outline: 3px solid var(--bg);
+  border: 2px solid var(--bright);
+}
+
+.pin.cluster {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bright);
+  color: var(--bg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pin.cluster.visited {
+  background: var(--rail-pass);
+  color: var(--bg);
+}
+
+.map-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.map-zoom button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--bright);
+  font: inherit;
+  font-size: 21px;
+  cursor: pointer;
+}
+
+.map-credit {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.preview {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.preview img,
+.preview-empty {
+  width: 220px;
+  height: 148px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--raise);
+}
+
+.preview-empty,
+.shot-empty {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.preview h2 {
+  margin: 0;
+  font-family: Archivo, "Segoe UI", sans-serif;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--bright);
+}
+
+.rail {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.shot {
+  flex: 0 0 148px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.shot img,
+.shot-empty {
+  display: block;
+  width: 148px;
+  height: 100px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--raise);
+}
+
+.shot span {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.shot.selected span {
+  font-weight: 600;
+  color: var(--bright);
+}
+
+.shot:focus-visible,
+.pin:focus-visible,
+.map-zoom button:focus-visible {
+  outline: 2px solid var(--bright);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .map {
+    height: 360px;
+  }
+
+  .preview {
+    grid-template-columns: 1fr;
+  }
+
+  .preview img,
+  .preview-empty {
+    width: 100%;
+  }
+}
