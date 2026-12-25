@@ -164,6 +164,22 @@ export function Transports({
   )
 }
 
+/** The place behind the chosen pin. A photo that does not load leaves no gap. */
+export function Picked({ place, when, actions }: { place: MapPlace; when: string | null; actions: Actions }) {
+  const [broken, setBroken] = useState<string | null>(null)
+  return (
+    <div className="picked" role="status">
+      {place.image && place.image !== broken ? (
+        <img src={place.image} alt="" onError={() => setBroken(place.image)} />
+      ) : null}
+      <button type="button" className="link" onClick={() => actions.open("place", place.id)}>
+        {place.name}
+      </button>
+      <p className="row-meta">{[when, place.address].filter(Boolean).join(" · ")}</p>
+    </div>
+  )
+}
+
 export function TripMap({
   trip,
   places,
@@ -189,7 +205,7 @@ export function TripMap({
         lat: place.lat,
         lon: place.lon,
         address: place.address,
-        image: null,
+        image: place.image,
       })),
     [places, trip.title],
   )
@@ -210,14 +226,7 @@ export function TripMap({
         maxFitZoom={14}
       />
       {selected ? (
-        <div className="picked" role="status">
-          <button type="button" className="link" onClick={() => actions.open("place", selected.id)}>
-            {selected.name}
-          </button>
-          <p className="row-meta">
-            {[selected.date ? formatDayPt(selected.date) : "Por agendar", selected.address].filter(Boolean).join(" · ")}
-          </p>
-        </div>
+        <Picked place={selected} when={selected.date ? formatDayPt(selected.date) : "Por agendar"} actions={actions} />
       ) : (
         <p className="quiet">
           {pinned.length

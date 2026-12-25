@@ -26,15 +26,32 @@ export type PlaceDraft = {
   confirmed: boolean
 }
 
-export type Draft =
+export type TripDraft = {
+  name: string
+  start: string
+  end: string
+  people: string
+}
+
+export type WishDraft = TripDraft & {
+  flights: string
+  stay: string
+  notes: string
+}
+
+/** The forms that add a row to the open trip. */
+export type RowDraft =
   | { kind: "transport"; draft: TransportDraft }
   | { kind: "stay"; draft: StayDraft }
   | { kind: "place"; draft: PlaceDraft }
+
+export type Draft = RowDraft | { kind: "trip"; draft: TripDraft } | { kind: "wish"; draft: WishDraft }
 
 export type DateWrite = { start: string; end: string | null; timeZone?: string }
 
 export type PropertyWrite =
   | { type: "title"; title: Array<{ type: "text"; text: { content: string } }> }
+  | { type: "rich_text"; richText: Array<{ type: "text"; text: { content: string } }> }
   | { type: "select"; select: { name: string } }
   | { type: "number"; number: number }
   | { type: "date"; date: DateWrite }
@@ -131,6 +148,41 @@ export function placeProps(draft: PlaceDraft, tripId: string, timeZone: string):
   )
 }
 
+export function tripProps(draft: TripDraft, timeZone: string): PropertyWrites {
+  return withOptional(
+    { destino: title(draft.name.trim()) },
+    {
+      date: ["data", dateValue(draft.start, "", draft.end, "", timeZone)],
+      numbers: [["pessoas", draft.people]],
+    },
+  )
+}
+
+export function wishProps(draft: WishDraft, timeZone: string): PropertyWrites {
+  const props = withOptional(
+    { destino: title(draft.name.trim()), estado: { type: "select", select: { name: "Ideia" } } },
+    {
+      date: ["data", dateValue(draft.start, "", draft.end, "", timeZone)],
+      numbers: [
+        ["pessoas", draft.people],
+        ["voos", draft.flights],
+        ["estadia", draft.stay],
+      ],
+    },
+  )
+  const notes = draft.notes.trim()
+  if (notes) props.notas = { type: "rich_text", richText: [{ type: "text", text: { content: notes } }] }
+  return props
+}
+
+function tripDraftError(draft: TripDraft): string | null {
+  if (!draft.name.trim()) return "Falta o nome do destino."
+  if (draft.end && !draft.start) return "Falta o primeiro dia."
+  if (draft.end && draft.end < draft.start) return "O último dia tem de ser depois do primeiro."
+  if (draft.people && !/^[1-9]\d?$/.test(draft.people.trim())) return "Escreve o número de pessoas, por exemplo 2."
+  return null
+}
+
 const BAD_AMOUNT = "Escreve o valor só com números, por exemplo 125,50."
 
 /** One sentence on what to fix, or null when the draft can be saved. */
@@ -154,6 +206,15 @@ export function draftError(entry: Draft): string | null {
     if (checkOut <= checkIn) return "O check-out tem de ser depois do check-in."
     if ([price, paid].some((text) => parseAmount(text) === "invalid")) return BAD_AMOUNT
     return null
+  }
+  if (entry.kind === "trip") {
+    if (entry.draft.name.trim() && !entry.draft.start) return "Faltam as datas da viagem."
+    return tripDraftError(entry.draft)
+  }
+  if (entry.kind === "wish") {
+    const { flights, stay } = entry.draft
+    if ([flights, stay].some((text) => parseAmount(text) === "invalid")) return BAD_AMOUNT
+    return tripDraftError(entry.draft)
   }
   if (!entry.draft.name.trim()) return "Falta o nome do local."
   if (entry.draft.time && !entry.draft.day) return "Escolhe o dia para poder ter hora."

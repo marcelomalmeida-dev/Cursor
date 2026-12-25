@@ -3,18 +3,22 @@ import ReactDOM from "react-dom/client"
 import { movePlaceDate } from "../../../shared/itinerary.ts"
 import { App } from "./App.tsx"
 import { addDraft } from "./local.ts"
-import type { Actions, NextTripData, TripPlace } from "./model.ts"
-import { ALL_PLACES, ready, sampleChosen, sampleData, SCENARIOS, type ScenarioId } from "./sample.ts"
+import type { Actions, NextTripData, TripPlace, View } from "./model.ts"
+import { ready, sampleChosen, sampleData, SCENARIOS, type ScenarioId } from "./sample.ts"
 import "./index.css"
 
 const query = new URLSearchParams(location.search)
 const first = SCENARIOS.find((entry) => entry.id === query.get("trip"))?.id ?? "vazia"
+
+const viewOf = (scenario: ScenarioId): View =>
+  scenario === "wishlist" ? "wishlist" : scenario === "passadas" ? "past" : "trip"
 
 function Preview() {
   const [scenario, setScenario] = useState<ScenarioId>(first)
   const [theme, setTheme] = useState<"light" | "dark">(query.get("theme") === "dark" ? "dark" : "light")
   const [data, setData] = useState<NextTripData>(() => sampleData(first))
   const [chosenId, setChosenId] = useState<string | null>(() => sampleChosen(first))
+  const [view, setView] = useState<View>(() => viewOf(first))
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null)
   const next = useRef(0)
 
@@ -53,7 +57,51 @@ function Preview() {
       return { ok: true }
     },
     open: (kind, id) => setNotice({ text: `No Notion abria: ${kind} ${id}`, bad: false }),
-    loadAllPlaces: () => setData((prev) => ({ ...prev, allPlaces: ready(ALL_PLACES) })),
+    plan: async (draft, source) => {
+      if (query.has("fail")) return { ok: false, message: "Erro de exemplo ao gravar." }
+      const id = source.tripId ?? `new-${next.current++}`
+      const trip = {
+        id,
+        title: draft.name,
+        start: draft.start,
+        end: draft.end || null,
+        people: Number(draft.people) || null,
+        lat: null,
+        lon: null,
+      }
+      setData((prev) => ({
+        ...prev,
+        trips: ready([...prev.trips.rows.filter((row) => row.id !== id), trip]),
+        wishes: ready(prev.wishes.rows.map((row) => (row.id === source.wishId ? { ...row, tripIds: [id] } : row))),
+      }))
+      setChosenId(id)
+      setView("trip")
+      setNotice({ text: "Viagem marcada.", bad: false })
+      return { ok: true }
+    },
+    addWish: async (draft) => {
+      const amount = (text: string) => Number(text.replace(",", ".")) || null
+      const row = {
+        id: `new-${next.current++}`,
+        name: draft.name,
+        status: "Ideia",
+        start: draft.start || null,
+        end: draft.end || null,
+        flights: amount(draft.flights),
+        stay: amount(draft.stay),
+        people: amount(draft.people),
+        board: null,
+        notes: draft.notes || null,
+        tripIds: [],
+      }
+      setData((prev) => ({ ...prev, wishes: ready([...prev.wishes.rows, row]) }))
+      return { ok: true }
+    },
+    setWishStatus: (id, status) =>
+      setData((prev) => ({
+        ...prev,
+        wishes: ready(prev.wishes.rows.map((row) => (row.id === id ? { ...row, status } : row))),
+      })),
   }
 
   return (
@@ -70,6 +118,7 @@ function Preview() {
                   setScenario(entry.id)
                   setData(sampleData(entry.id))
                   setChosenId(sampleChosen(entry.id))
+                  setView(viewOf(entry.id))
                 }}
               >
                 {entry.label}
@@ -85,6 +134,8 @@ function Preview() {
         key={scenario}
         theme={theme}
         data={data}
+        view={view}
+        onView={setView}
         chosenId={chosenId}
         onChoose={setChosenId}
         actions={actions}

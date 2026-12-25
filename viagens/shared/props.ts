@@ -81,6 +81,11 @@ export function coordsOf(
   }
 }
 
+export function richTextOf(data: NotionPageData, key: string): string | null {
+  const value = prop(data, key)
+  return value?.type === "rich_text" && !value.restricted ? text(value.richText) || null : null
+}
+
 export function imageOf(data: NotionPageData, key: string): string | null {
   const value = prop(data, key)
   if (value?.type !== "files" || value.restricted) return null

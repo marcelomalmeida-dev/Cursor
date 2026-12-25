@@ -5,8 +5,10 @@ import {
   type PlaceDraft,
   type StayDraft,
   type TransportDraft,
+  type TripDraft,
+  type WishDraft,
 } from "../../../shared/tripDrafts.ts"
-import type { Actions } from "./model.ts"
+import type { Actions, WriteResult } from "./model.ts"
 
 const TRANSPORT_KINDS = [
   { value: "Voos", label: "Voo" },
@@ -17,7 +19,7 @@ const TRANSPORT_KINDS = [
 type ShellProps = {
   label: string
   entry: Draft
-  create: Actions["create"]
+  save: () => Promise<WriteResult>
   onClose: () => void
   children: ReactNode
 }
@@ -28,7 +30,7 @@ function focusSomewhere() {
   document.getElementById("missing-title")?.focus()
 }
 
-function FormShell({ label, entry, create, onClose, children }: ShellProps) {
+function FormShell({ label, entry, save, onClose, children }: ShellProps) {
   const form = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -38,13 +40,13 @@ function FormShell({ label, entry, create, onClose, children }: ShellProps) {
   }, [])
 
   // Notion runs blocks in a sandbox that blocks native form submission, so nothing here may rely on it.
-  async function save() {
+  async function submit() {
     if (saving) return
     const problem = draftError(entry)
     setError(problem)
     if (problem) return
     setSaving(true)
-    const result = await create(entry)
+    const result = await save()
     setSaving(false)
     if (result.ok) {
       onClose()
@@ -66,7 +68,7 @@ function FormShell({ label, entry, create, onClose, children }: ShellProps) {
         const target = event.target
         if (event.key === "Enter" && target instanceof HTMLInputElement && target.type !== "checkbox") {
           event.preventDefault()
-          void save()
+          void submit()
         }
       }}
     >
@@ -77,7 +79,7 @@ function FormShell({ label, entry, create, onClose, children }: ShellProps) {
         </p>
       ) : null}
       <div className="form-actions">
-        <button type="button" className="button primary" disabled={saving} onClick={() => void save()}>
+        <button type="button" className="button primary" disabled={saving} onClick={() => void submit()}>
           {saving ? "A guardar…" : "Guardar"}
         </button>
         <button type="button" className="button" onClick={onClose}>
@@ -98,7 +100,7 @@ function Field({
   placeholder,
 }: {
   label: string
-  type?: "text" | "date" | "time" | "amount"
+  type?: "text" | "date" | "time" | "amount" | "count"
   value: string
   onChange: (value: string) => void
   wide?: boolean
@@ -111,8 +113,8 @@ function Field({
       <label htmlFor={id}>{label}</label>
       <input
         id={id}
-        type={type === "amount" ? "text" : type}
-        inputMode={type === "amount" ? "decimal" : undefined}
+        type={type === "amount" || type === "count" ? "text" : type}
+        inputMode={type === "amount" ? "decimal" : type === "count" ? "numeric" : undefined}
         value={value}
         min={min}
         placeholder={placeholder}
@@ -151,7 +153,7 @@ export function TransportForm({
     <FormShell
       label="Adicionar transporte"
       entry={{ kind: "transport", draft }}
-      create={create}
+      save={() => create({ kind: "transport", draft })}
       onClose={onClose}
     >
       <div className="field">
@@ -222,7 +224,12 @@ export function StayForm({
   })
   const set = (patch: Partial<StayDraft>) => setDraft((prev) => ({ ...prev, ...patch }))
   return (
-    <FormShell label="Adicionar estadia" entry={{ kind: "stay", draft }} create={create} onClose={onClose}>
+    <FormShell
+      label="Adicionar estadia"
+      entry={{ kind: "stay", draft }}
+      save={() => create({ kind: "stay", draft })}
+      onClose={onClose}
+    >
       <Field label="Nome" wide value={draft.name} onChange={(name) => set({ name })} />
       <Field label="Check-in" type="date" value={draft.checkIn} onChange={(checkIn) => set({ checkIn })} />
       <Field
@@ -250,7 +257,12 @@ export function PlaceForm({
   const [draft, setDraft] = useState<PlaceDraft>({ name: "", day, time: "", confirmed: false })
   const set = (patch: Partial<PlaceDraft>) => setDraft((prev) => ({ ...prev, ...patch }))
   return (
-    <FormShell label="Adicionar local" entry={{ kind: "place", draft }} create={create} onClose={onClose}>
+    <FormShell
+      label="Adicionar local"
+      entry={{ kind: "place", draft }}
+      save={() => create({ kind: "place", draft })}
+      onClose={onClose}
+    >
       <Field label="Nome" wide value={draft.name} onChange={(name) => set({ name })} />
       <Field label="Dia" type="date" value={draft.day} onChange={(value) => set({ day: value })} />
       <Field label="Hora" type="time" value={draft.time} onChange={(time) => set({ time })} />
@@ -262,6 +274,69 @@ export function PlaceForm({
         />
         Já está confirmado
       </label>
+    </FormShell>
+  )
+}
+
+/** Gives a trip its dates. With no start it is a new trip; otherwise it completes a wish or an undated one. */
+export function PlanForm({
+  start,
+  plan,
+  onClose,
+}: {
+  start?: Partial<TripDraft>
+  plan: (draft: TripDraft) => Promise<WriteResult>
+  onClose: () => void
+}) {
+  const [draft, setDraft] = useState<TripDraft>({ name: "", start: "", end: "", people: "", ...start })
+  const set = (patch: Partial<TripDraft>) => setDraft((prev) => ({ ...prev, ...patch }))
+  return (
+    <FormShell
+      label="Marcar viagem"
+      entry={{ kind: "trip", draft }}
+      save={() => plan(draft)}
+      onClose={onClose}
+    >
+      <Field label="Destino" wide value={draft.name} onChange={(name) => set({ name })} />
+      <Field label="Primeiro dia" type="date" value={draft.start} onChange={(value) => set({ start: value })} />
+      <Field
+        label="Último dia"
+        type="date"
+        value={draft.end}
+        min={draft.start}
+        onChange={(value) => set({ end: value })}
+      />
+      <Field label="Pessoas" type="count" value={draft.people} onChange={(people) => set({ people })} />
+    </FormShell>
+  )
+}
+
+export function WishForm({ addWish, onClose }: { addWish: Actions["addWish"]; onClose: () => void }) {
+  const [draft, setDraft] = useState<WishDraft>({
+    name: "",
+    start: "",
+    end: "",
+    people: "",
+    flights: "",
+    stay: "",
+    notes: "",
+  })
+  const set = (patch: Partial<WishDraft>) => setDraft((prev) => ({ ...prev, ...patch }))
+  return (
+    <FormShell label="Adicionar ideia" entry={{ kind: "wish", draft }} save={() => addWish(draft)} onClose={onClose}>
+      <Field label="Destino" wide value={draft.name} onChange={(name) => set({ name })} />
+      <Field label="Primeiro dia" type="date" value={draft.start} onChange={(value) => set({ start: value })} />
+      <Field
+        label="Último dia"
+        type="date"
+        value={draft.end}
+        min={draft.start}
+        onChange={(value) => set({ end: value })}
+      />
+      <Field label="Voos (€)" type="amount" value={draft.flights} onChange={(flights) => set({ flights })} />
+      <Field label="Estadia (€)" type="amount" value={draft.stay} onChange={(stay) => set({ stay })} />
+      <Field label="Pessoas no preço" type="count" value={draft.people} onChange={(people) => set({ people })} />
+      <Field label="Notas" value={draft.notes} placeholder="Opcional" onChange={(notes) => set({ notes })} />
     </FormShell>
   )
 }

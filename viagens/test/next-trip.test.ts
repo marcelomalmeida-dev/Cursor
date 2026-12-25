@@ -3,15 +3,14 @@ import { describe, it } from "node:test"
 import type { StayRow } from "../shared/stay.ts"
 import {
   costSummary,
-  ideaList,
   leadOf,
+  NEXT,
   pickTrip,
   splitTrips,
   tripGaps,
   undatedTransports,
   type TransportRow,
   type Trip,
-  type Wish,
 } from "../shared/nextTrip.ts"
 
 const TODAY = "2026-12-25"
@@ -57,20 +56,6 @@ function transport(over: Partial<TransportRow> = {}): TransportRow {
   }
 }
 
-function wish(over: Partial<Wish> = {}): Wish {
-  return {
-    id: "w1",
-    name: "Porto",
-    status: "Ideia",
-    start: null,
-    end: null,
-    flights: null,
-    stay: null,
-    tripIds: [],
-    ...over,
-  }
-}
-
 describe("splitTrips", () => {
   it("orders upcoming by date, past from newest, and keeps undated apart", () => {
     const split = splitTrips(
@@ -102,6 +87,10 @@ describe("pickTrip", () => {
   it("opens on the next trip", () => assert.equal(pickTrip(split, null, null)?.id, "aa"))
   it("opens on the trip whose page holds the block, even a past one", () => {
     assert.equal(pickTrip(split, "C-C", null)?.id, "cc")
+  })
+  it("asking for the next trip wins over the page", () => {
+    assert.equal(pickTrip(split, "cc", NEXT)?.id, "aa")
+    assert.equal(pickTrip({ ...split, upcoming: [] }, "cc", NEXT), null)
   })
   it("a click wins over the page", () => assert.equal(pickTrip(split, "cc", "bb")?.id, "bb"))
   it("falls back when the page is not a trip", () => {
@@ -227,35 +216,5 @@ describe("costSummary", () => {
       costSummary({ stays: [stay({ price: 0.3, paid: 0.1 })], transports: [], places: [], people: 1 }).left,
       0.2,
     )
-  })
-})
-
-describe("ideaList", () => {
-  it("shows a name once, keeping what the wishlist knows", () => {
-    const ideas = ideaList(
-      [trip({ id: "n", title: "Nápoles", start: null, end: null }), trip({ id: "c", title: "Copenhaga", start: null, end: null })],
-      [wish({ id: "w", name: "napoles ", flights: 80, start: "2027-10-01", end: "2027-10-04" })],
-      [],
-    )
-    assert.deepEqual(ideas.map((idea) => idea.name), ["Copenhaga", "Nápoles"])
-    assert.equal(ideas[1]?.flights, 80)
-    assert.equal(ideas[1]?.start, "2027-10-01")
-    assert.equal(ideas[1]?.id, "n")
-  })
-  it("merges a wish linked to an undated trip whatever its name", () => {
-    const ideas = ideaList(
-      [trip({ id: "n", title: "Itália", start: null })],
-      [wish({ name: "Roma", tripIds: ["n"], flights: 60 })],
-      [],
-    )
-    assert.deepEqual(ideas.map((idea) => [idea.name, idea.flights]), [["Itália", 60]])
-  })
-  it("drops discarded wishes and those already planned", () => {
-    const ideas = ideaList(
-      [],
-      [wish({ status: "Descartado" }), wish({ id: "w2", name: "Madrid", tripIds: ["a1"] }), wish({ id: "w3", name: "Oslo" })],
-      [trip()],
-    )
-    assert.deepEqual(ideas.map((idea) => idea.name), ["Oslo"])
   })
 })

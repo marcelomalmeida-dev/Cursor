@@ -8,7 +8,7 @@ import type { Actions } from "./model.ts"
 import { plural } from "./text.ts"
 
 /** `known` is false when a source did not arrive, so an empty day proves nothing. */
-type Shared = { tripDays: string[]; known: boolean; today: string; actions: Actions }
+type Shared = { tripDays: string[]; known: boolean; today: string; areas: ReadonlyMap<string, string>; actions: Actions }
 
 export function Days({
   title,
@@ -139,6 +139,7 @@ export function PlaceLine({
   time,
   tripDays,
   today,
+  areas,
   actions,
 }: Omit<Shared, "known"> & { place: PlaceCard; time: string | null }) {
   const [moving, setMoving] = useState(false)
@@ -154,6 +155,7 @@ export function PlaceLine({
   const meta = [
     state,
     place.category,
+    ...place.areaIds.map((id) => areas.get(id)),
     place.cost ? formatEuro(place.cost) : null,
     outside ? `Fora das datas: ${formatDayPt(day)}` : null,
   ]

@@ -20,12 +20,14 @@ window.addEventListener(
 function Live() {
   const theme = useTheme()
   const contrast = useContrastMode()
-  const { data, chosenId, choose, actions, notice } = useNextTrip()
+  const { data, view, setView, chosenId, choose, actions, notice } = useNextTrip()
   return (
     <App
       theme={theme === "dark" ? "dark" : "light"}
       contrast={contrast}
       data={data}
+      view={view}
+      onView={setView}
       chosenId={chosenId}
       onChoose={choose}
       actions={actions}

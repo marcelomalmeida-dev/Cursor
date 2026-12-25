@@ -1,7 +1,7 @@
 import { timeLabel, ymd } from "../../../shared/dates.ts"
 import type { TransportRow } from "../../../shared/nextTrip.ts"
 import type { StayRow } from "../../../shared/stay.ts"
-import { dateValue, parseAmount, transportName, type Draft } from "../../../shared/tripDrafts.ts"
+import { dateValue, parseAmount, transportName, type RowDraft } from "../../../shared/tripDrafts.ts"
 import type { TripPlace, TripRows } from "./model.ts"
 
 function amount(text: string): number | null {
@@ -10,7 +10,7 @@ function amount(text: string): number | null {
 }
 
 /** The row a saved form will become, so the page shows it before Notion answers back. */
-export function addDraft(rows: TripRows, id: string, entry: Draft, timeZone: string): TripRows {
+export function addDraft(rows: TripRows, id: string, entry: RowDraft, timeZone: string): TripRows {
   if (entry.kind === "transport") {
     const { draft } = entry
     const date = dateValue(draft.day, draft.time, draft.backDay, draft.backTime, timeZone)
@@ -55,6 +55,7 @@ export function addDraft(rows: TripRows, id: string, entry: Draft, timeZone: str
     lat: null,
     lon: null,
     address: null,
+    image: null,
   }
   return { ...rows, places: withRow(rows.places, row) }
 }
@@ -68,7 +69,7 @@ function withRow<Row extends { id: string }, Source extends { rows: Row[]; total
   return { ...source, rows: [...source.rows, row] }
 }
 
-export type Created = { id: string; tripId: string; entry: Draft }
+export type Created = { id: string; tripId: string; entry: RowDraft }
 
 /** Forgets the rows the live query has delivered. From then on only Notion decides if they exist. */
 export function stillWaiting(created: Created[], rows: TripRows): Created[] {
@@ -101,4 +102,41 @@ export function isLanded(row: TripPlace, patch: PlacePatch): boolean {
   if (patch.visited !== undefined && row.visited !== patch.visited) return false
   if (patch.dateStart !== undefined && !sameMoment(row.dateStart, patch.dateStart)) return false
   return true
+}
+
+/**
+ * What was written here and the live query has not said yet, by row id.
+ * `row` is set only for a row made here; without it, a row that is gone stays gone.
+ */
+export type Pending<Row> = ReadonlyMap<string, { patch: Partial<Row>; row: Row | null }>
+
+export function hold<Row>(pending: Pending<Row>, id: string, patch: Partial<Row>, row?: Row): Pending<Row> {
+  const before = pending.get(id)
+  return new Map(pending).set(id, { patch: { ...before?.patch, ...patch }, row: row ?? before?.row ?? null })
+}
+
+export function release<Row>(pending: Pending<Row>, id: string): Pending<Row> {
+  if (!pending.has(id)) return pending
+  const next = new Map(pending)
+  next.delete(id)
+  return next
+}
+
+export function withPending<Row extends { id: string }>(rows: Row[], pending: Pending<Row>): Row[] {
+  if (!pending.size) return rows
+  const ids = new Set(rows.map((row) => row.id))
+  return [
+    ...rows.map((row) => ({ ...row, ...pending.get(row.id)?.patch })),
+    ...[...pending]
+      .filter(([id, entry]) => entry.row && !ids.has(id))
+      .map(([, entry]) => ({ ...entry.row!, ...entry.patch })),
+  ]
+}
+
+export function stillPending<Row extends { id: string }>(rows: Row[], pending: Pending<Row>): Pending<Row> {
+  const landed = rows.filter((row) => {
+    const patch = pending.get(row.id)?.patch
+    return patch && Object.entries(patch).every(([key, value]) => String(row[key as keyof Row]) === String(value))
+  })
+  return landed.reduce((next, row) => release(next, row.id), pending)
 }

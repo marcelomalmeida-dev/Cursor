@@ -115,3 +115,15 @@ export function todayYmd(now = new Date()): string {
   const day = String(now.getDate()).padStart(2, "0")
   return `${year}-${month}-${day}`
 }
+
+/**
+ * Notion shows a time in the reader's zone. A value that carries a zone or offset becomes that
+ * same wall clock, so the rest of the code can read the digits as they are.
+ */
+export function localClock(value: string | null, timeZone: string): string | null {
+  if (!value || !/T.*(Z|[+-]\d{2}:?\d{2})$/.test(value)) return value
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  // Swedish writes dates as 2027-04-22 10:30:00.
+  return date.toLocaleString("sv-SE", { timeZone }).replace(" ", "T")
+}

@@ -31,6 +31,9 @@ export type Wish = {
   end: string | null
   flights: number | null
   stay: number | null
+  people: number | null
+  board: string | null
+  notes: string | null
   tripIds: string[]
 }
 
@@ -60,12 +63,16 @@ export function splitTrips(trips: Trip[], today: string): TripSplit {
   }
 }
 
+/** The choice that asks for the next trip, even inside the page of another one. */
+export const NEXT = "next"
+
 /** A click wins, then the page that holds the block, then the next trip. */
 export function pickTrip(
   split: TripSplit,
   containingId: string | null,
   chosenId: string | null,
 ): Trip | null {
+  if (chosenId === NEXT) return split.upcoming[0] ?? null
   const all = [...split.upcoming, ...split.past, ...split.undated]
   const find = (id: string | null) =>
     id ? all.find((trip) => normId(trip.id) === normId(id)) : undefined
@@ -182,66 +189,4 @@ export function costSummary(args: {
     perPerson: args.people && args.people > 0 ? cents(total / args.people) : null,
     parts: { transport, stay, places },
   }
-}
-
-export type Idea = {
-  id: string
-  source: "trip" | "wish"
-  name: string
-  start: string | null
-  end: string | null
-  flights: number | null
-  stay: number | null
-}
-
-function nameKey(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-}
-
-/** Trips without dates plus open wishes. `planned` are the trips that have dates. */
-export function ideaList(undated: Trip[], wishes: Wish[], planned: Trip[]): Idea[] {
-  const ideas: Idea[] = undated.map((trip) => ({
-    id: trip.id,
-    source: "trip",
-    name: trip.title,
-    start: null,
-    end: null,
-    flights: null,
-    stay: null,
-  }))
-  const plannedIds = new Set(planned.map((trip) => normId(trip.id)))
-  for (const wish of wishes) {
-    if (wish.status === "Descartado") continue
-    const linked = wish.tripIds.map(normId)
-    if (linked.some((id) => plannedIds.has(id))) continue
-    const same = ideas.find(
-      (idea) =>
-        (idea.source === "trip" && linked.includes(normId(idea.id))) ||
-        nameKey(idea.name) === nameKey(wish.name),
-    )
-    if (same) {
-      if (!same.start) {
-        same.start = wish.start
-        same.end = wish.end
-      }
-      same.flights ??= wish.flights
-      same.stay ??= wish.stay
-    } else {
-      ideas.push({
-        id: wish.id,
-        source: "wish",
-        name: wish.name,
-        start: wish.start,
-        end: wish.end,
-        flights: wish.flights,
-        stay: wish.stay,
-      })
-    }
-  }
-  return ideas.sort((a, b) => a.name.localeCompare(b.name, "pt"))
 }

@@ -1,0 +1,44 @@
+import assert from "node:assert/strict"
+import { describe, it } from "node:test"
+import type { Trip } from "../shared/nextTrip.ts"
+import { travelLog } from "../shared/travelLog.ts"
+
+function trip(id: string, start: string, end: string | null = null): Trip {
+  return { id, title: id, start, end, people: null, lat: null, lon: null }
+}
+
+const past = [trip("b", "2026-05-01", "2026-05-04"), trip("a", "2026-02-01"), trip("c", "2025-12-30", "2026-01-02")]
+
+describe("travelLog", () => {
+  it("groups past trips by the year they started, newest first", () => {
+    const log = travelLog({ past, costs: [], places: [] })
+    assert.deepEqual(log.map((year) => [year.year, year.trips.map((row) => row.trip.id)]), [
+      ["2026", ["b", "a"]],
+      ["2025", ["c"]],
+    ])
+  })
+
+  it("adds what was recorded per trip and per year", () => {
+    const [year] = travelLog({
+      past,
+      costs: [
+        { tripIds: ["B"], amount: 100.1 },
+        { tripIds: ["b"], amount: 50.2 },
+        { tripIds: ["a"], amount: null },
+        { tripIds: ["elsewhere"], amount: 999 },
+      ],
+      places: [
+        { tripIds: ["b"], visited: true, cost: 10 },
+        { tripIds: ["b"], visited: false, cost: null },
+      ],
+    })
+    assert.equal(year?.spent, 160.3)
+    assert.deepEqual(year?.trips.map((row) => [row.spent, row.places, row.visited]), [[160.3, 2, 1], [null, 0, 0]])
+  })
+
+  it("says nothing about cost when nothing was recorded, and nothing about days without an end", () => {
+    const log = travelLog({ past, costs: [], places: [] })
+    assert.equal(log[0]?.spent, null)
+    assert.deepEqual(log[0]?.trips.map((row) => row.days), [4, null])
+  })
+})

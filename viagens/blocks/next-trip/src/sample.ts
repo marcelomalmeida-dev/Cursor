@@ -1,8 +1,7 @@
 import { emptySource, type SourceState } from "../../../shared/signal.ts"
 import type { TransportRow, Trip, Wish } from "../../../shared/nextTrip.ts"
-import type { MapPlace } from "../../../shared/placesMap.ts"
 import type { StayRow } from "../../../shared/stay.ts"
-import type { NextTripData, TripPlace, TripRows } from "./model.ts"
+import type { LinkedPlace, NextTripData, PastData, TripPlace, TripRows } from "./model.ts"
 
 /** Everything here is invented. The repo is public: no real bookings, prices or addresses. */
 
@@ -15,6 +14,8 @@ export const SCENARIOS = [
   { id: "passada", label: "Passada", today: "2027-06-01" },
   { id: "semdatas", label: "Sem datas", today: "2026-12-25" },
   { id: "sinal", label: "Sem sinal", today: "2026-12-25" },
+  { id: "wishlist", label: "Wishlist", today: "2026-12-25" },
+  { id: "passadas", label: "Passadas", today: "2026-12-25" },
   { id: "nenhuma", label: "Nenhuma marcada", today: "2028-01-01" },
 ] as const
 
@@ -31,16 +32,22 @@ export const TRIPS: Trip[] = [
   { id: FAR, title: "Lucerna", start: "2027-02-09", end: "2027-02-12", people: null, lat: 47.0502, lon: 8.3093 },
   { id: BUSY, title: "Bordéus e Baiona", start: "2027-05-06", end: "2027-05-12", people: 3, lat: 44.0, lon: -1.0 },
   { id: "sample-porto", title: "Porto", start: "2026-06-10", end: "2026-06-12", people: 2, lat: 41.15, lon: -8.61 },
+  { id: "sample-berlim", title: "Berlim", start: "2026-03-03", end: null, people: null, lat: 52.52, lon: 13.4 },
   { id: "sample-sevilha", title: "Sevilha", start: "2025-05-01", end: "2025-05-04", people: 2, lat: 37.39, lon: -5.99 },
   { id: "sample-copenhaga", title: "Copenhaga", start: null, end: null, people: null, lat: null, lon: null },
   { id: "sample-napoles", title: "Nápoles", start: null, end: null, people: null, lat: null, lon: null },
 ]
 
+function wish(id: string, name: string, status: string, more: Partial<Wish> = {}): Wish {
+  return { id, name, status, start: null, end: null, flights: null, stay: null, people: null, board: null, notes: null, tripIds: [], ...more }
+}
+
 const WISHES: Wish[] = [
-  { id: "wish-napoles", name: "Napoles", status: "Em Análise", start: "2027-10-01", end: "2027-10-04", flights: 90, stay: 240, tripIds: [] },
-  { id: "wish-costa", name: "Costa Brava", status: "Ideia", start: null, end: null, flights: null, stay: null, tripIds: [] },
-  { id: "wish-lucerna", name: "Lucerna", status: "Reservado", start: null, end: null, flights: 100, stay: null, tripIds: [FAR] },
-  { id: "wish-fora", name: "Descartada", status: "Descartado", start: null, end: null, flights: null, stay: null, tripIds: [] },
+  wish("wish-napoles", "Napoles", "Em Análise", { start: "2027-10-01", end: "2027-10-04", flights: 180, stay: 240, people: 2, board: "Pequeno-almoço", notes: "Voo direto" }),
+  wish("wish-costa", "Costa Brava", "Ideia", { start: "2027-08-21", end: "2027-08-29", flights: 195 }),
+  wish("wish-ilha", "Ilha Terceira, São Jorge e Pico", "Ideia", { start: "2026-09-10", end: "2026-09-17", flights: 160, stay: 520, people: 2, board: "Casa" }),
+  wish("wish-lucerna", "Lucerna", "Reservado", { flights: 100, tripIds: [FAR] }),
+  wish("wish-fora", "Reiquiavique", "Descartado", { notes: "Caro no verão" }),
 ]
 
 function stay(id: string, name: string, checkIn: string, checkOut: string, price: number, paid: number): StayRow {
@@ -78,10 +85,11 @@ function places(count: number): TripPlace[] {
       cost: index % 5 === 0 ? 15 : null,
       category: CATEGORIES[index % CATEGORIES.length]!,
       transport: null,
-      areaIds: [],
+      areaIds: index % 3 === 0 ? [west ? "area-bordeus" : "area-baiona"] : [],
       lat: index % 9 === 8 ? null : (west ? 44.838 : 43.492) + ((index * 7) % 10) / 1000,
       lon: index % 9 === 8 ? null : (west ? -0.575 : -1.476) + ((index * 3) % 10) / 700,
       address: "Morada de exemplo",
+      image: null,
     }
   })
 }
@@ -123,6 +131,8 @@ const ROWS: Record<ScenarioId, { chosen: string | null; rows: TripRows }> = {
     chosen: null,
     rows: { stays: { ...emptySource(), status: "no-signal" }, transports: ready([]), places: ready([]) },
   },
+  wishlist: { chosen: null, rows: EMPTY },
+  passadas: { chosen: null, rows: EMPTY },
   nenhuma: { chosen: null, rows: EMPTY },
 }
 
@@ -140,20 +150,32 @@ export function sampleData(scenario: ScenarioId): NextTripData {
     containingId: null,
     rows: ROWS[scenario].rows,
     wishes: ready(WISHES),
-    allPlaces: emptySource(),
+    areas: new Map([["area-bordeus", "Bordéus"], ["area-baiona", "País Basco"]]),
+    past: PAST,
   }
 }
 
-export const ALL_PLACES: MapPlace[] = places(28).map((place, index) => ({
+const ALL_PLACES: LinkedPlace[] = places(28).map((place, index) => ({
   id: `all-${index}`,
   name: place.name,
   trip: index % 2 ? "Porto" : "Sevilha",
+  tripIds: [index % 2 ? "sample-porto" : "sample-sevilha"],
+  cost: place.cost,
   year: index % 2 ? "2026" : "2025",
   date: index % 2 ? "2026-06-11" : "2025-05-02",
   category: place.category,
-  visited: index % 3 === 0,
+  visited: index % 3 !== 0,
   lat: (index % 2 ? 41.145 : 37.385) + (index % 5) / 300,
   lon: (index % 2 ? -8.615 : -5.995) + (index % 7) / 300,
   address: null,
   image: null,
 }))
+
+const PAST: PastData = {
+  stays: ready([
+    { tripIds: ["sample-porto"], amount: 140 },
+    { tripIds: ["sample-sevilha"], amount: 310 },
+  ]),
+  transports: ready([{ tripIds: ["sample-porto"], amount: 62.5 }]),
+  places: ready(ALL_PLACES),
+}

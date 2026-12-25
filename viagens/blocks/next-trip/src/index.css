@@ -618,61 +618,133 @@
   }
 }
 
-/* Ideias e Passadas ----------------------------------------------------- */
+/* Trips, Wishlist, Passadas --------------------------------------------- */
 
-.drawers {
-  margin-top: 40px;
-  border-top: 1px solid var(--line);
+.count-word {
+  font-weight: 400;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.drawer + .drawer {
-  border-top: 1px solid var(--line);
+.trips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  margin-bottom: 20px;
 }
 
-.drawer summary {
-  min-height: 52px;
+.trips .strip {
+  margin-left: -12px;
+}
+
+.trips .strip button[aria-pressed="true"] {
+  color: var(--bright);
+  font-weight: 600;
+  background: var(--raise);
+}
+
+.trips .quiet-button {
+  margin-left: 0;
+  padding-left: 12px;
+}
+
+.trips > .quiet-button:only-child {
+  margin-left: -12px;
+}
+
+.after-rows {
+  margin-top: 16px;
+}
+
+.folds {
+  margin-top: 24px;
+}
+
+.price {
+  flex: 0 1 300px;
+}
+
+.figure-big {
+  margin: 0;
   font-family: Archivo, "Segoe UI", sans-serif;
   font-weight: 600;
-  font-size: 17px;
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
   color: var(--bright);
 }
 
-.count-word {
+.option-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 220px;
+}
+
+.option-actions .quiet-button {
+  margin: 0;
+}
+
+.option-actions:has(.form),
+.option .targets {
+  flex: 1 1 100%;
+}
+
+.targets .button[aria-pressed="true"] {
+  border-color: var(--bright);
+  background: var(--bright);
+  color: var(--bg);
+}
+
+.h2-note {
+  margin-left: 12px;
   font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
   font-size: 15px;
   font-weight: 400;
   color: var(--muted);
 }
 
-.past {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 32px;
-  padding-bottom: 16px;
+.layout.past {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
 }
 
-.past .filters {
+.picked img {
+  display: block;
+  width: 100%;
+  height: 180px;
   margin-bottom: 8px;
+  border-radius: 6px;
+  object-fit: cover;
 }
 
 @media (max-width: 860px) {
   .layout,
-  .past {
+  .layout.past {
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;
-  }
-
-  .past {
-    gap: 16px;
-  }
-
-  .strip {
-    width: 100%;
-    margin-left: -12px;
   }
 }
 
 @media (max-width: 480px) {
+  .mast .strip {
+    width: 100%;
+    margin-left: -12px;
+  }
+
+  .option-actions {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    margin-left: -14px;
+  }
+
+  .price {
+    flex-basis: 100%;
+  }
+
   .day {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;

@@ -4,8 +4,8 @@ import { dayPlans } from "../../../shared/dayPlan.ts"
 import { normId } from "../../../shared/ids.ts"
 import {
   costSummary,
-  ideaList,
   leadOf,
+  NEXT,
   pickTrip,
   splitTrips,
   tripGaps,
@@ -14,18 +14,23 @@ import {
 } from "../../../shared/nextTrip.ts"
 import type { SourceState } from "../../../shared/signal.ts"
 import { Symbol } from "../../../shared/Symbol.tsx"
+import { wishBoard } from "../../../shared/wishlist.ts"
 import { tripStatus } from "../../../shared/tripStatus.ts"
 import { Days, Fold } from "./Days.tsx"
-import { Ideas, Past } from "./Extras.tsx"
+import { AddButton, PlanForm } from "./forms.tsx"
 import { Missing } from "./Missing.tsx"
-import type { Actions, NextTripData } from "./model.ts"
+import type { Actions, NextTripData, View } from "./model.ts"
+import { Past } from "./Past.tsx"
 import { Costs, StayLine, Stays, Transports, TripMap } from "./Side.tsx"
 import { plural } from "./text.ts"
+import { Wishlist } from "./Wishlist.tsx"
 
 type Props = {
   theme: "light" | "dark"
   contrast?: string
   data: NextTripData
+  view: View
+  onView: (view: View) => void
   chosenId: string | null
   onChoose: (id: string) => void
   actions: Actions
@@ -38,35 +43,71 @@ function silent(source: SourceState<unknown>): boolean {
   return source.status === "no-signal" && source.total === 0
 }
 
-export function App({ theme, contrast, data, chosenId, onChoose, actions, notice, today = todayYmd() }: Props) {
+export function App({
+  theme,
+  contrast,
+  data,
+  view,
+  onView,
+  chosenId,
+  onChoose,
+  actions,
+  notice,
+  today = todayYmd(),
+}: Props) {
   const split = useMemo(() => splitTrips(data.trips.rows, today), [data.trips.rows, today])
   const trip = pickTrip(split, data.containingId, chosenId)
-  const planned = useMemo(() => [...split.upcoming, ...split.past], [split])
-  const ideas = useMemo(
-    () => ideaList(split.undated, data.wishes.rows, planned),
-    [split.undated, data.wishes.rows, planned],
+  const board = useMemo(
+    () =>
+      wishBoard({
+        undated: split.undated,
+        wishes: data.wishes.rows,
+        planned: [...split.upcoming, ...split.past],
+        today,
+      }),
+    [split, data.wishes.rows, today],
   )
-  const tabs = trip && !split.upcoming.includes(trip) ? [trip, ...split.upcoming] : split.upcoming
+  const loading = data.trips.status === "loading"
+  const isPast = trip !== null && split.past.includes(trip)
+  const current: View = view === "trip" && isPast ? "past" : view
+  const wishesKnown = data.wishes.status !== "loading" && !silent(data.wishes)
+
+  const top = () => document.querySelector(".mast")?.scrollIntoView({ block: "start" })
+  const show = (next: View) => {
+    // Asking for the next trips leaves a past or undated one that was open.
+    if (next === "trip" && !(trip && split.upcoming.includes(trip))) onChoose(NEXT)
+    onView(next)
+  }
+  const openTrip = (id: string) => {
+    onChoose(id)
+    onView("trip")
+    top()
+  }
+
+  const tabs: Array<{ view: View; label: string; count: number | null }> = [
+    { view: "trip", label: "Próximas", count: loading ? null : split.upcoming.length },
+    { view: "wishlist", label: "Wishlist", count: wishesKnown && !loading ? board.open.length : null },
+    { view: "past", label: "Passadas", count: loading ? null : split.past.length },
+  ]
 
   return (
     <div className="app" data-theme={theme} data-contrast={contrast === "high" ? "high" : undefined}>
       <header className="mast">
         <Symbol />
         <p className="tool">Viagens</p>
-        {tabs.length > 1 ? (
-          <nav className="strip" aria-label="Viagens">
-            {tabs.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                aria-current={entry === trip ? "page" : undefined}
-                onClick={() => onChoose(entry.id)}
-              >
-                {entry.title || "Viagem"}
-              </button>
-            ))}
-          </nav>
-        ) : null}
+        <nav className="strip" aria-label="Vistas">
+          {tabs.map((tab) => (
+            <button
+              key={tab.view}
+              type="button"
+              aria-current={current === tab.view ? "page" : undefined}
+              onClick={() => show(tab.view)}
+            >
+              {tab.label}
+              {tab.count === null ? null : <span className="count-word"> {tab.count}</span>}
+            </button>
+          ))}
+        </nav>
       </header>
 
       <p className={`notice${notice?.bad ? " bad" : ""}`} role="status">
@@ -75,40 +116,77 @@ export function App({ theme, contrast, data, chosenId, onChoose, actions, notice
 
       {silent(data.trips) ? (
         <p className="banner">As viagens não chegaram. Recarrega a página para tentar outra vez.</p>
-      ) : data.trips.status === "loading" ? (
+      ) : loading ? (
         <p className="empty">A carregar as viagens…</p>
-      ) : trip ? (
-        <TripView
-          key={trip.id}
-          trip={trip}
-          data={data}
-          wish={
-            data.wishes.rows.find((entry) => entry.tripIds.some((id) => normId(id) === normId(trip.id))) ?? null
-          }
-          today={today}
+      ) : view === "wishlist" ? (
+        <Wishlist
+          board={board}
+          loading={data.wishes.status === "loading"}
+          noSignal={silent(data.wishes)}
+          onChoose={openTrip}
           actions={actions}
         />
+      ) : view === "past" ? (
+        <Past trips={split.past} data={data.past} onChoose={openTrip} actions={actions} />
       ) : (
-        <div className="none">
-          <h1>Nenhuma viagem marcada</h1>
-          <p className="when">Põe datas num destino e ele aparece aqui.</p>
-        </div>
+        <>
+          <div className="trips">
+            {isPast ? (
+              <button type="button" className="button quiet-button" onClick={() => show("past")}>
+                Todas as passadas
+              </button>
+            ) : (
+              <>
+                {split.upcoming.length > 1 || (trip && !split.upcoming.includes(trip)) ? (
+                  <div className="strip" role="group" aria-label="Próximas viagens">
+                    {split.upcoming.map((entry) => (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        aria-pressed={entry === trip}
+                        onClick={() => onChoose(entry.id)}
+                      >
+                        {entry.title || "Viagem"}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <AddButton text="Nova viagem" className="button quiet-button">
+                  {(close) => (
+                    <PlanForm
+                      plan={(draft) => actions.plan(draft, { wishId: null, tripId: null })}
+                      onClose={close}
+                    />
+                  )}
+                </AddButton>
+              </>
+            )}
+          </div>
+          {trip ? (
+            <TripView
+              key={trip.id}
+              trip={trip}
+              data={data}
+              wish={
+                data.wishes.rows.find((entry) => entry.tripIds.some((id) => normId(id) === normId(trip.id))) ??
+                null
+              }
+              today={today}
+              actions={actions}
+            />
+          ) : (
+            <div className="head">
+              <h1>Nenhuma viagem marcada</h1>
+              <p className="when">Cria uma viagem ou marca uma das ideias da Wishlist.</p>
+              <div className="inline-actions">
+                <button type="button" className="button primary" onClick={() => show("wishlist")}>
+                  Ver a Wishlist
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
-
-      {data.trips.status !== "loading" && !silent(data.trips) ? (
-        <div className="drawers">
-          <Ideas ideas={ideas} noSignal={silent(data.wishes)} open={!trip} actions={actions} />
-          <Past
-            trips={split.past}
-            places={data.allPlaces}
-            onChoose={(id) => {
-              onChoose(id)
-              document.querySelector(".mast")?.scrollIntoView({ block: "start" })
-            }}
-            actions={actions}
-          />
-        </div>
-      ) : null}
     </div>
   )
 }
@@ -162,7 +240,7 @@ function TripView({
   const missing = bookingsKnown ? (
     <Missing trip={trip} gaps={gaps} stays={stays.rows} transports={transports.rows} wish={wish} actions={actions} />
   ) : null
-  const shared = { tripDays, known, today, actions }
+  const shared = { tripDays, known, today, areas: data.areas, actions }
   const hint =
     places.status === "ready" && places.rows.length === 0 && tripDays.length > 0 && lead !== "done"
       ? "Ainda sem locais nesta viagem. Podes juntar os primeiros em qualquer dia."

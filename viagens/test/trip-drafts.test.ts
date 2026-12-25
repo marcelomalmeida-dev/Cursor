@@ -6,6 +6,8 @@ import {
   parseAmount,
   placeProps,
   stayProps,
+  tripProps,
+  wishProps,
   transportProps,
 } from "../shared/tripDrafts.ts"
 
@@ -93,6 +95,22 @@ describe("property writes", () => {
     assert.deepEqual(props.precoTotal, { type: "number", number: 300 })
     assert.deepEqual(props.pago, { type: "number", number: 0 })
   })
+  it("writes a trip with its dates and people", () => {
+    assert.deepEqual(tripProps({ name: " Lyon ", start: "2027-05-01", end: "2027-05-04", people: "2" }, TZ), {
+      destino: { type: "title", title: [{ type: "text", text: { content: "Lyon" } }] },
+      data: { type: "date", date: { start: "2027-05-01", end: "2027-05-04" } },
+      pessoas: { type: "number", number: 2 },
+    })
+  })
+  it("writes a wish as an idea, with only what is known", () => {
+    const props = wishProps({ name: "Lyon", start: "", end: "", people: "", flights: "95", stay: "", notes: " Companhia X " }, TZ)
+    assert.deepEqual(props, {
+      destino: { type: "title", title: [{ type: "text", text: { content: "Lyon" } }] },
+      estado: { type: "select", select: { name: "Ideia" } },
+      voos: { type: "number", number: 95 },
+      notas: { type: "rich_text", richText: [{ type: "text", text: { content: "Companhia X" } }] },
+    })
+  })
   it("writes a place as an idea or confirmed", () => {
     const idea = placeProps({ name: "Museu", day: "", time: "", confirmed: false }, TRIP, TZ)
     assert.deepEqual(idea.estado, { type: "select", select: { name: "Ideia" } })
@@ -126,6 +144,17 @@ describe("draftError", () => {
     assert.equal(draftError({ kind: "transport", draft: { ...back, time: "07:30", backTime: "18:00" } }), null)
     assert.match(draftError({ kind: "transport", draft: { ...back, time: "07:30" } }) ?? "", /hora/i)
     assert.match(draftError({ kind: "transport", draft: { ...back, backTime: "18:00" } }) ?? "", /hora/i)
+  })
+  it("wants a name and dates in order on a trip, and lets a wish go without dates", () => {
+    const plan = { name: "Lyon", start: "2027-05-04", end: "2027-05-01", people: "" }
+    assert.match(draftError({ kind: "trip", draft: plan }) ?? "", /depois/i)
+    assert.ok(draftError({ kind: "trip", draft: { ...plan, start: "", end: "" } }))
+    assert.equal(draftError({ kind: "trip", draft: { ...plan, end: "2027-05-04" } }), null)
+    assert.ok(draftError({ kind: "trip", draft: { ...plan, end: "2027-05-06", people: "2,5" } }))
+    const idea = { name: "Lyon", start: "", end: "", people: "", flights: "", stay: "", notes: "" }
+    assert.equal(draftError({ kind: "wish", draft: idea }), null)
+    assert.ok(draftError({ kind: "wish", draft: { ...idea, end: "2027-05-04" } }))
+    assert.ok(draftError({ kind: "wish", draft: { ...idea, flights: "x" } }))
   })
   it("refuses missing names, dates and bad amounts", () => {
     assert.ok(draftError({ kind: "stay", draft: { ...stay, name: " " } }))

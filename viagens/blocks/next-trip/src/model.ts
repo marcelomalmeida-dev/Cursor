@@ -3,12 +3,13 @@ import type { TransportRow, Trip, Wish } from "../../../shared/nextTrip.ts"
 import type { MapPlace } from "../../../shared/placesMap.ts"
 import type { SourceState } from "../../../shared/signal.ts"
 import type { StayRow } from "../../../shared/stay.ts"
-import type { Draft } from "../../../shared/tripDrafts.ts"
+import type { RowDraft, TripDraft, WishDraft } from "../../../shared/tripDrafts.ts"
 
 export type TripPlace = PlaceCard & {
   lat: number | null
   lon: number | null
   address: string | null
+  image: string | null
 }
 
 export type TripRows = {
@@ -23,19 +24,38 @@ export type NextTripData = {
   containingId: string | null
   rows: TripRows
   wishes: SourceState<Wish>
-  allPlaces: SourceState<MapPlace>
+  /** Names of the areas, by id. Empty until they arrive; nothing depends on them. */
+  areas: ReadonlyMap<string, string>
+  past: PastData
 }
+
+export type LinkedCost = { tripIds: string[]; amount: number | null }
+export type LinkedPlace = MapPlace & { tripIds: string[]; cost: number | null }
+
+/** Every booking and place, read when the past trips are opened. */
+export type PastData = {
+  stays: SourceState<LinkedCost>
+  transports: SourceState<LinkedCost>
+  places: SourceState<LinkedPlace>
+}
+
+export type View = "trip" | "wishlist" | "past"
+
+/** What a plan starts from: a wish, an undated trip, both, or neither. */
+export type PlanSource = { wishId: string | null; tripId: string | null }
 
 export type WriteResult = { ok: true } | { ok: false; message: string }
 
 export type OpenKind = "trip" | "stay" | "transport" | "place" | "wish"
 
 export type Actions = {
-  create: (entry: Draft) => Promise<WriteResult>
+  create: (entry: RowDraft) => Promise<WriteResult>
   move: (placeId: string, day: string | null) => void
   visit: (placeId: string, visited: boolean) => void
   setPeople: (people: number) => Promise<WriteResult>
   open: (kind: OpenKind, id: string) => void
-  /** Reads every place, once, for the map of all trips. */
-  loadAllPlaces: () => void
+  /** Puts dates on a trip, creating it when there is none yet, and opens it. */
+  plan: (draft: TripDraft, source: PlanSource) => Promise<WriteResult>
+  addWish: (draft: WishDraft) => Promise<WriteResult>
+  setWishStatus: (wishId: string, status: string) => void
 }
