@@ -68,6 +68,7 @@ function Preview() {
         people: Number(draft.people) || null,
         lat: null,
         lon: null,
+        cover: null,
       }
       setData((prev) => ({
         ...prev,
@@ -93,6 +94,7 @@ function Preview() {
         board: null,
         notes: draft.notes || null,
         tripIds: [],
+        cover: null,
       }
       setData((prev) => ({ ...prev, wishes: ready([...prev.wishes.rows, row]) }))
       return { ok: true }

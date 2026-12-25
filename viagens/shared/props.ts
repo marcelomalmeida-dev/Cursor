@@ -96,6 +96,13 @@ export function imageOf(data: NotionPageData, key: string): string | null {
   return null
 }
 
+/** The cover of the page itself, which is not a property. */
+export function pageCoverOf(data: NotionPageData): string | null {
+  const { cover } = data
+  if (!cover) return null
+  return (cover.type === "external" ? cover.external.url : cover.file.url) || null
+}
+
 export function relationOf(data: NotionPageData, key: string): string[] {
   const value = prop(data, key)
   if (value?.type !== "relation" || value.restricted) return []

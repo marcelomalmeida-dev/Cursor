@@ -24,6 +24,7 @@ function trip(over: Partial<Trip> = {}): Trip {
     people: 2,
     lat: null,
     lon: null,
+    cover: null,
     ...over,
   }
 }

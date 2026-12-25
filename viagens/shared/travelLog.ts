@@ -1,3 +1,4 @@
+import { coverList } from "./cover.ts"
 import { inclusiveDays } from "./dates.ts"
 import { normId } from "./ids.ts"
 import type { Trip } from "./nextTrip.ts"
@@ -10,6 +11,8 @@ export type PastTrip = {
   spent: number | null
   places: number
   visited: number
+  /** Photos of its places, for a trip with no cover. */
+  photos: string[]
 }
 
 export type TravelYear = { year: string; trips: PastTrip[]; spent: number | null }
@@ -25,7 +28,7 @@ function sum(values: Array<number | null>): number | null {
 export function travelLog(args: {
   past: Trip[]
   costs: Array<Linked & { amount: number | null }>
-  places: Array<Linked & { visited: boolean; cost: number | null }>
+  places: Array<Linked & { visited: boolean; cost: number | null; image: string | null }>
 }): TravelYear[] {
   const years: TravelYear[] = []
   for (const trip of args.past) {
@@ -38,6 +41,7 @@ export function travelLog(args: {
       spent: sum([...args.costs.filter(mine).map((cost) => cost.amount), ...places.map((place) => place.cost)]),
       places: places.length,
       visited: places.filter((place) => place.visited).length,
+      photos: coverList(...places.map((place) => place.image)),
     }
     const year = trip.start?.slice(0, 4) ?? ""
     const group = years.find((entry) => entry.year === year)

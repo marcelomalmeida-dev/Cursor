@@ -9,8 +9,12 @@ Leitura de regras: [Soul](https://app.notion.com/p/40669d3ce30a817aae02d34f093cd
 **Próxima viagem** (`proxima-viagem`, chave `nextTrip`). O bloco principal, com todas as viagens em três vistas.
 
 - **Próximas**: abre na próxima viagem com datas e, dentro da página de uma viagem, abre nessa. Longe da partida começa pelo que falta; nos últimos 14 dias começa pelo dia a dia; durante a viagem começa por hoje e pela estadia desta noite.
-- **Wishlist**: as linhas da Wishlist e os Destinos sem datas, lado a lado, com preço e preço por pessoa e noite. "Marcar viagem" põe as datas no Destino (cria-o se não existir) e liga-o em `Destino Planeado`.
-- **Passadas**: por ano, com custo registado e locais visitados, e o mapa de todos os locais. Cada viagem abre no bloco.
+- **Wishlist**: cartões com as linhas da Wishlist e os Destinos sem datas, com preço e preço por pessoa e noite. "Marcar viagem" põe as datas no Destino (cria-o se não existir) e liga-o em `Destino Planeado`.
+- **Passadas**: um cartão por viagem, com dias e custo registado, e o mapa de todos os locais. Cada viagem abre no bloco.
+
+A foto de cada viagem é a capa da página no Notion. Sem capa, usa a primeira foto dos locais; sem fotos, o mapa da zona. Se uma imagem não carregar, passa à seguinte.
+
+Antes de mudar a interface, rever contra [How to unslop your UI](https://app.notion.com/p/44169d3ce30a8150a545eb1056825b71).
 
 Cria linhas em Destinos, Estadias, Transportes, Locais a Visitar e Wishlist. Grava `Data` e `Visitado` em Locais; `Destino`, `Data` e `Pessoas` em Destinos; `Estado` e `Destino Planeado` na Wishlist. Não apaga nada. Plano e decisões: `docs/superpowers/plans/2026-12-25-viagens-next-trip.md`.
 

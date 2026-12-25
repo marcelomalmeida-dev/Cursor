@@ -18,6 +18,7 @@ import {
   dateRangeOf,
   imageOf,
   numberOf,
+  pageCoverOf,
   pageIdOf,
   placeOf,
   relationOf,
@@ -95,6 +96,7 @@ function toTrip(item: Item): Trip {
     people: numberOf(item.data, "pessoas"),
     lat: coords?.lat ?? null,
     lon: coords?.lon ?? null,
+    cover: pageCoverOf(item.data),
   }
 }
 
@@ -161,6 +163,7 @@ function toWish(item: Item): Wish {
     board: selectOf(item.data, "regime"),
     notes: richTextOf(item.data, "notas"),
     tripIds: relationOf(item.data, "destinoPlaneado"),
+    cover: pageCoverOf(item.data),
   }
 }
 
@@ -476,7 +479,7 @@ export function useNextTrip(): {
           })
           if ("message" in saved) return { ok: false, message: saved.message }
           id = rememberNew(pages.current, saved.page)
-          setTripWrites((prev) => hold(prev, id, {}, { id, lat: null, lon: null, ...draftTrip(draft) }))
+          setTripWrites((prev) => hold(prev, id, {}, { id, lat: null, lon: null, cover: null, ...draftTrip(draft) }))
         }
         // From here the trip exists. A failed link must not read as a failed trip, or it is made twice.
         let linked = true
@@ -516,6 +519,7 @@ export function useNextTrip(): {
           board: null,
           notes: draft.notes.trim() || null,
           tripIds: [],
+          cover: null,
         }
         setWishWrites((prev) => hold(prev, id, {}, row))
         setNotice({ text: "Guardado no Notion.", bad: false })

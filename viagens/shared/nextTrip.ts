@@ -11,6 +11,7 @@ export type Trip = {
   people: number | null
   lat: number | null
   lon: number | null
+  cover: string | null
 }
 
 export type TransportRow = {
@@ -35,6 +36,7 @@ export type Wish = {
   board: string | null
   notes: string | null
   tripIds: string[]
+  cover: string | null
 }
 
 export type TripSplit = { upcoming: Trip[]; past: Trip[]; undated: Trip[] }

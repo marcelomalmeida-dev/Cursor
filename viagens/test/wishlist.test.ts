@@ -6,7 +6,7 @@ import { wishBoard } from "../shared/wishlist.ts"
 const TODAY = "2026-12-25"
 
 function trip(over: Partial<Trip> = {}): Trip {
-  return { id: "t1", title: "Oslo", start: null, end: null, people: null, lat: null, lon: null, ...over }
+  return { id: "t1", title: "Oslo", start: null, end: null, people: null, lat: null, lon: null, cover: null, ...over }
 }
 
 function wish(over: Partial<Wish> = {}): Wish {
@@ -22,6 +22,7 @@ function wish(over: Partial<Wish> = {}): Wish {
     board: null,
     notes: null,
     tripIds: [],
+    cover: null,
     ...over,
   }
 }
@@ -80,5 +81,16 @@ describe("wishBoard", () => {
   it("flags dates that have gone by, and leaves them for last", () => {
     const { open } = board([], [wish({ start: "2026-05-01", end: "2026-05-04" }), wish({ id: "w2", name: "Z", start: "2027-05-01" })])
     assert.deepEqual(open.map((row) => row.expired), [false, true])
+  })
+
+  it("borrows the photo and the spot of the trip it belongs to", () => {
+    const oslo = trip({ cover: "https://a.example/oslo.jpg", lat: 59.9, lon: 10.7 })
+    const { open } = board([oslo], [wish({ id: "a", name: "Oslo", cover: "https://a.example/own.jpg" }), wish({ id: "b" })])
+    assert.deepEqual(open.map((row) => [row.name, row.covers, row.spot]), [
+      ["Oslo", ["https://a.example/own.jpg", "https://a.example/oslo.jpg"], { lat: 59.9, lon: 10.7 }],
+      ["Porto", [], null],
+    ])
+    const planned = trip({ id: "p", start: "2027-04-01", cover: "https://a.example/p.jpg" })
+    assert.deepEqual(board([], [wish({ tripIds: ["p"] })], [planned]).planned[0]?.option.covers, ["https://a.example/p.jpg"])
   })
 })

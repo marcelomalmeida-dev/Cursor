@@ -1,61 +1,60 @@
 import { useMemo, useState } from "react"
 import { addDays, formatDayPt, timeLabel, ymd } from "../../../shared/dates.ts"
 import { MapView } from "../../../shared/MapView.tsx"
-import { formatEuro, formatEuroOrDash } from "../../../shared/money.ts"
 import type { CostSummary, TransportRow, Trip } from "../../../shared/nextTrip.ts"
 import type { MapPlace } from "../../../shared/placesMap.ts"
 import type { StayRow } from "../../../shared/stay.ts"
 import { AddButton, PeoplePicker, StayForm, TransportForm } from "./forms.tsx"
 import type { Actions, TripPlace } from "./model.ts"
-import { plural, rangeShort } from "./text.ts"
+import { euro, rangeShort } from "./text.ts"
 
 /** `costs` is null when a source did not arrive: a partial sum would read as the real one. */
 export function Costs({ trip, costs, actions }: { trip: Trip; costs: CostSummary | null; actions: Actions }) {
-  const [split, setSplit] = useState(false)
   const [editing, setEditing] = useState(false)
+  const parts = costs
+    ? ([
+        ["Transporte", costs.parts.transport],
+        ["Estadia", costs.parts.stay],
+        ["Locais", costs.parts.places],
+      ] as const).filter(([, value]) => value > 0)
+    : []
   return (
     <section className="section" aria-labelledby="costs-title">
       <h2 id="costs-title">Custos</h2>
       <dl className="figures">
         <div>
           <dt>Total</dt>
-          <dd>{formatEuroOrDash(costs?.total ?? null)}</dd>
+          <dd>{costs ? euro(costs.total) : "—"}</dd>
         </div>
         <div>
           <dt>Por pagar</dt>
-          <dd>{formatEuroOrDash(costs?.left ?? null)}</dd>
+          <dd>{costs ? euro(costs.left) : "—"}</dd>
         </div>
         <div>
           <dt>Por pessoa</dt>
-          <dd>{formatEuroOrDash(costs?.perPerson ?? null)}</dd>
+          <dd>{costs?.perPerson == null ? "—" : euro(costs.perPerson)}</dd>
         </div>
       </dl>
-      {split && costs ? (
+      {parts.length ? (
         <dl className="split-lines">
-          <div>
-            <dt>Transporte</dt>
-            <dd>{formatEuro(costs.parts.transport)}</dd>
-          </div>
-          <div>
-            <dt>Estadia</dt>
-            <dd>{formatEuro(costs.parts.stay)}</dd>
-          </div>
-          <div>
-            <dt>Locais</dt>
-            <dd>{formatEuro(costs.parts.places)}</dd>
-          </div>
+          {parts.map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{euro(value)}</dd>
+            </div>
+          ))}
         </dl>
       ) : null}
-      <div className="inline-actions">
-        {costs ? (
-          <button type="button" className="button" aria-expanded={split} onClick={() => setSplit(!split)}>
-            {split ? "Fechar divisão" : "Ver divisão"}
-          </button>
-        ) : null}
-        <button type="button" className="button" aria-expanded={editing} onClick={() => setEditing(!editing)}>
-          {trip.people ? plural(trip.people, "pessoa", "pessoas") : "Definir pessoas"}
+      {trip.people ? (
+        <button
+          type="button"
+          className="button quiet-button"
+          aria-expanded={editing}
+          onClick={() => setEditing(!editing)}
+        >
+          Mudar pessoas
         </button>
-      </div>
+      ) : null}
       {editing ? (
         <PeoplePicker value={trip.people} setPeople={actions.setPeople} onDone={() => setEditing(false)} />
       ) : null}
@@ -83,9 +82,7 @@ export function StayLine({ stay, actions }: { stay: StayRow; actions: Actions })
       </button>
       <p className="row-meta">{[stayWhen(stay), ...times].join(" · ")}</p>
       {stay.address ? <p className="row-meta">{stay.address}</p> : null}
-      {status || stay.conditions ? (
-        <p className="row-meta">{[status, stay.conditions].filter(Boolean).join(" · ")}</p>
-      ) : null}
+      {status ? <p className="row-meta">{status}</p> : null}
     </li>
   )
 }
@@ -228,13 +225,7 @@ export function TripMap({
       {selected ? (
         <Picked place={selected} when={selected.date ? formatDayPt(selected.date) : "Por agendar"} actions={actions} />
       ) : (
-        <p className="quiet">
-          {pinned.length
-            ? `${plural(pinned.length, "local", "locais")} desta viagem.`
-            : known
-              ? "Os locais aparecem aqui quando tiverem morada."
-              : "Sem sinal dos locais."}
-        </p>
+        known ? null : <p className="quiet">Os locais não chegaram.</p>
       )}
     </section>
   )

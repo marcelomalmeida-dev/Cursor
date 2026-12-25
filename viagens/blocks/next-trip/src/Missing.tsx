@@ -1,11 +1,9 @@
-import { useState } from "react"
 import { formatDayPt } from "../../../shared/dates.ts"
-import { formatEuro } from "../../../shared/money.ts"
 import { undatedTransports, type Gap, type TransportRow, type Trip, type Wish } from "../../../shared/nextTrip.ts"
 import type { StayRow } from "../../../shared/stay.ts"
 import { AddButton, PeoplePicker, StayForm, TransportForm } from "./forms.tsx"
 import type { Actions } from "./model.ts"
-import { rangeShort } from "./text.ts"
+import { euro, rangeShort } from "./text.ts"
 
 type Props = {
   trip: Trip
@@ -23,15 +21,11 @@ export function Missing({ trip, gaps, stays, transports, wish, actions }: Props)
     <section className="section" aria-labelledby="missing-title">
       <h2 id="missing-title" tabIndex={-1}>O que falta</h2>
       {gaps.length === 0 ? (
-        <p className="all-good">
-          <span className="led on" aria-hidden="true" />
-          Está tudo tratado.
-        </p>
+        <p className="quiet">Tudo tratado.</p>
       ) : (
         <ul className="rows">
           {gaps.map((gap) => (
             <li key={gap.kind === "nights" ? `nights-${gap.from}` : gap.kind} className="row">
-              <span className="led act" aria-hidden="true" />
               <GapLine gap={gap} trip={trip} stays={stays} transports={transports} wish={wish} actions={actions} />
             </li>
           ))}
@@ -39,7 +33,7 @@ export function Missing({ trip, gaps, stays, transports, wish, actions }: Props)
       )}
       {undated.map((row) => (
         <p key={row.id} className="note">
-          <span>“{row.name || "Transporte"}” não tem data, por isso não conta para a ida nem para a volta.</span>
+          <span>“{row.name || "Transporte"}” não tem data.</span>
           <button type="button" className="button" onClick={() => actions.open("transport", row.id)}>
             Pôr data
           </button>
@@ -67,7 +61,7 @@ function GapLine({
           <p className="row-name">{name}</p>
           <p className="row-meta">
             {formatDayPt(gap.day)}
-            {out && wish?.flights ? ` · voos a ${formatEuro(wish.flights)} na Wishlist` : ""}
+            {out && wish?.flights ? ` · voos a ${euro(wish.flights)} na Wishlist` : ""}
           </p>
         </div>
         <AddButton label={`Adicionar ${name.toLowerCase()}`}>
@@ -88,7 +82,6 @@ function GapLine({
       <>
         <div className="row-text">
           <p className="row-name">Faltam as datas</p>
-          <p className="row-meta">Com datas dá para ver o que falta e planear os dias.</p>
         </div>
         <button type="button" className="button" onClick={() => actions.open("trip", trip.id)}>
           Pôr datas
@@ -116,7 +109,6 @@ function GapLine({
       <>
         <div className="row-text">
           <p className="row-name">Quantas pessoas vão</p>
-          <p className="row-meta">Serve para o custo por pessoa.</p>
         </div>
         <PeoplePicker value={trip.people} setPeople={actions.setPeople} />
       </>
@@ -136,7 +128,6 @@ function PayLine({
   transports: TransportRow[]
   actions: Actions
 }) {
-  const [open, setOpen] = useState(false)
   const owed = [
     ...transports.map((row) => ({ kind: "transport" as const, id: row.id, name: row.name, left: (row.cost ?? 0) - (row.paid ?? 0) })),
     ...stays.map((row) => ({ kind: "stay" as const, id: row.id, name: row.name, left: (row.price ?? 0) - (row.paid ?? 0) })),
@@ -144,24 +135,18 @@ function PayLine({
   return (
     <>
       <div className="row-text">
-        <p className="row-name">{formatEuro(amount)} por pagar</p>
-        <p className="row-meta">{owed.length === 1 ? owed[0]!.name : `${owed.length} reservas`}</p>
+        <p className="row-name">{euro(amount)} por pagar</p>
       </div>
-      <button type="button" className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? "Fechar" : "Ver"}
-      </button>
-      {open ? (
-        <ul className="owed">
-          {owed.map((row) => (
-            <li key={row.id}>
-              <button type="button" className="link" onClick={() => actions.open(row.kind, row.id)}>
-                {row.name}
-              </button>
-              <span className="figure">{formatEuro(row.left)}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <ul className="owed">
+        {owed.map((row) => (
+          <li key={row.id}>
+            <button type="button" className="link" onClick={() => actions.open(row.kind, row.id)}>
+              {row.name || (row.kind === "stay" ? "Estadia" : "Transporte")}
+            </button>
+            <span className="figure">{euro(row.left)}</span>
+          </li>
+        ))}
+      </ul>
     </>
   )
 }

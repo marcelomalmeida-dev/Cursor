@@ -286,5 +286,8 @@ worker.customBlock("nextTrip", {
     },
     { action: "network.fetch", resource: "https://tile.openstreetmap.org" },
     ...IMAGE_GRANTS,
+    // Page covers picked in Notion: its own gallery and Unsplash.
+    { action: "network.fetch", resource: "https://www.notion.so" },
+    { action: "network.fetch", resource: "https://images.unsplash.com" },
   ],
 })

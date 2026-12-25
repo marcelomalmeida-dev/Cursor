@@ -4,7 +4,7 @@ import type { Trip } from "../shared/nextTrip.ts"
 import { travelLog } from "../shared/travelLog.ts"
 
 function trip(id: string, start: string, end: string | null = null): Trip {
-  return { id, title: id, start, end, people: null, lat: null, lon: null }
+  return { id, title: id, start, end, people: null, lat: null, lon: null, cover: null }
 }
 
 const past = [trip("b", "2026-05-01", "2026-05-04"), trip("a", "2026-02-01"), trip("c", "2025-12-30", "2026-01-02")]
@@ -28,8 +28,8 @@ describe("travelLog", () => {
         { tripIds: ["elsewhere"], amount: 999 },
       ],
       places: [
-        { tripIds: ["b"], visited: true, cost: 10 },
-        { tripIds: ["b"], visited: false, cost: null },
+        { tripIds: ["b"], visited: true, cost: 10, image: null },
+        { tripIds: ["b"], visited: false, cost: null, image: "https://a.example/1.jpg" },
       ],
     })
     assert.equal(year?.spent, 160.3)
@@ -40,5 +40,11 @@ describe("travelLog", () => {
     const log = travelLog({ past, costs: [], places: [] })
     assert.equal(log[0]?.spent, null)
     assert.deepEqual(log[0]?.trips.map((row) => row.days), [4, null])
+  })
+
+  it("offers the photos of the places, for trips with no cover", () => {
+    const place = (image: string | null) => ({ tripIds: ["b"], visited: true, cost: null, image })
+    const [year] = travelLog({ past, costs: [], places: [place(null), place("https://a.example/1.jpg"), place("https://a.example/2.jpg")] })
+    assert.deepEqual(year?.trips.map((row) => row.photos), [["https://a.example/1.jpg", "https://a.example/2.jpg"], []])
   })
 })

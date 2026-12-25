@@ -3,7 +3,7 @@ import type { TransportRow, Trip, Wish } from "../../../shared/nextTrip.ts"
 import type { StayRow } from "../../../shared/stay.ts"
 import type { LinkedPlace, NextTripData, PastData, TripPlace, TripRows } from "./model.ts"
 
-/** Everything here is invented. The repo is public: no real bookings, prices or addresses. */
+/** Everything here is invented, the drawings too. The repo is public: no real bookings, prices or addresses. */
 
 export const SCENARIOS = [
   { id: "vazia", label: "Longe, vazia", today: "2026-12-25" },
@@ -25,26 +25,37 @@ export function ready<T>(rows: T[]): SourceState<T> {
   return { rows, total: rows.length, capped: false, hasMore: false, status: "ready" }
 }
 
+/** Stands in for a photo: sky, hill and ground in flat tones. */
+function drawing(sky: string, hill: string, ground: string): string {
+  return `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><path fill="${sky}" d="M0 0h400v300H0z"/><path fill="${hill}" d="M0 190 90 110l70 60 80-95 160 120v105H0z"/><path fill="${ground}" d="M0 230q200-45 400 0v70H0z"/></svg>`,
+  )}`
+}
+
+const LAKE = drawing("#b9c7cf", "#5d7383", "#3b5b76")
+const COAST = drawing("#d9d2c3", "#8c8b74", "#2e6f52")
+const CITY = drawing("#cfc6bd", "#94786a", "#5a4d46")
+
 const FAR = "sample-lucerna"
 const BUSY = "sample-bordeus"
 
 export const TRIPS: Trip[] = [
-  { id: FAR, title: "Lucerna", start: "2027-02-09", end: "2027-02-12", people: null, lat: 47.0502, lon: 8.3093 },
-  { id: BUSY, title: "Bordéus e Baiona", start: "2027-05-06", end: "2027-05-12", people: 3, lat: 44.0, lon: -1.0 },
-  { id: "sample-porto", title: "Porto", start: "2026-06-10", end: "2026-06-12", people: 2, lat: 41.15, lon: -8.61 },
-  { id: "sample-berlim", title: "Berlim", start: "2026-03-03", end: null, people: null, lat: 52.52, lon: 13.4 },
-  { id: "sample-sevilha", title: "Sevilha", start: "2025-05-01", end: "2025-05-04", people: 2, lat: 37.39, lon: -5.99 },
-  { id: "sample-copenhaga", title: "Copenhaga", start: null, end: null, people: null, lat: null, lon: null },
-  { id: "sample-napoles", title: "Nápoles", start: null, end: null, people: null, lat: null, lon: null },
+  { id: FAR, title: "Lucerna", start: "2027-02-09", end: "2027-02-12", people: null, lat: 47.0502, lon: 8.3093, cover: LAKE },
+  { id: BUSY, title: "Bordéus e Baiona", start: "2027-05-06", end: "2027-05-12", people: 3, lat: 44.0, lon: -1.0, cover: COAST },
+  { id: "sample-porto", title: "Porto", start: "2026-06-10", end: "2026-06-12", people: 2, lat: 41.15, lon: -8.61, cover: CITY },
+  { id: "sample-berlim", title: "Berlim", start: "2026-03-03", end: null, people: null, lat: 52.52, lon: 13.4, cover: null },
+  { id: "sample-sevilha", title: "Sevilha", start: "2025-05-01", end: "2025-05-04", people: 2, lat: 37.39, lon: -5.99, cover: COAST },
+  { id: "sample-copenhaga", title: "Copenhaga", start: null, end: null, people: null, lat: null, lon: null, cover: null },
+  { id: "sample-napoles", title: "Nápoles", start: null, end: null, people: null, lat: null, lon: null, cover: CITY },
 ]
 
 function wish(id: string, name: string, status: string, more: Partial<Wish> = {}): Wish {
-  return { id, name, status, start: null, end: null, flights: null, stay: null, people: null, board: null, notes: null, tripIds: [], ...more }
+  return { id, name, status, start: null, end: null, flights: null, stay: null, people: null, board: null, notes: null, tripIds: [], cover: null, ...more }
 }
 
 const WISHES: Wish[] = [
   wish("wish-napoles", "Napoles", "Em Análise", { start: "2027-10-01", end: "2027-10-04", flights: 180, stay: 240, people: 2, board: "Pequeno-almoço", notes: "Voo direto" }),
-  wish("wish-costa", "Costa Brava", "Ideia", { start: "2027-08-21", end: "2027-08-29", flights: 195 }),
+  wish("wish-costa", "Costa Brava", "Ideia", { start: "2027-08-21", end: "2027-08-29", flights: 195, cover: COAST }),
   wish("wish-ilha", "Ilha Terceira, São Jorge e Pico", "Ideia", { start: "2026-09-10", end: "2026-09-17", flights: 160, stay: 520, people: 2, board: "Casa" }),
   wish("wish-lucerna", "Lucerna", "Reservado", { flights: 100, tripIds: [FAR] }),
   wish("wish-fora", "Reiquiavique", "Descartado", { notes: "Caro no verão" }),
@@ -89,7 +100,7 @@ function places(count: number): TripPlace[] {
       lat: index % 9 === 8 ? null : (west ? 44.838 : 43.492) + ((index * 7) % 10) / 1000,
       lon: index % 9 === 8 ? null : (west ? -0.575 : -1.476) + ((index * 3) % 10) / 700,
       address: "Morada de exemplo",
-      image: null,
+      image: index % 2 ? null : [LAKE, COAST, CITY][index % 3]!,
     }
   })
 }

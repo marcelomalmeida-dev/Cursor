@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react"
-import { formatRangePt, todayYmd } from "../../../shared/dates.ts"
+import { coverList, spotOf } from "../../../shared/cover.ts"
+import { todayYmd } from "../../../shared/dates.ts"
 import { dayPlans } from "../../../shared/dayPlan.ts"
 import { normId } from "../../../shared/ids.ts"
 import {
@@ -16,13 +17,15 @@ import type { SourceState } from "../../../shared/signal.ts"
 import { Symbol } from "../../../shared/Symbol.tsx"
 import { wishBoard } from "../../../shared/wishlist.ts"
 import { tripStatus } from "../../../shared/tripStatus.ts"
+import { Cover } from "./Cover.tsx"
 import { Days, Fold } from "./Days.tsx"
 import { AddButton, PlanForm } from "./forms.tsx"
 import { Missing } from "./Missing.tsx"
-import type { Actions, NextTripData, View } from "./model.ts"
+import type { Actions, NextTripData, TripRows, View } from "./model.ts"
 import { Past } from "./Past.tsx"
+import { Skeleton } from "./Skeleton.tsx"
 import { Costs, StayLine, Stays, Transports, TripMap } from "./Side.tsx"
-import { plural } from "./text.ts"
+import { plural, rangeYear, tripLine } from "./text.ts"
 import { Wishlist } from "./Wishlist.tsx"
 
 type Props = {
@@ -96,6 +99,15 @@ export function App({
     onView("trip")
   }
 
+  const switching = split.upcoming.length > 1 || (trip !== null && !split.upcoming.includes(trip))
+  const newTrip = (
+    <AddButton text="Nova viagem">
+      {(close) => (
+        <PlanForm plan={(draft) => actions.plan(draft, { wishId: null, tripId: null })} onClose={close} />
+      )}
+    </AddButton>
+  )
+
   const tabs: Array<{ view: View; label: string; count: number | null }> = [
     { view: "trip", label: "Próximas", count: loading ? null : split.upcoming.length },
     { view: "wishlist", label: "Wishlist", count: wishesKnown && !loading ? board.open.length : null },
@@ -129,7 +141,7 @@ export function App({
       {silent(data.trips) ? (
         <p className="banner">As viagens não chegaram. Recarrega a página para tentar outra vez.</p>
       ) : loading ? (
-        <p className="empty">A carregar as viagens…</p>
+        <Skeleton shape="trip" label="A carregar as viagens…" />
       ) : view === "wishlist" ? (
         <Wishlist
           board={board}
@@ -142,38 +154,30 @@ export function App({
         <Past trips={split.past} data={data.past} onChoose={openTrip} actions={actions} />
       ) : (
         <>
-          <div className="trips">
-            {isPast ? (
-              <button type="button" className="button quiet-button" onClick={() => show("past")}>
-                Todas as passadas
-              </button>
-            ) : (
-              <>
-                {split.upcoming.length > 1 || (trip && !split.upcoming.includes(trip)) ? (
-                  <div className="strip" role="group" aria-label="Próximas viagens">
-                    {split.upcoming.map((entry) => (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        aria-pressed={entry === trip}
-                        onClick={() => onChoose(entry.id)}
-                      >
-                        {entry.title || "Viagem"}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                <AddButton text="Nova viagem">
-                  {(close) => (
-                    <PlanForm
-                      plan={(draft) => actions.plan(draft, { wishId: null, tripId: null })}
-                      onClose={close}
+          {isPast ? (
+            <button type="button" className="button quiet-button" onClick={() => show("past")}>
+              Todas as passadas
+            </button>
+          ) : switching ? (
+            <div className="trips">
+              <div className="trip-tabs" role="group" aria-label="Próximas viagens">
+                {split.upcoming.map((entry) => (
+                  <button key={entry.id} type="button" aria-pressed={entry === trip} onClick={() => onChoose(entry.id)}>
+                    <Cover
+                      size="thumb"
+                      sources={coverList(entry.cover, ...(entry === trip ? photosOf(data.rows) : []))}
+                      spot={spotOf(entry)}
                     />
-                  )}
-                </AddButton>
-              </>
-            )}
-          </div>
+                    <span className="trip-tab-text">
+                      <span className="trip-tab-name">{entry.title || "Viagem"}</span>
+                      <span className="trip-tab-when">{rangeYear(entry.start, entry.end)}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {newTrip}
+            </div>
+          ) : null}
           {trip ? (
             <TripView
               key={trip.id}
@@ -189,7 +193,6 @@ export function App({
           ) : (
             <div className="head">
               <h1>Nenhuma viagem marcada</h1>
-              <p className="when">Cria uma viagem ou marca uma das ideias da Wishlist.</p>
               <div className="inline-actions">
                 <button type="button" className="button primary" onClick={() => show("wishlist")}>
                   Ver a Wishlist
@@ -197,10 +200,16 @@ export function App({
               </div>
             </div>
           )}
+          {isPast || switching ? null : <div className="trips after-section">{newTrip}</div>}
         </>
       )}
+      <p className="credit">Mapas © OpenStreetMap</p>
     </div>
   )
+}
+
+function photosOf(rows: TripRows): Array<string | null> {
+  return rows.places.rows.map((place) => place.image)
 }
 
 function TripView({
@@ -252,14 +261,14 @@ function TripView({
   const missing = bookingsKnown ? (
     <Missing trip={trip} gaps={gaps} stays={stays.rows} transports={transports.rows} wish={wish} actions={actions} />
   ) : null
-  const shared = { tripDays, known, today, areas: data.areas, actions }
-  const hint =
-    places.status === "ready" && places.rows.length === 0 && tripDays.length > 0 && lead !== "done"
-      ? "Ainda sem locais nesta viagem. Podes juntar os primeiros em qualquer dia."
-      : null
+  const photos = useMemo(
+    () => new Map(places.rows.flatMap((place) => (place.image ? [[place.id, place.image] as const] : []))),
+    [places.rows],
+  )
+  const shared = { tripDays, today, photos, areas: data.areas, actions }
   const dayByDay =
     plan.days.length || plan.loose.length ? (
-      <Days title="Dia a dia" days={plan.days} loose={plan.loose} hint={hint} {...shared} />
+      <Days title="Dia a dia" days={plan.days} loose={plan.loose} {...shared} />
     ) : null
   const now = plan.days.find((day) => day.day === today)
   const before = plan.days.filter((day) => day.day < today)
@@ -267,38 +276,43 @@ function TripView({
 
   return (
     <>
-      <div className="head">
-        <p className="kicker">
-          {formatRangePt(trip.start, trip.end)}
-          {trip.start ? ` ${trip.start.slice(0, 4)}` : ""}
-        </p>
-        <h1>{trip.title || "Viagem"}</h1>
-        <div className="head-line">
-          <p className={`countdown ${status.phase}`}>{status.label}</p>
-          {bookingsKnown && (gaps.length > 0 || lead !== "done") ? (
-            gaps.length ? (
-              <button
-                type="button"
-                className="link state"
-                onClick={() => document.getElementById("missing-title")?.scrollIntoView({ block: "start" })}
-              >
-                <span className="led act" aria-hidden="true" />
-                {plural(gaps.length, "coisa por tratar", "coisas por tratar")}
-              </button>
-            ) : (
-              <p className="state">
-                <span className="led on" aria-hidden="true" />
-                Tudo tratado
-              </p>
-            )
-          ) : null}
+      <div className="head trip-head">
+        {/* Waits for the photos of the places, so the map does not flash first. */}
+        <Cover
+          size="hero"
+          sources={coverList(trip.cover, ...photosOf(data.rows))}
+          spot={places.status === "loading" ? null : spotOf(trip)}
+        />
+        <div className="hero-text">
+          <h1>{trip.title || "Viagem"}</h1>
+          <p className="when">{tripLine(trip)}</p>
+          <div className="head-line">
+            {trip.start ? <p className={`countdown ${status.phase}`}>{status.label}</p> : null}
+            {bookingsKnown && lead !== "missing" && (gaps.length > 0 || lead !== "done") ? (
+              gaps.length ? (
+                <button
+                  type="button"
+                  className="link state"
+                  onClick={() => document.getElementById("missing-title")?.scrollIntoView({ block: "start" })}
+                >
+                  <span className="led act" aria-hidden="true" />
+                  {plural(gaps.length, "coisa por tratar", "coisas por tratar")}
+                </button>
+              ) : (
+                <p className="state">
+                  <span className="led on" aria-hidden="true" />
+                  Tudo tratado
+                </p>
+              )
+            ) : null}
+          </div>
         </div>
       </div>
 
       {warnings.length ? <p className="banner">{warnings.join(" ")}</p> : null}
 
       {loading ? (
-        <p className="empty">A carregar a viagem…</p>
+        <Skeleton shape="days" label="A carregar a viagem…" />
       ) : (
         <div className="layout">
           <div className="main">

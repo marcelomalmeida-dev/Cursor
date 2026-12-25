@@ -107,3 +107,9 @@ Asked after the first version went live. The closed "Ideias" and "Passadas" list
 - A trip with a single date shows no day count. Costs in Passadas are what was recorded, not an estimate.
 - Only the open view is live: at most four subscriptions. Passadas reads the three full databases on each visit.
 - Times arrive with a zone and are turned into the reader's clock before use.
+
+## Addendum: reads like a travel app (25 Dec, 23:44)
+
+- Trips are photos with text. Cover order: page cover, first place photo, map, plain panel.
+- Nothing about a trip is folded except days that have gone by. Replaces "ideas folded per day" and "costs split on click".
+- Reviewed against the ten rules in the Notion document "How to unslop your UI": no help text that repeats a label, no state on every row, whole rows and cards open, skeletons shaped like the content, space kept for photos.

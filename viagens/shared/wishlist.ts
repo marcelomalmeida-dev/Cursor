@@ -1,3 +1,4 @@
+import { coverList, spotOf, type Spot } from "./cover.ts"
 import { inclusiveDays, ymd } from "./dates.ts"
 import { normId } from "./ids.ts"
 import type { Trip, Wish } from "./nextTrip.ts"
@@ -22,6 +23,9 @@ export type Option = {
   perPersonNight: number | null
   board: string | null
   notes: string | null
+  /** Photos to try, best first: its own, then the one of its trip. */
+  covers: string[]
+  spot: Spot | null
 }
 
 export type WishBoard = {
@@ -41,7 +45,7 @@ function nameKey(name: string): string {
     .trim()
 }
 
-function toOption(wish: Wish, tripId: string | null, today: string): Option {
+function toOption(wish: Wish, trip: Trip | undefined, tripId: string | null, today: string): Option {
   const days = wish.end ? inclusiveDays(wish.start, wish.end) : null
   const nights = days && days > 1 ? days - 1 : null
   const total = wish.flights !== null && wish.stay !== null ? wish.flights + wish.stay : null
@@ -63,6 +67,8 @@ function toOption(wish: Wish, tripId: string | null, today: string): Option {
     perPersonNight: total !== null && nights && wish.people ? total / wish.people / nights : null,
     board: wish.board,
     notes: wish.notes,
+    covers: coverList(wish.cover, trip?.cover),
+    spot: spotOf(trip),
   }
 }
 
@@ -84,6 +90,8 @@ function fromTrip(trip: Trip): Option {
     perPersonNight: null,
     board: null,
     notes: null,
+    covers: coverList(trip.cover),
+    spot: spotOf(trip),
   }
 }
 
@@ -103,7 +111,7 @@ export function wishBoard(args: { undated: Trip[]; wishes: Wish[]; planned: Trip
     const draft = undated.find(
       (entry) => linked.includes(normId(entry.id)) || nameKey(entry.title) === nameKey(wish.name),
     )
-    const option = toOption(wish, draft?.id ?? null, today)
+    const option = toOption(wish, trip ?? draft, draft?.id ?? null, today)
     if (wish.status === "Descartado") board.discarded.push(option)
     else if (trip) board.planned.push({ option, trip })
     else {
