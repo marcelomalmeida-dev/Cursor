@@ -67,6 +67,30 @@ export function placeOf(data: NotionPageData, key: string): string | null {
   return value.place.address || value.place.name || null
 }
 
+export function coordsOf(
+  data: NotionPageData,
+  key: string,
+): { lat: number; lon: number; address: string | null } | null {
+  const value = prop(data, key)
+  if (value?.type !== "place" || value.restricted || !value.place) return null
+  if (!Number.isFinite(value.place.lat) || !Number.isFinite(value.place.lon)) return null
+  return {
+    lat: value.place.lat,
+    lon: value.place.lon,
+    address: value.place.address || value.place.name || null,
+  }
+}
+
+export function imageOf(data: NotionPageData, key: string): string | null {
+  const value = prop(data, key)
+  if (value?.type !== "files" || value.restricted) return null
+  for (const file of value.files) {
+    if (file.type === "external" && file.external.url) return file.external.url
+    if (file.type === "file" && file.file.url) return file.file.url
+  }
+  return null
+}
+
 export function relationOf(data: NotionPageData, key: string): string[] {
   const value = prop(data, key)
   if (value?.type !== "relation" || value.restricted) return []

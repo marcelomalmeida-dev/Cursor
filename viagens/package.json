@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
-    "check": "tsc --noEmit && tsc -p blocks/trip-header/tsconfig.json --noEmit && tsc -p blocks/itinerary-board/tsconfig.json --noEmit",
+    "check": "tsc --noEmit && tsc -p blocks/trip-header/tsconfig.json --noEmit && tsc -p blocks/itinerary-board/tsconfig.json --noEmit && tsc -p blocks/places-map/tsconfig.json --noEmit",
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "dev:block": "ntn workers customblocks dev",
     "preview": "vite blocks/trip-header --host 127.0.0.1 --port 5174 --strictPort",
-    "preview:board": "vite blocks/itinerary-board --host 127.0.0.1 --port 5175 --strictPort"
+    "preview:board": "vite blocks/itinerary-board --host 127.0.0.1 --port 5175 --strictPort",
+    "preview:map": "vite blocks/places-map --host 127.0.0.1 --port 5176 --strictPort"
   },
   "engines": {
     "node": ">=22.23.4",
