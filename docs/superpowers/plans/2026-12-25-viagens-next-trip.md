@@ -96,3 +96,14 @@
 ### Task 6: Look at it
 
 - [ ] Every scenario at 1280, 390 and 320 px in light and dark: no horizontal overflow, nothing under 13px, targets 44px, tab order works, add/move/tick/people work by keyboard. Fix what fails. Commit.
+
+## Addendum, 25 Dec 2026: one place for all travel
+
+Asked after the first version went live. The closed "Ideias" and "Passadas" lists become full views next to the open trip.
+
+- Three views with counts: Próximas, Wishlist, Passadas. The block still opens on the next trip.
+- Wishlist rows are options and are never merged. An undated Destino with the same name is not listed twice. A total shows only when flights and stay are both known.
+- "Marcar viagem" writes the Destino first, then the link from the wish. If only the link fails, the page says so and does not offer to create the trip again. The wish keeps its Estado.
+- A trip with a single date shows no day count. Costs in Passadas are what was recorded, not an estimate.
+- Only the open view is live: at most four subscriptions. Passadas reads the three full databases on each visit.
+- Times arrive with a zone and are turned into the reader's clock before use.

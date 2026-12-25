@@ -31,6 +31,7 @@
 .strip button[aria-current] {
   color: var(--bright);
   font-weight: 600;
+  border-radius: 0;
   box-shadow: inset 0 -2px 0 var(--bright);
 }
 
@@ -508,8 +509,7 @@
   padding: 4px 0 12px;
 }
 
-.fold summary,
-.drawer summary {
+.fold summary {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -519,13 +519,11 @@
   list-style: none;
 }
 
-.fold summary::-webkit-details-marker,
-.drawer summary::-webkit-details-marker {
+.fold summary::-webkit-details-marker {
   display: none;
 }
 
-.fold summary::before,
-.drawer summary::before {
+.fold summary::before {
   content: "";
   flex: none;
   width: 7px;
@@ -537,8 +535,7 @@
   transition: transform 0.15s var(--ease);
 }
 
-.fold[open] > summary::before,
-.drawer[open] > summary::before {
+.fold[open] > summary::before {
   transform: rotate(45deg);
 }
 
@@ -630,7 +627,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 4px;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 20px;
 }
 
@@ -644,13 +642,14 @@
   background: var(--raise);
 }
 
-.trips .quiet-button {
-  margin-left: 0;
-  padding-left: 12px;
+.trips .form {
+  flex: 1 1 100%;
 }
 
-.trips > .quiet-button:only-child {
-  margin-left: -12px;
+.trips .form,
+.after-rows .form,
+.option-actions .form {
+  max-width: 640px;
 }
 
 .after-rows {
@@ -685,8 +684,26 @@
   min-width: 220px;
 }
 
-.option-actions .quiet-button {
+.option-actions .state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
+}
+
+.option-actions .state::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+h1:focus,
+h2:focus {
+  outline: none;
 }
 
 .option-actions:has(.form),
@@ -738,6 +755,9 @@
   .option-actions {
     flex: 1 1 100%;
     justify-content: flex-start;
+  }
+
+  .option-actions > .state:first-child {
     margin-left: -14px;
   }
 

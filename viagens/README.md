@@ -6,7 +6,13 @@ Leitura de regras: [Soul](https://app.notion.com/p/40669d3ce30a817aae02d34f093cd
 
 ## Blocos
 
-**Próxima viagem** (`proxima-viagem`, chave `nextTrip`). O bloco principal. Abre na próxima viagem com datas e, dentro da página de uma viagem, abre nessa. Longe da partida começa pelo que falta; nos últimos 14 dias começa pelo dia a dia; durante a viagem começa por hoje e pela estadia desta noite. Cria linhas em Estadias, Transportes e Locais a Visitar, já ligadas à viagem. Grava `Data` e `Visitado` em Locais e `Pessoas` em Destinos. Não altera nem apaga mais nada. Plano e decisões: `docs/superpowers/plans/2026-12-25-viagens-next-trip.md`.
+**Próxima viagem** (`proxima-viagem`, chave `nextTrip`). O bloco principal, com todas as viagens em três vistas.
+
+- **Próximas**: abre na próxima viagem com datas e, dentro da página de uma viagem, abre nessa. Longe da partida começa pelo que falta; nos últimos 14 dias começa pelo dia a dia; durante a viagem começa por hoje e pela estadia desta noite.
+- **Wishlist**: as linhas da Wishlist e os Destinos sem datas, lado a lado, com preço e preço por pessoa e noite. "Marcar viagem" põe as datas no Destino (cria-o se não existir) e liga-o em `Destino Planeado`.
+- **Passadas**: por ano, com custo registado e locais visitados, e o mapa de todos os locais. Cada viagem abre no bloco.
+
+Cria linhas em Destinos, Estadias, Transportes, Locais a Visitar e Wishlist. Grava `Data` e `Visitado` em Locais; `Destino`, `Data` e `Pessoas` em Destinos; `Estado` e `Destino Planeado` na Wishlist. Não apaga nada. Plano e decisões: `docs/superpowers/plans/2026-12-25-viagens-next-trip.md`.
 
 Um transporte só conta para a ida ou para a volta se tiver `Data`. Um bilhete de ida e volta é uma linha com início e fim.
 
@@ -32,7 +38,7 @@ npm run preview:map
 npm run preview:next
 ```
 
-Pré-visualização: `npm run preview`, `npm run preview:board` e `npm run preview:map`. `preview.html` em cada bloco. `?theme=dark`, `?trip=bordeus|lucerna|ongoing`. No `preview:next`: `?trip=vazia|meio|perto|durante|completa|passada|semdatas|sinal|nenhuma`.
+Pré-visualização: `npm run preview`, `npm run preview:board` e `npm run preview:map`. `preview.html` em cada bloco. `?theme=dark`, `?trip=bordeus|lucerna|ongoing`. No `preview:next`: `?trip=vazia|meio|perto|durante|completa|passada|semdatas|sinal|wishlist|passadas|nenhuma`.
 
 ## Deploy
 

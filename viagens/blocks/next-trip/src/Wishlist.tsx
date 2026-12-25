@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { ymd } from "../../../shared/dates.ts"
 import { formatEuro } from "../../../shared/money.ts"
 import { WISH_STATES, type Option, type WishBoard } from "../../../shared/wishlist.ts"
@@ -110,8 +110,8 @@ function OptionText({ option, actions }: { option: Option; actions: Actions }) {
 function OptionPrice({ option }: { option: Option }) {
   if (option.flights === null && option.stay === null) return null
   const parts = [
-    option.flights === null ? "falta a estimativa de voos" : `voos ${formatEuro(option.flights)}`,
-    option.stay === null ? "falta a de estadia" : `estadia ${formatEuro(option.stay)}`,
+    option.flights === null ? "sem estimativa de voos" : `voos ${formatEuro(option.flights)}`,
+    option.stay === null ? "sem estimativa de estadia" : `estadia ${formatEuro(option.stay)}`,
   ]
   return (
     <div className="price">
@@ -126,6 +126,7 @@ function OptionPrice({ option }: { option: Option }) {
 
 function OptionRow({ option, actions }: { option: Option; actions: Actions }) {
   const [choosing, setChoosing] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
   const { wishId } = option
   const discarded = option.status === "Descartado"
   return (
@@ -135,8 +136,9 @@ function OptionRow({ option, actions }: { option: Option; actions: Actions }) {
       <div className="option-actions">
         {wishId ? (
           <button
+            ref={trigger}
             type="button"
-            className="button quiet-button"
+            className="button quiet-button state"
             aria-label={`${option.status ?? "Sem estado"}: mudar o estado de ${option.name}`}
             aria-expanded={choosing}
             onClick={() => setChoosing(!choosing)}
@@ -145,7 +147,7 @@ function OptionRow({ option, actions }: { option: Option; actions: Actions }) {
           </button>
         ) : null}
         {discarded ? null : (
-          <AddButton text="Marcar" label={`Marcar viagem: ${option.name}`}>
+          <AddButton text="Marcar viagem" label={`Marcar viagem: ${option.name}`}>
             {(close) => (
               <PlanForm
                 start={{
@@ -171,6 +173,9 @@ function OptionRow({ option, actions }: { option: Option; actions: Actions }) {
               aria-pressed={state === option.status}
               onClick={() => {
                 setChoosing(false)
+                // A discarded option leaves the list, so the focus goes to its heading.
+                if (state === "Descartado") document.getElementById("open-title")?.focus()
+                else trigger.current?.focus()
                 if (state !== option.status) actions.setWishStatus(wishId, state)
               }}
             >

@@ -376,15 +376,19 @@ export function useNextTrip(): {
     }
   }, [view, remember])
 
-  useEffect(() => setTripWrites((prev) => stillPending(trips.rows, prev)), [trips.rows])
+  // These also run when a write is added: the live query may have had the row first, and a row
+  // kept here after that would come back once it is deleted in Notion.
+  useEffect(() => setTripWrites((prev) => stillPending(trips.rows, prev)), [trips.rows, tripWrites])
   useEffect(() => {
     if (view === "wishlist") setWishWrites((prev) => stillPending(wishes.rows, prev))
-  }, [wishes.rows, view])
+  }, [wishes.rows, wishWrites, view])
 
   // The live rows take over from local ones as soon as they catch up.
   useEffect(() => {
+    if (live) setCreated((prev) => stillWaiting(prev, live.rows))
+  }, [live, created])
+  useEffect(() => {
     if (!live) return
-    setCreated((prev) => stillWaiting(prev, live.rows))
     setPatches((prev) => {
       const landed = live.rows.places.rows.filter((row) => prev.has(row.id) && isLanded(row, prev.get(row.id)!))
       if (!landed.length) return prev
@@ -518,7 +522,7 @@ export function useNextTrip(): {
         return { ok: true }
       },
       setWishStatus: (id, status) => {
-        setNotice(null)
+        setNotice({ text: "A guardar…", bad: false })
         void update(pages.current.get(id), { estado: { type: "select", select: { name: status } } }).then((result) => {
           if (result.ok) {
             holdWish(id, { status })

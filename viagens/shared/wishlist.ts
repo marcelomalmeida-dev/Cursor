@@ -87,8 +87,9 @@ function fromTrip(trip: Trip): Option {
   }
 }
 
+/** Dates that have gone by come last: they need new ones before they can be compared. */
 function byDateThenName(a: Option, b: Option): number {
-  return (a.start ?? "9999").localeCompare(b.start ?? "9999") || a.name.localeCompare(b.name, "pt")
+  return Number(a.expired) - Number(b.expired) || (a.start ?? "9999").localeCompare(b.start ?? "9999") || a.name.localeCompare(b.name, "pt")
 }
 
 /** `planned` are the trips that have dates, past ones included. */

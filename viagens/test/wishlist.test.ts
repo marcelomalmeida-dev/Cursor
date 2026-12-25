@@ -77,8 +77,8 @@ describe("wishBoard", () => {
     assert.deepEqual(open.map((row) => row.tripId), ["t1"])
   })
 
-  it("flags dates that have gone by", () => {
+  it("flags dates that have gone by, and leaves them for last", () => {
     const { open } = board([], [wish({ start: "2026-05-01", end: "2026-05-04" }), wish({ id: "w2", name: "Z", start: "2027-05-01" })])
-    assert.deepEqual(open.map((row) => row.expired), [true, false])
+    assert.deepEqual(open.map((row) => row.expired), [false, true])
   })
 })

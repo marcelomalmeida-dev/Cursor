@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { formatRangePt, todayYmd } from "../../../shared/dates.ts"
 import { dayPlans } from "../../../shared/dayPlan.ts"
 import { normId } from "../../../shared/ids.ts"
@@ -72,7 +72,20 @@ export function App({
   const current: View = view === "trip" && isPast ? "past" : view
   const wishesKnown = data.wishes.status !== "loading" && !silent(data.wishes)
 
-  const top = () => document.querySelector(".mast")?.scrollIntoView({ block: "start" })
+  // Opening another trip or view removes the button that was pressed. The new title takes the focus.
+  const place = loading ? null : `${view}:${trip?.id}`
+  const lastPlace = useRef(place)
+  useEffect(() => {
+    const before = lastPlace.current
+    lastPlace.current = place
+    if (before === null || before === place) return
+    if (!document.hasFocus() || document.activeElement !== document.body) return
+    document.querySelector(".mast")?.scrollIntoView({ block: "start" })
+    const title = document.querySelector("h1")
+    title?.setAttribute("tabindex", "-1")
+    title?.focus({ preventScroll: true })
+  }, [place])
+
   const show = (next: View) => {
     // Asking for the next trips leaves a past or undated one that was open.
     if (next === "trip" && !(trip && split.upcoming.includes(trip))) onChoose(NEXT)
@@ -81,7 +94,6 @@ export function App({
   const openTrip = (id: string) => {
     onChoose(id)
     onView("trip")
-    top()
   }
 
   const tabs: Array<{ view: View; label: string; count: number | null }> = [
@@ -151,7 +163,7 @@ export function App({
                     ))}
                   </div>
                 ) : null}
-                <AddButton text="Nova viagem" className="button quiet-button">
+                <AddButton text="Nova viagem">
                   {(close) => (
                     <PlanForm
                       plan={(draft) => actions.plan(draft, { wishId: null, tripId: null })}
