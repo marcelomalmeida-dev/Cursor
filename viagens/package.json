@@ -1,0 +1,32 @@
+{
+  "name": "viagens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit && tsc -p blocks/trip-header/tsconfig.json --noEmit && tsc -p blocks/itinerary-board/tsconfig.json --noEmit",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "dev:block": "ntn workers customblocks dev",
+    "preview": "vite blocks/trip-header --host 127.0.0.1 --port 5174 --strictPort",
+    "preview:board": "vite blocks/itinerary-board --host 127.0.0.1 --port 5175 --strictPort"
+  },
+  "engines": {
+    "node": ">=22.23.4",
+    "npm": ">=10.9.9"
+  },
+  "devDependencies": {
+    "@notionhq/custom-blocks": "^0.10.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4"
+  },
+  "dependencies": {
+    "@notionhq/workers": ">=0.0.0"
+  }
+}
