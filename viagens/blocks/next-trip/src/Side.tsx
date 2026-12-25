@@ -103,7 +103,7 @@ export function Stays({ trip, stays, actions }: { trip: Trip; stays: StayRow[]; 
           ))}
       </ul>
       {start && end ? (
-        <AddButton label="Adicionar outra estadia" text="Adicionar estadia" className="button quiet-button">
+        <AddButton text="Adicionar estadia" className="button quiet-button">
           {(close) => (
             <StayForm
               from={start}
@@ -154,7 +154,7 @@ export function Transports({
           })}
       </ul>
       {start ? (
-        <AddButton label="Adicionar outro transporte" text="Adicionar transporte" className="button quiet-button">
+        <AddButton text="Adicionar transporte" className="button quiet-button">
           {(close) => (
             <TransportForm day={start} backDay={ymd(trip.end)} create={actions.create} onClose={close} />
           )}
@@ -164,7 +164,17 @@ export function Transports({
   )
 }
 
-export function TripMap({ trip, places, actions }: { trip: Trip; places: TripPlace[]; actions: Actions }) {
+export function TripMap({
+  trip,
+  places,
+  known,
+  actions,
+}: {
+  trip: Trip
+  places: TripPlace[]
+  known: boolean
+  actions: Actions
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const pins = useMemo<MapPlace[]>(
     () =>
@@ -183,7 +193,7 @@ export function TripMap({ trip, places, actions }: { trip: Trip; places: TripPla
       })),
     [places, trip.title],
   )
-  const pinned = pins.filter((place) => place.lat !== null && place.lon !== null)
+  const pinned = useMemo(() => pins.filter((place) => place.lat !== null && place.lon !== null), [pins])
   const selected = pinned.find((place) => place.id === selectedId) ?? null
   const fallback = trip.lat !== null && trip.lon !== null ? { lat: trip.lat, lon: trip.lon } : null
   if (!pinned.length && !fallback) return null
@@ -212,7 +222,9 @@ export function TripMap({ trip, places, actions }: { trip: Trip; places: TripPla
         <p className="quiet">
           {pinned.length
             ? `${plural(pinned.length, "local", "locais")} desta viagem.`
-            : "Os locais aparecem aqui quando tiverem morada."}
+            : known
+              ? "Os locais aparecem aqui quando tiverem morada."
+              : "Sem sinal dos locais."}
         </p>
       )}
     </section>

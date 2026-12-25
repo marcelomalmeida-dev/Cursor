@@ -35,7 +35,7 @@ type Props = {
 
 /** Nothing arrived and nothing is remembered: we cannot say whether rows exist. */
 function silent(source: SourceState<unknown>): boolean {
-  return source.status === "no-signal" && source.rows.length === 0
+  return source.status === "no-signal" && source.total === 0
 }
 
 export function App({ theme, contrast, data, chosenId, onChoose, actions, notice, today = todayYmd() }: Props) {
@@ -135,7 +135,8 @@ function TripView({
     () => tripGaps({ trip, stays: stays.rows, transports: transports.rows, today }),
     [trip, stays.rows, transports.rows, today],
   )
-  const costs = [stays, transports, places].some(silent)
+  const known = ![stays, transports, places].some(silent)
+  const costs = !known
     ? null
     : costSummary({
         stays: stays.rows,
@@ -152,7 +153,7 @@ function TripView({
     silent(stays) ? "As estadias não chegaram." : null,
     silent(transports) ? "Os transportes não chegaram." : null,
     silent(places) ? "Os locais não chegaram." : null,
-    [stays, transports, places].some((source) => source.status === "no-signal" && source.rows.length > 0)
+    [stays, transports, places].some((source) => source.status === "no-signal" && source.total > 0)
       ? "A mostrar os últimos dados que chegaram."
       : null,
     [stays, transports, places].some((source) => source.hasMore) ? "Há mais linhas do que o bloco consegue ler." : null,
@@ -161,11 +162,15 @@ function TripView({
   const missing = bookingsKnown ? (
     <Missing trip={trip} gaps={gaps} stays={stays.rows} transports={transports.rows} wish={wish} actions={actions} />
   ) : null
-  const shared = { tripDays, today, actions }
+  const shared = { tripDays, known, today, actions }
   const hint =
-    places.status === "ready" && places.rows.length === 0 && lead !== "done"
+    places.status === "ready" && places.rows.length === 0 && tripDays.length > 0 && lead !== "done"
       ? "Ainda sem locais nesta viagem. Podes juntar os primeiros em qualquer dia."
       : null
+  const dayByDay =
+    plan.days.length || plan.loose.length ? (
+      <Days title="Dia a dia" days={plan.days} loose={plan.loose} hint={hint} {...shared} />
+    ) : null
   const now = plan.days.find((day) => day.day === today)
   const before = plan.days.filter((day) => day.day < today)
   const after = plan.days.filter((day) => day.day > today)
@@ -235,11 +240,11 @@ function TripView({
             ) : lead === "missing" ? (
               <>
                 {missing}
-                <Days title="Dia a dia" days={plan.days} loose={plan.loose} hint={hint} {...shared} />
+                {dayByDay}
               </>
             ) : (
               <>
-                <Days title="Dia a dia" days={plan.days} loose={plan.loose} hint={hint} {...shared} />
+                {dayByDay}
                 {lead === "days" || gaps.length ? missing : null}
               </>
             )}
@@ -248,7 +253,7 @@ function TripView({
             <Costs trip={trip} costs={costs} actions={actions} />
             {stays.rows.length ? <Stays trip={trip} stays={stays.rows} actions={actions} /> : null}
             {transports.rows.length ? <Transports trip={trip} transports={transports.rows} actions={actions} /> : null}
-            <TripMap trip={trip} places={places.rows} actions={actions} />
+            <TripMap trip={trip} places={places.rows} known={!silent(places)} actions={actions} />
           </div>
         </div>
       )}

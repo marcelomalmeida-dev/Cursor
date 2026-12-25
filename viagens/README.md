@@ -32,7 +32,7 @@ npm run preview:map
 npm run preview:next
 ```
 
-Pré-visualização: `npm run preview`, `npm run preview:board` e `npm run preview:map`. `preview.html` em cada bloco. `?theme=dark`, `?trip=bilbao|basileia|ongoing`. No `preview:next`: `?trip=vazia|meio|perto|durante|completa|passada|sinal|nenhuma`.
+Pré-visualização: `npm run preview`, `npm run preview:board` e `npm run preview:map`. `preview.html` em cada bloco. `?theme=dark`, `?trip=bilbao|basileia|ongoing`. No `preview:next`: `?trip=vazia|meio|perto|durante|completa|passada|semdatas|sinal|nenhuma`.
 
 ## Deploy
 

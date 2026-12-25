@@ -7,16 +7,15 @@ import { AddButton, PlaceForm } from "./forms.tsx"
 import type { Actions } from "./model.ts"
 import { plural } from "./text.ts"
 
-type Shared = { tripDays: string[]; today: string; actions: Actions }
+/** `known` is false when a source did not arrive, so an empty day proves nothing. */
+type Shared = { tripDays: string[]; known: boolean; today: string; actions: Actions }
 
 export function Days({
   title,
   days,
   loose = [],
-  tripDays,
-  today,
-  actions,
   hint,
+  ...shared
 }: Shared & { title: string; days: DayPlan[]; loose?: PlaceCard[]; hint?: string | null }) {
   const id = `days-${title.replace(/\W+/g, "-").toLowerCase()}`
   return (
@@ -25,13 +24,13 @@ export function Days({
       {hint ? <p className="hint">{hint}</p> : null}
       <div className="days">
         {days.map((day) => (
-          <Day key={day.day} plan={day} tripDays={tripDays} today={today} actions={actions} />
+          <Day key={day.day} plan={day} {...shared} />
         ))}
       </div>
       {loose.length ? (
         <Fold label={`${plural(loose.length, "local por agendar", "locais por agendar")}`}>
           {loose.map((place) => (
-            <PlaceLine key={place.id} place={place} time={null} tripDays={tripDays} today={today} actions={actions} />
+            <PlaceLine key={place.id} place={place} time={null} {...shared} />
           ))}
         </Fold>
       ) : null}
@@ -39,7 +38,8 @@ export function Days({
   )
 }
 
-export function Day({ plan, tripDays, today, actions }: Shared & { plan: DayPlan }) {
+export function Day({ plan, ...shared }: Shared & { plan: DayPlan }) {
+  const { known, today, actions } = shared
   const [over, setOver] = useState(false)
   const [weekday, date] = formatDayPt(plan.day).split(", ")
   const isToday = plan.day === today
@@ -67,14 +67,14 @@ export function Day({ plan, tripDays, today, actions }: Shared & { plan: DayPlan
       </h3>
       <div className="day-body">
         {plan.items.map((item) => (
-          <ItemLine key={`${item.kind}-${item.id}`} item={item} tripDays={tripDays} today={today} actions={actions} />
+          <ItemLine key={`${item.kind}-${item.id}`} item={item} {...shared} />
         ))}
         <div className="day-foot">
-          {plan.items.length === 0 && plan.ideas.length === 0 ? <p className="quiet">Sem nada marcado.</p> : null}
+          {plan.items.length === 0 && plan.ideas.length === 0 ? <p className="quiet">{known ? "Sem nada marcado." : "Pode faltar informação neste dia."}</p> : null}
           {plan.ideas.length ? (
             <Fold label={plural(plan.ideas.length, "ideia", "ideias")}>
               {plan.ideas.map((place) => (
-                <PlaceLine key={place.id} place={place} time={null} tripDays={tripDays} today={today} actions={actions} />
+                <PlaceLine key={place.id} place={place} time={null} {...shared} />
               ))}
             </Fold>
           ) : null}
@@ -97,14 +97,18 @@ export function Fold({ label, children }: { label: string; children: React.React
 }
 
 const ITEM_WORD = { transport: "Transporte", "check-in": "Check-in", "check-out": "Check-out" }
+const LEG_WORD = { out: "", back: " · volta", arrival: " · chegada" }
 const KIND_WORD: Record<string, string> = { Voos: "Voo", Comboio: "Comboio", Carro: "Carro" }
 
-function ItemLine({ item, tripDays, today, actions }: Shared & { item: DayItem }) {
+function ItemLine({ item, ...shared }: Shared & { item: DayItem }) {
+  const { actions } = shared
   if (item.kind === "place") {
-    return <PlaceLine place={item.row} time={item.time} tripDays={tripDays} today={today} actions={actions} />
+    return <PlaceLine place={item.row} time={item.time} {...shared} />
   }
   const word =
-    item.kind === "transport" ? (KIND_WORD[item.row.kind ?? ""] ?? ITEM_WORD.transport) : ITEM_WORD[item.kind]
+    item.kind === "transport"
+      ? `${KIND_WORD[item.row.kind ?? ""] ?? ITEM_WORD.transport}${LEG_WORD[item.leg]}`
+      : ITEM_WORD[item.kind]
   return (
     <div className="item fixed">
       <span className="time">{item.time}</span>
@@ -116,10 +120,18 @@ function ItemLine({ item, tripDays, today, actions }: Shared & { item: DayItem }
         >
           {item.name || word}
         </button>
-        <span className="item-meta">{item.kind === "transport" && item.back ? `${word} · volta` : word}</span>
+        <span className="item-meta">{word}</span>
       </div>
     </div>
   )
+}
+
+/** Follows a moved place to its new day, or to the fold that now hides it. */
+function focusPlace(id: string) {
+  const line = document.querySelector(`[data-place="${CSS.escape(id)}"]`)
+  const fold = line?.closest("details:not([open])")
+  const target = fold ? fold.querySelector("summary") : line?.querySelector("button")
+  target?.focus()
 }
 
 export function PlaceLine({
@@ -128,7 +140,13 @@ export function PlaceLine({
   tripDays,
   today,
   actions,
-}: Shared & { place: PlaceCard; time: string | null }) {
+}: Omit<Shared, "known"> & { place: PlaceCard; time: string | null }) {
+  const [moving, setMoving] = useState(false)
+  const moveTo = (target: string | null) => {
+    setMoving(false)
+    actions.move(place.id, target)
+    window.setTimeout(() => focusPlace(place.id))
+  }
   const day = ymd(place.dateStart)
   const outside = day !== null && !tripDays.includes(day)
   const canVisit = place.visited || (day !== null && day <= today)
@@ -144,6 +162,7 @@ export function PlaceLine({
   return (
     <div
       className={`item${place.visited ? " visited" : ""}`}
+      data-place={place.id}
       draggable
       onDragStart={(event) => {
         event.dataTransfer.setData("text/plain", place.id)
@@ -168,28 +187,32 @@ export function PlaceLine({
             />
           </label>
         ) : null}
-        <select
-          className="move"
-          aria-label={`Mudar o dia de ${place.name}`}
-          value=""
-          onChange={(event) => {
-            const value = event.target.value
-            if (value) actions.move(place.id, value === "none" ? null : value)
-          }}
+        <button
+          type="button"
+          className="button quiet-button move"
+          aria-label={`Mover ${place.name}`}
+          aria-expanded={moving}
+          onClick={() => setMoving(!moving)}
         >
-          <option value="" disabled>
-            Mover
-          </option>
+          Mover
+        </button>
+      </div>
+      {moving ? (
+        <div className="targets" role="group" aria-label={`Novo dia para ${place.name}`}>
           {tripDays
             .filter((entry) => entry !== day)
             .map((entry) => (
-              <option key={entry} value={entry}>
+              <button key={entry} type="button" className="button" onClick={() => moveTo(entry)}>
                 {formatDayPt(entry)}
-              </option>
+              </button>
             ))}
-          {day ? <option value="none">Por agendar</option> : null}
-        </select>
-      </div>
+          {day ? (
+            <button type="button" className="button" onClick={() => moveTo(null)}>
+              Por agendar
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }

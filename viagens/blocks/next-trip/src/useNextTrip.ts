@@ -23,11 +23,11 @@ import {
   selectOf,
   titleOf,
 } from "../../../shared/props.ts"
-import { getPageWithDeadline, loadSource, QUERY_DEADLINE_MS, ROW_LIMIT, tripFilter } from "../../../shared/query.ts"
+import { loadSource, QUERY_DEADLINE_MS, ROW_LIMIT, tripFilter } from "../../../shared/query.ts"
 import { emptySource, settle, type SourceState } from "../../../shared/signal.ts"
 import type { StayRow } from "../../../shared/stay.ts"
 import { placeProps, stayProps, transportProps, type Draft } from "../../../shared/tripDrafts.ts"
-import { applyPatches, isLanded, mergeCreated, type Created, type PlacePatch } from "./local.ts"
+import { applyPatches, isLanded, mergeCreated, stillWaiting, type Created, type PlacePatch } from "./local.ts"
 import type { Actions, NextTripData, OpenKind, TripPlace, TripRows, WriteResult } from "./model.ts"
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -209,10 +209,14 @@ function useContainingId(): string | null | undefined {
     if (none) setId((prev) => prev ?? null)
     if (!page) return
     let stop = false
-    void getPageWithDeadline(page, CONTAINING_DEADLINE_MS).then((result) => {
-      if (stop) return
-      setId((prev) => prev ?? (result.status === "success" ? idFromUrl(result.data.url) : null))
-    })
+    // The deadline above only stops the wait. A late answer still opens the right trip.
+    void page
+      .get()
+      .then((result) => (result.status === "success" ? idFromUrl(result.data.url) : null))
+      .catch(() => null)
+      .then((found) => {
+        if (!stop) setId((prev) => found ?? prev ?? null)
+      })
     return () => {
       stop = true
     }
@@ -284,9 +288,10 @@ export function useNextTrip(): {
     }
   }, [tripReady, wishes.status, remember])
 
-  // Drop a local change as soon as the live row agrees with it.
+  // The live rows take over from local ones as soon as they catch up.
   useEffect(() => {
     if (!live) return
+    setCreated((prev) => stillWaiting(prev, live.rows))
     setPatches((prev) => {
       const landed = live.rows.places.rows.filter((row) => prev.has(row.id) && isLanded(row, prev.get(row.id)!))
       if (!landed.length) return prev

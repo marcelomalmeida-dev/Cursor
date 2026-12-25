@@ -64,10 +64,17 @@ function withRow<Row extends { id: string }, Source extends { rows: Row[]; total
   row: Row,
 ): Source {
   if (source.rows.some((entry) => entry.id === row.id)) return source
-  return { ...source, rows: [...source.rows, row], total: source.total + 1 }
+  // `total` stays as the query left it, so a source that never arrived still reads as unknown.
+  return { ...source, rows: [...source.rows, row] }
 }
 
 export type Created = { id: string; tripId: string; entry: Draft }
+
+/** Forgets the rows the live query has delivered. From then on only Notion decides if they exist. */
+export function stillWaiting(created: Created[], rows: TripRows): Created[] {
+  const live = new Set([...rows.stays.rows, ...rows.transports.rows, ...rows.places.rows].map((row) => row.id))
+  return created.some((row) => live.has(row.id)) ? created.filter((row) => !live.has(row.id)) : created
+}
 
 /** Adds the rows made here that the live query has not delivered yet. */
 export function mergeCreated(rows: TripRows, created: Created[], tripId: string, timeZone: string): TripRows {

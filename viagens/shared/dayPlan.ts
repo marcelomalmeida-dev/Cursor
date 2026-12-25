@@ -3,8 +3,11 @@ import { bucketPlaces, UNSCHEDULED, type PlaceCard } from "./itinerary.ts"
 import type { TransportRow, Trip } from "./nextTrip.ts"
 import { coversNight, type StayRow } from "./stay.ts"
 
+/** "back" is a return ticket on the last day; "arrival" is any other landing on a later day. */
+export type Leg = "out" | "back" | "arrival"
+
 export type DayItem =
-  | { kind: "transport"; id: string; time: string | null; name: string; row: TransportRow; back: boolean }
+  | { kind: "transport"; id: string; time: string | null; name: string; row: TransportRow; leg: Leg }
   | { kind: "check-in" | "check-out"; id: string; time: string | null; name: string; row: StayRow }
   | { kind: "place"; id: string; time: string | null; name: string; row: PlaceCard }
 
@@ -31,11 +34,13 @@ function isFirm(place: PlaceCard): boolean {
   return place.visited || place.status === "Confirmado" || timeLabel(place.dateStart) !== null
 }
 
-function transportOn(row: TransportRow, day: string): DayItem | null {
+function transportOn(row: TransportRow, day: string, firstDay: string, lastDay: string): DayItem | null {
   const leaves = ymd(row.start) === day
   const at = leaves ? row.start : ymd(row.end) === day ? row.end : null
   if (!at) return null
-  return { kind: "transport", id: row.id, time: timeLabel(at), name: row.name, row, back: !leaves }
+  const isBack = day === lastDay && (ymd(row.start) ?? "") >= firstDay
+  const leg = leaves ? "out" : isBack ? "back" : "arrival"
+  return { kind: "transport", id: row.id, time: timeLabel(at), name: row.name, row, leg }
 }
 
 export function dayPlans(args: {
@@ -46,7 +51,8 @@ export function dayPlans(args: {
 }): { days: DayPlan[]; loose: PlaceCard[] } {
   const { trip, places, stays, transports } = args
   const buckets = bucketPlaces(places, trip.start, trip.end)
-  const lastDay = ymd(trip.end) ?? ymd(trip.start)
+  const firstDay = ymd(trip.start) ?? ""
+  const lastDay = ymd(trip.end) ?? firstDay
   const days = buckets
     .filter((bucket): bucket is typeof bucket & { day: string } => bucket.day !== null)
     .map(({ day, places: dayPlaces }): DayPlan => {
@@ -54,7 +60,7 @@ export function dayPlans(args: {
         .filter(isFirm)
         .map((row) => ({ kind: "place", id: row.id, time: timeLabel(row.dateStart), name: row.name, row }))
       for (const row of transports) {
-        const item = transportOn(row, day)
+        const item = transportOn(row, day, firstDay, lastDay)
         if (item) items.push(item)
       }
       for (const row of stays) {

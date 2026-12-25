@@ -95,9 +95,15 @@ describe("dayPlans", () => {
     const { days } = plan([], [], [{ ...flight, end: "2027-02-16T18:10:00" }])
     assert.deepEqual(days.map((day) => day.items.map((item) => item.time)), [["07:30"], [], ["18:10"]])
     assert.deepEqual(
-      days.flatMap((day) => day.items.map((item) => item.kind === "transport" && item.back)),
-      [false, true],
+      days.flatMap((day) => day.items.map((item) => item.kind === "transport" && item.leg)),
+      ["out", "back"],
     )
+  })
+
+  it("calls an overnight outbound landing an arrival, not a return", () => {
+    const { days } = plan([], [], [{ ...flight, start: "2027-02-13T23:00:00", end: "2027-02-14T06:00:00" }])
+    const item = days[0]?.items[0]
+    assert.equal(item?.kind === "transport" && item.leg, "arrival")
   })
 
   it("shows a same-day arrival once", () => {

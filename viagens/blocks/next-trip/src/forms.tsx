@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import {
   draftError,
   type Draft,
@@ -22,8 +22,14 @@ type ShellProps = {
   children: ReactNode
 }
 
+/** Filling a gap removes its line, and the focus with it. */
+function focusSomewhere() {
+  if (document.activeElement && document.activeElement !== document.body) return
+  document.getElementById("missing-title")?.focus()
+}
+
 function FormShell({ label, entry, create, onClose, children }: ShellProps) {
-  const form = useRef<HTMLFormElement>(null)
+  const form = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -31,8 +37,8 @@ function FormShell({ label, entry, create, onClose, children }: ShellProps) {
     form.current?.querySelector<HTMLElement>("input, select")?.focus()
   }, [])
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
+  // Notion runs blocks in a sandbox that blocks native form submission, so nothing here may rely on it.
+  async function save() {
     if (saving) return
     const problem = draftError(entry)
     setError(problem)
@@ -40,21 +46,27 @@ function FormShell({ label, entry, create, onClose, children }: ShellProps) {
     setSaving(true)
     const result = await create(entry)
     setSaving(false)
-    if (result.ok) onClose()
-    else setError(result.message)
+    if (result.ok) {
+      onClose()
+      window.setTimeout(focusSomewhere)
+    } else setError(result.message)
   }
 
   return (
-    <form
+    <div
+      role="form"
       ref={form}
       className="form"
       aria-label={label}
-      noValidate
-      onSubmit={submit}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation()
           onClose()
+        }
+        const target = event.target
+        if (event.key === "Enter" && target instanceof HTMLInputElement && target.type !== "checkbox") {
+          event.preventDefault()
+          void save()
         }
       }}
     >
@@ -65,14 +77,14 @@ function FormShell({ label, entry, create, onClose, children }: ShellProps) {
         </p>
       ) : null}
       <div className="form-actions">
-        <button type="submit" className="button primary" disabled={saving}>
+        <button type="button" className="button primary" disabled={saving} onClick={() => void save()}>
           {saving ? "A guardar…" : "Guardar"}
         </button>
         <button type="button" className="button" onClick={onClose}>
           Cancelar
         </button>
       </div>
-    </form>
+    </div>
   )
 }
 
@@ -261,7 +273,8 @@ export function AddButton({
   className = "button",
   children,
 }: {
-  label: string
+  /** Only when the visible text is not enough. It has to start with that text. */
+  label?: string
   text?: string
   className?: string
   children: (close: () => void) => ReactNode

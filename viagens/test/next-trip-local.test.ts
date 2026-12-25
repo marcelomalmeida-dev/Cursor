@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { addDraft, applyPatches, isLanded, mergeCreated } from "../blocks/next-trip/src/local.ts"
+import { addDraft, applyPatches, stillWaiting, isLanded, mergeCreated } from "../blocks/next-trip/src/local.ts"
 import type { TripPlace, TripRows } from "../blocks/next-trip/src/model.ts"
 
 function place(over: Partial<TripPlace> = {}): TripPlace {
@@ -40,6 +40,19 @@ describe("rows created here", () => {
     const live = { ...empty(), places: ready([place({ name: "Museu real" })]) }
     const merged = mergeCreated(live, [{ id: "p1", tripId: "t", entry: draft }], "t", "Europe/Lisbon")
     assert.deepEqual(merged.places.rows.map((row) => row.name), ["Museu real"])
+  })
+
+  it("lets go of it once delivered, so a deleted row stays deleted", () => {
+    const created = [{ id: "p1", tripId: "t", entry: draft }]
+    assert.equal(stillWaiting(created, empty()), created)
+    assert.deepEqual(stillWaiting(created, { ...empty(), places: ready([place()]) }), [])
+  })
+
+  it("does not make a source that never arrived look known", () => {
+    const silent = { rows: [], total: 0, capped: false, hasMore: false, status: "no-signal" as const }
+    const rows = addDraft({ ...empty(), places: silent }, "p1", draft, "Europe/Lisbon")
+    assert.equal(rows.places.rows.length, 1)
+    assert.equal(rows.places.total, 0)
   })
 
   it("keeps it on the trip it was made for", () => {

@@ -191,6 +191,11 @@ describe("tripGaps", () => {
     assert.deepEqual(gaps, [{ kind: "pay", amount: 10 }])
   })
 
+  it("asks for dates when the trip has none, never says it is complete", () => {
+    const gaps = tripGaps({ trip: trip({ start: null, end: null }), stays: [], transports: [], today: TODAY })
+    assert.deepEqual(gaps, [{ kind: "dates" }])
+  })
+
   it("does not count a transport without a date, and names it", () => {
     const rows = [transport({ start: null })]
     const gaps = tripGaps({ trip: trip(), stays: [stay()], transports: rows, today: TODAY })

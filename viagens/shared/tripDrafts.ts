@@ -138,7 +138,10 @@ export function draftError(entry: Draft): string | null {
   if (entry.kind === "transport") {
     const { day, time, backDay, backTime, cost, paid } = entry.draft
     if (!day) return "Falta o dia da partida."
-    if (backDay && (backDay < day || (backDay === day && backTime && backTime < time))) {
+    if (backDay && Boolean(time) !== Boolean(backTime)) {
+      return "Põe a hora da ida e da volta, ou deixa as duas vazias."
+    }
+    if (backDay && (backDay < day || (backDay === day && backTime < time))) {
       return "A volta tem de ser depois da ida."
     }
     if ([cost, paid].some((text) => parseAmount(text) === "invalid")) return BAD_AMOUNT

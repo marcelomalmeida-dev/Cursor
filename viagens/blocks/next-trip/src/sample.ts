@@ -9,10 +9,11 @@ import type { NextTripData, TripPlace, TripRows } from "./model.ts"
 export const SCENARIOS = [
   { id: "vazia", label: "Longe, vazia", today: "2026-12-25" },
   { id: "meio", label: "Longe, a meio", today: "2026-12-25" },
-  { id: "perto", label: "Faltam 10 dias", today: "2027-04-11" },
-  { id: "durante", label: "Durante", today: "2027-04-23" },
+  { id: "perto", label: "Faltam 10 dias", today: "2027-04-26" },
+  { id: "durante", label: "Durante", today: "2027-05-08" },
   { id: "completa", label: "Completa", today: "2027-03-01" },
   { id: "passada", label: "Passada", today: "2027-06-01" },
+  { id: "semdatas", label: "Sem datas", today: "2026-12-25" },
   { id: "sinal", label: "Sem sinal", today: "2026-12-25" },
   { id: "nenhuma", label: "Nenhuma marcada", today: "2028-01-01" },
 ] as const
@@ -23,12 +24,12 @@ export function ready<T>(rows: T[]): SourceState<T> {
   return { rows, total: rows.length, capped: false, hasMore: false, status: "ready" }
 }
 
-const FAR = "sample-basileia"
-const BUSY = "sample-bilbao"
+const FAR = "sample-lucerna"
+const BUSY = "sample-bordeus"
 
 export const TRIPS: Trip[] = [
-  { id: FAR, title: "Basileia Carnaval", start: "2027-02-14", end: "2027-02-17", people: null, lat: 47.5596, lon: 7.5886 },
-  { id: BUSY, title: "Bilbao e San Sebastián", start: "2027-04-21", end: "2027-04-27", people: 3, lat: 43.317, lon: -1.978 },
+  { id: FAR, title: "Lucerna", start: "2027-02-09", end: "2027-02-12", people: null, lat: 47.0502, lon: 8.3093 },
+  { id: BUSY, title: "Bordéus e Baiona", start: "2027-05-06", end: "2027-05-12", people: 3, lat: 44.0, lon: -1.0 },
   { id: "sample-porto", title: "Porto", start: "2026-06-10", end: "2026-06-12", people: 2, lat: 41.15, lon: -8.61 },
   { id: "sample-sevilha", title: "Sevilha", start: "2025-05-01", end: "2025-05-04", people: 2, lat: 37.39, lon: -5.99 },
   { id: "sample-copenhaga", title: "Copenhaga", start: null, end: null, people: null, lat: null, lon: null },
@@ -38,7 +39,7 @@ export const TRIPS: Trip[] = [
 const WISHES: Wish[] = [
   { id: "wish-napoles", name: "Napoles", status: "Em Análise", start: "2027-10-01", end: "2027-10-04", flights: 90, stay: 240, tripIds: [] },
   { id: "wish-costa", name: "Costa Brava", status: "Ideia", start: null, end: null, flights: null, stay: null, tripIds: [] },
-  { id: "wish-basileia", name: "Basileia", status: "Reservado", start: null, end: null, flights: 100, stay: null, tripIds: [FAR] },
+  { id: "wish-lucerna", name: "Lucerna", status: "Reservado", start: null, end: null, flights: 100, stay: null, tripIds: [FAR] },
   { id: "wish-fora", name: "Descartada", status: "Descartado", start: null, end: null, flights: null, stay: null, tripIds: [] },
 ]
 
@@ -51,23 +52,26 @@ function ride(id: string, name: string, kind: string, start: string | null, end:
 }
 
 const PLACE_NAMES = [
-  "Museu Guggenheim", "Casco Viejo", "Mercado de la Ribera", "Funicular de Artxanda", "Ponte Zubizuri",
-  "Azkuna Zentroa", "Ponte Vizcaya", "San Juan de Gaztelugatxe", "Mundaka", "Gernika", "Playa de la Concha",
-  "Monte Igueldo", "Monte Urgull", "Peine del Viento", "Parte Vieja", "Mercado de la Bretxa", "Aquário",
-  "Getaria", "Zumaia, flysch", "Hondarribia", "Museu de San Telmo", "Chillida Leku", "Plaza Nueva",
-  "Parque de Doña Casilda", "Catedral de Santiago", "Teatro Arriaga", "Isla de Santa Clara", "Tabakalera",
+  "Praça da Bolsa", "Espelho de Água", "Mercado dos Capuchinhos", "Cité du Vin", "Ponte de Pedra",
+  "Catedral de Santo André", "Porta Cailhau", "Jardim Público", "Rua Sainte-Catherine", "Grande Teatro",
+  "Duna do Pilat", "Arcachon", "Saint-Émilion", "Museu de Aquitânia", "Darwin", "Base Submarina",
+  "Catedral de Baiona", "Museu Basco", "Muralhas de Baiona", "Halles de Baiona", "Biarritz, farol",
+  "Rochedo da Virgem", "Grande Praia", "Porto dos Pescadores", "Espelette", "Saint-Jean-de-Luz",
+  "Côte des Basques", "Guéthary",
 ]
 const CATEGORIES = ["Atração", "Vila/Cidade", "Comida", "Natureza", "Monumentos", "Mercado"]
 
+const pad = (day: number) => String(day).padStart(2, "0")
+
 function places(count: number): TripPlace[] {
   return PLACE_NAMES.slice(0, count).map((name, index) => {
-    const day = 21 + Math.floor(index / 4)
+    const day = 6 + Math.floor(index / 4)
     const firm = index % 4 === 0
-    const west = day < 24
+    const west = day < 9
     return {
       id: `place-${index}`,
       name,
-      dateStart: index >= count - 4 ? null : firm ? `2027-04-${day}T10:30:00` : `2027-04-${day}`,
+      dateStart: index >= count - 4 ? null : firm ? `2027-05-${pad(day)}T10:30:00` : `2027-05-${pad(day)}`,
       dateEnd: null,
       status: firm || index % 7 === 1 ? "Confirmado" : "Ideia",
       visited: false,
@@ -75,8 +79,8 @@ function places(count: number): TripPlace[] {
       category: CATEGORIES[index % CATEGORIES.length]!,
       transport: null,
       areaIds: [],
-      lat: index % 9 === 8 ? null : (west ? 43.262 : 43.319) + ((index * 7) % 10) / 1000,
-      lon: index % 9 === 8 ? null : (west ? -2.934 : -1.985) + ((index * 3) % 10) / 700,
+      lat: index % 9 === 8 ? null : (west ? 44.838 : 43.492) + ((index * 7) % 10) / 1000,
+      lon: index % 9 === 8 ? null : (west ? -0.575 : -1.476) + ((index * 3) % 10) / 700,
       address: "Morada de exemplo",
     }
   })
@@ -84,10 +88,10 @@ function places(count: number): TripPlace[] {
 
 const busy: TripRows = {
   stays: ready([
-    stay("stay-1", "Apartamento Exemplo", "2027-04-21T15:00:00", "2027-04-24T11:00:00", 300, 300),
-    stay("stay-2", "Hotel Exemplo", "2027-04-24T14:00:00", "2027-04-27T11:00:00", 360, 100),
+    stay("stay-1", "Apartamento Exemplo", "2027-05-06T15:00:00", "2027-05-09T11:00:00", 300, 300),
+    stay("stay-2", "Hotel Exemplo", "2027-05-09T14:00:00", "2027-05-12T11:00:00", 360, 100),
   ]),
-  transports: ready([ride("ride-1", "Voo de ida", "Voos", "2027-04-21T07:30:00", null, 150, 150)]),
+  transports: ready([ride("ride-1", "Voo de ida", "Voos", "2027-05-06T07:30:00", null, 150, 150)]),
   places: ready(places(28)),
 }
 
@@ -98,7 +102,7 @@ const ROWS: Record<ScenarioId, { chosen: string | null; rows: TripRows }> = {
   meio: {
     chosen: BUSY,
     rows: {
-      stays: ready([stay("stay-1", "Apartamento Exemplo", "2027-04-22", "2027-04-24", 200, 50)]),
+      stays: ready([stay("stay-1", "Apartamento Exemplo", "2027-05-07", "2027-05-09", 200, 50)]),
       transports: ready([ride("ride-0", "Voos ida e volta", "Voos", null, null, 150, 150)]),
       places: ready(places(5)),
     },
@@ -110,10 +114,11 @@ const ROWS: Record<ScenarioId, { chosen: string | null; rows: TripRows }> = {
     rows: {
       ...busy,
       stays: ready(busy.stays.rows.map((row) => ({ ...row, paid: row.price }))),
-      transports: ready([ride("ride-1", "Voos ida e volta", "Voos", "2027-04-21T07:30:00", "2027-04-27T18:10:00", 300, 300)]),
+      transports: ready([ride("ride-1", "Voos ida e volta", "Voos", "2027-05-06T07:30:00", "2027-05-12T18:10:00", 300, 300)]),
     },
   },
   passada: { chosen: BUSY, rows: busy },
+  semdatas: { chosen: "sample-copenhaga", rows: EMPTY },
   sinal: {
     chosen: null,
     rows: { stays: { ...emptySource(), status: "no-signal" }, transports: ready([]), places: ready([]) },

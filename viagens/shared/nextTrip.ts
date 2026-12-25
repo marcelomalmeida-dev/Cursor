@@ -82,6 +82,7 @@ export function leadOf(trip: Trip, today: string): Lead {
 }
 
 export type Gap =
+  | { kind: "dates" }
   | { kind: "transport-out"; day: string }
   | { kind: "transport-back"; day: string }
   | { kind: "nights"; from: string; to: string; nights: number }
@@ -123,6 +124,7 @@ export function tripGaps(args: {
   const start = firstDay(trip)
   const end = lastDay(trip)
   const gaps: Gap[] = []
+  if (!start) gaps.push({ kind: "dates" })
   if (start && end >= today) {
     const travels = (day: string) => transports.some((row) => travelsOn(row, day))
     if (start >= today && !travels(start)) gaps.push({ kind: "transport-out", day: start })

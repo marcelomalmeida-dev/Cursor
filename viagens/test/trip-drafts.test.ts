@@ -120,6 +120,13 @@ describe("draftError", () => {
   it("refuses a return before the departure", () => {
     assert.match(draftError({ kind: "transport", draft: { ...ride, backDay: "2027-02-13" } }) ?? "", /volta/i)
   })
+  it("wants both hours or neither on a return ticket", () => {
+    const back = { ...ride, backDay: "2027-02-17" }
+    assert.equal(draftError({ kind: "transport", draft: back }), null)
+    assert.equal(draftError({ kind: "transport", draft: { ...back, time: "07:30", backTime: "18:00" } }), null)
+    assert.match(draftError({ kind: "transport", draft: { ...back, time: "07:30" } }) ?? "", /hora/i)
+    assert.match(draftError({ kind: "transport", draft: { ...back, backTime: "18:00" } }) ?? "", /hora/i)
+  })
   it("refuses missing names, dates and bad amounts", () => {
     assert.ok(draftError({ kind: "stay", draft: { ...stay, name: " " } }))
     assert.ok(draftError({ kind: "transport", draft: { ...ride, day: "" } }))

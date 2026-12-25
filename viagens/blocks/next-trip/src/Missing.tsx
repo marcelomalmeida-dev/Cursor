@@ -21,7 +21,7 @@ export function Missing({ trip, gaps, stays, transports, wish, actions }: Props)
   const undated = undatedTransports(transports)
   return (
     <section className="section" aria-labelledby="missing-title">
-      <h2 id="missing-title">O que falta</h2>
+      <h2 id="missing-title" tabIndex={-1}>O que falta</h2>
       {gaps.length === 0 ? (
         <p className="all-good">
           <span className="led on" aria-hidden="true" />
@@ -80,6 +80,19 @@ function GapLine({
             />
           )}
         </AddButton>
+      </>
+    )
+  }
+  if (gap.kind === "dates") {
+    return (
+      <>
+        <div className="row-text">
+          <p className="row-name">Faltam as datas</p>
+          <p className="row-meta">Com datas dá para ver o que falta e planear os dias.</p>
+        </div>
+        <button type="button" className="button" onClick={() => actions.open("trip", trip.id)}>
+          Pôr datas
+        </button>
       </>
     )
   }

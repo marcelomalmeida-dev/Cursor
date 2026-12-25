@@ -56,9 +56,14 @@ export function MapView({
     return () => observer.disconnect()
   }, [])
 
+  // Refit when the pins move, not every time the list is rebuilt around the reader.
+  const spots = pinned.map((place) => `${place.lat},${place.lon}`).join(" ")
+  const latest = useRef(pinned)
+  latest.current = pinned
+
   useEffect(() => {
     if (selectedId) return
-    const bounds = boundsOf(focusPlaces(pinned))
+    const bounds = boundsOf(focusPlaces(latest.current))
     if (!bounds) {
       if (fallbackLat !== null && fallbackLon !== null) {
         setView({ zoom: 11, lat: fallbackLat, lon: fallbackLon })
@@ -68,7 +73,7 @@ export function MapView({
     if (size.width < 40) return
     const fit = fitView(bounds, size.width, size.height)
     setView({ ...fit, zoom: Math.min(fit.zoom, maxFitZoom) })
-  }, [pinned, selectedId, size.width, size.height, fallbackLat, fallbackLon, maxFitZoom])
+  }, [spots, selectedId, size.width, size.height, fallbackLat, fallbackLon, maxFitZoom])
 
   useEffect(() => {
     if (!selectedId) return

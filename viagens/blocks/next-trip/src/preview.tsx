@@ -45,7 +45,7 @@ function Preview() {
       }),
     visit: (id, visited) => patchPlace(id, () => ({ visited })),
     setPeople: async (people) => {
-      const id = chosenId ?? "sample-basileia"
+      const id = chosenId ?? "sample-lucerna"
       setData((prev) => ({
         ...prev,
         trips: ready(prev.trips.rows.map((trip) => (trip.id === id ? { ...trip, people } : trip))),
