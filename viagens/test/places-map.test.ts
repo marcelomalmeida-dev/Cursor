@@ -15,8 +15,8 @@ import {
 const places: MapPlace[] = [
   {
     id: "a",
-    name: "Bristol",
-    trip: "Bristol & Bath",
+    name: "Museu",
+    trip: "Lyon",
     year: "2025",
     date: "2025-11-27",
     category: "Atração",
@@ -28,8 +28,8 @@ const places: MapPlace[] = [
   },
   {
     id: "b",
-    name: "Manchester",
-    trip: "Manchester e Liverpool",
+    name: "Mercado",
+    trip: "Viena",
     year: "2026",
     date: "2026-12-03",
     category: "Comida",

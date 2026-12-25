@@ -19,7 +19,7 @@ import { placeCounts } from "../shared/places.ts"
 const places: PlaceCard[] = [
   {
     id: "1",
-    name: "Guggenheim",
+    name: "Cité du Vin",
     dateStart: "2027-04-22T10:00:00",
     dateEnd: null,
     status: "Confirmado",
@@ -151,7 +151,7 @@ describe("no-signal", () => {
 
   it("treats a successful empty list as ready", () => {
     resetLastGood()
-    const empty = settle("basileia", [], false, false, false)
+    const empty = settle("lucerna", [], false, false, false)
     assert.equal(empty.status, "ready")
     assert.equal(empty.rows.length, 0)
   })

@@ -7,13 +7,13 @@ import "./index.css"
 
 const query = new URLSearchParams(location.search)
 const theme = query.get("theme") === "dark" ? "dark" : "light"
-const initial = (query.get("trip") as ScenarioId | null) ?? "bilbao"
+const initial = (query.get("trip") as ScenarioId | null) ?? "bordeus"
 
 document.body.style.background = theme === "dark" ? "#1f2326" : "#eceeec"
 
 function Preview() {
   const [scenario, setScenario] = useState<ScenarioId>(
-    ["bilbao", "basileia", "ongoing"].includes(initial) ? initial : "bilbao",
+    ["bordeus", "lucerna", "ongoing"].includes(initial) ? initial : "bordeus",
   )
   const [data, setData] = useState(() => sampleBoard(scenario))
   const [error, setError] = useState<string | null>(null)

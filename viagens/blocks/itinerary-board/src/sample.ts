@@ -1,7 +1,7 @@
 import type { PlaceCard } from "../../../shared/itinerary.ts"
 import { emptySource, type SourceState } from "../../../shared/signal.ts"
 
-export type ScenarioId = "bilbao" | "basileia" | "ongoing"
+export type ScenarioId = "bordeus" | "lucerna" | "ongoing"
 
 export type AreaRow = { id: string; name: string }
 
@@ -22,58 +22,58 @@ function ready<T>(rows: T[]): SourceState<T> {
   return { rows, total: rows.length, capped: false, hasMore: false, status: "ready" }
 }
 
-const bilbaoPlaces: PlaceCard[] = [
+const bordeusPlaces: PlaceCard[] = [
   {
     id: "p1",
-    name: "Mercado de la Ribera",
-    dateStart: "2027-04-21T18:30:00",
+    name: "Mercado dos Capuchinhos",
+    dateStart: "2027-05-06T18:30:00",
     dateEnd: null,
     status: "Confirmado",
     visited: false,
     cost: 0,
     category: "Mercado",
     transport: "A Pé",
-    areaIds: ["a-bilbao"],
+    areaIds: ["a-bordeus"],
   },
   {
     id: "p2",
-    name: "Guggenheim Bilbao",
-    dateStart: "2027-04-22T10:00:00",
-    dateEnd: "2027-04-22T13:00:00",
+    name: "Cité du Vin",
+    dateStart: "2027-05-07T10:00:00",
+    dateEnd: "2027-05-07T13:00:00",
     status: "Confirmado",
     visited: false,
     cost: 18,
     category: "Atração",
     transport: "A Pé",
-    areaIds: ["a-bilbao"],
+    areaIds: ["a-bordeus"],
   },
   {
     id: "p3",
-    name: "Casco Viejo",
-    dateStart: "2027-04-22",
+    name: "Porta Cailhau",
+    dateStart: "2027-05-07",
     dateEnd: null,
     status: "Confirmado",
     visited: false,
     cost: null,
     category: "Vila/Cidade",
     transport: "A Pé",
-    areaIds: ["a-bilbao"],
+    areaIds: ["a-bordeus"],
   },
   {
     id: "p4",
-    name: "Pintxos em San Sebastián",
-    dateStart: "2027-04-25T20:00:00",
+    name: "Jantar em Baiona",
+    dateStart: "2027-05-10T20:00:00",
     dateEnd: null,
     status: "Ideia",
     visited: false,
     cost: 45,
     category: "Comida",
     transport: "A Pé",
-    areaIds: ["a-ss"],
+    areaIds: ["a-baiona"],
   },
   {
     id: "p5",
-    name: "Monte Igueldo",
+    name: "Muralhas de Baiona",
     dateStart: null,
     dateEnd: null,
     status: "Ideia",
@@ -81,24 +81,24 @@ const bilbaoPlaces: PlaceCard[] = [
     cost: 12,
     category: "Natureza",
     transport: "Autocarro",
-    areaIds: ["a-ss"],
+    areaIds: ["a-baiona"],
   },
   {
     id: "p6",
-    name: "Praia de La Concha",
-    dateStart: "2027-04-26",
+    name: "Grande Praia",
+    dateStart: "2027-05-11",
     dateEnd: null,
     status: "Confirmado",
     visited: false,
     cost: null,
     category: "Natureza",
     transport: "A Pé",
-    areaIds: ["a-ss"],
+    areaIds: ["a-baiona"],
   },
   {
     id: "p7",
     name: "Almoço fora das datas",
-    dateStart: "2027-04-20",
+    dateStart: "2027-05-05",
     dateEnd: null,
     status: "Ideia",
     visited: false,
@@ -110,14 +110,14 @@ const bilbaoPlaces: PlaceCard[] = [
 ]
 
 export function sampleBoard(scenario: ScenarioId): BoardData {
-  if (scenario === "basileia") {
+  if (scenario === "lucerna") {
     return {
       trip: ready([
         {
-          id: "basileia",
-          title: "Basileia Carnaval 2027",
-          start: "2027-02-14",
-          end: "2027-02-17",
+          id: "lucerna",
+          title: "Lucerna 2027",
+          start: "2027-02-09",
+          end: "2027-02-12",
         },
       ]),
       places: ready([]),
@@ -128,8 +128,8 @@ export function sampleBoard(scenario: ScenarioId): BoardData {
     return {
       trip: ready([
         {
-          id: "manchester",
-          title: "Manchester & Liverpool",
+          id: "praga",
+          title: "Praga & Brno",
           start: "2026-12-23",
           end: "2026-12-27",
         },
@@ -137,7 +137,7 @@ export function sampleBoard(scenario: ScenarioId): BoardData {
       places: ready([
         {
           id: "m1",
-          name: "Maison Café",
+          name: "Café Exemplo",
           dateStart: "2026-12-25T11:50:00",
           dateEnd: "2026-12-25T12:40:00",
           status: "Confirmado",
@@ -145,11 +145,11 @@ export function sampleBoard(scenario: ScenarioId): BoardData {
           cost: null,
           category: "Comida",
           transport: "A Pé",
-          areaIds: ["a-nq"],
+          areaIds: ["a-velha"],
         },
         {
           id: "m2",
-          name: "Manchester Cathedral",
+          name: "Ponte Carlos",
           dateStart: "2026-12-24",
           dateEnd: null,
           status: "Ideia",
@@ -157,11 +157,11 @@ export function sampleBoard(scenario: ScenarioId): BoardData {
           cost: null,
           category: "Monumentos",
           transport: "A Pé",
-          areaIds: ["a-nq"],
+          areaIds: ["a-velha"],
         },
         {
           id: "m3",
-          name: "The Whitworth",
+          name: "Museu Nacional",
           dateStart: null,
           dateEnd: null,
           status: "Ideia",
@@ -169,28 +169,28 @@ export function sampleBoard(scenario: ScenarioId): BoardData {
           cost: null,
           category: "Atração",
           transport: "A Pé",
-          areaIds: ["a-ox"],
+          areaIds: ["a-vino"],
         },
       ]),
       areas: ready([
-        { id: "a-nq", name: "Northern Quarter" },
-        { id: "a-ox", name: "Oxford Road / Universidade" },
+        { id: "a-velha", name: "Cidade Velha" },
+        { id: "a-vino", name: "Vinohrady" },
       ]),
     }
   }
   return {
     trip: ready([
       {
-        id: "bilbao",
-        title: "Bilbao & San Sebastián 2027",
-        start: "2027-04-21",
-        end: "2027-04-27",
+        id: "bordeus",
+        title: "Bordéus & Baiona 2027",
+        start: "2027-05-06",
+        end: "2027-05-12",
       },
     ]),
-    places: ready(bilbaoPlaces),
+    places: ready(bordeusPlaces),
     areas: ready([
-      { id: "a-bilbao", name: "Bilbao" },
-      { id: "a-ss", name: "San Sebastián" },
+      { id: "a-bordeus", name: "Bordéus" },
+      { id: "a-baiona", name: "Baiona" },
     ]),
   }
 }
@@ -200,7 +200,7 @@ export function loadingBoard(): BoardData {
 }
 
 export const SCENARIOS: Array<{ id: ScenarioId; label: string }> = [
-  { id: "bilbao", label: "Bilbao 2027" },
-  { id: "basileia", label: "Basileia vazio" },
+  { id: "bordeus", label: "Bordéus 2027" },
+  { id: "lucerna", label: "Lucerna vazio" },
   { id: "ongoing", label: "Em viagem" },
 ]

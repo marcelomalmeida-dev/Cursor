@@ -78,7 +78,7 @@ describe("splitTrips", () => {
         trip({ id: "later", start: "2027-04-21", end: "2027-04-27" }),
         trip({ id: "next" }),
         trip({ id: "old", start: "2025-05-01", end: "2025-05-03" }),
-        trip({ id: "recent", start: "2026-12-03", end: "2026-12-07" }),
+        trip({ id: "recent", start: "2026-11-10", end: "2026-11-14" }),
         trip({ id: "idea", start: null, end: null }),
       ],
       TODAY,
