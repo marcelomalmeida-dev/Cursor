@@ -1,0 +1,97 @@
+import { timeLabel, ymd } from "../../../shared/dates.ts"
+import type { TransportRow } from "../../../shared/nextTrip.ts"
+import type { StayRow } from "../../../shared/stay.ts"
+import { dateValue, parseAmount, transportName, type Draft } from "../../../shared/tripDrafts.ts"
+import type { TripPlace, TripRows } from "./model.ts"
+
+function amount(text: string): number | null {
+  const value = parseAmount(text)
+  return typeof value === "number" ? value : null
+}
+
+/** The row a saved form will become, so the page shows it before Notion answers back. */
+export function addDraft(rows: TripRows, id: string, entry: Draft, timeZone: string): TripRows {
+  if (entry.kind === "transport") {
+    const { draft } = entry
+    const date = dateValue(draft.day, draft.time, draft.backDay, draft.backTime, timeZone)
+    const row: TransportRow = {
+      id,
+      name: transportName(draft),
+      kind: draft.kind,
+      start: date?.start ?? null,
+      end: date?.end ?? null,
+      cost: amount(draft.cost),
+      paid: amount(draft.paid),
+    }
+    return { ...rows, transports: withRow(rows.transports, row) }
+  }
+  if (entry.kind === "stay") {
+    const { draft } = entry
+    const row: StayRow = {
+      id,
+      name: draft.name.trim(),
+      address: null,
+      checkIn: ymd(draft.checkIn),
+      checkOut: ymd(draft.checkOut),
+      conditions: null,
+      status: null,
+      price: amount(draft.price),
+      paid: amount(draft.paid),
+    }
+    return { ...rows, stays: withRow(rows.stays, row) }
+  }
+  const { draft } = entry
+  const row: TripPlace = {
+    id,
+    name: draft.name.trim(),
+    dateStart: dateValue(draft.day, draft.time, "", "", timeZone)?.start ?? null,
+    dateEnd: null,
+    status: draft.confirmed ? "Confirmado" : "Ideia",
+    visited: false,
+    cost: null,
+    category: null,
+    transport: null,
+    areaIds: [],
+    lat: null,
+    lon: null,
+    address: null,
+  }
+  return { ...rows, places: withRow(rows.places, row) }
+}
+
+function withRow<Row extends { id: string }, Source extends { rows: Row[]; total: number }>(
+  source: Source,
+  row: Row,
+): Source {
+  if (source.rows.some((entry) => entry.id === row.id)) return source
+  return { ...source, rows: [...source.rows, row], total: source.total + 1 }
+}
+
+export type Created = { id: string; tripId: string; entry: Draft }
+
+/** Adds the rows made here that the live query has not delivered yet. */
+export function mergeCreated(rows: TripRows, created: Created[], tripId: string, timeZone: string): TripRows {
+  return created
+    .filter((row) => row.tripId === tripId)
+    .reduce((all, row) => addDraft(all, row.id, row.entry, timeZone), rows)
+}
+
+export type PlacePatch = { dateStart?: string | null; dateEnd?: string | null; visited?: boolean }
+
+export function applyPatches(rows: TripPlace[], patches: ReadonlyMap<string, PlacePatch>): TripPlace[] {
+  return rows.map((row) => {
+    const patch = patches.get(row.id)
+    return patch ? { ...row, ...patch } : row
+  })
+}
+
+function sameMoment(a: string | null, b: string | null): boolean {
+  return ymd(a) === ymd(b) && timeLabel(a) === timeLabel(b)
+}
+
+/** True when the live row already says what we wrote. Notion adds an offset to times. */
+export function isLanded(row: TripPlace, patch: PlacePatch): boolean {
+  if (patch.visited !== undefined && row.visited !== patch.visited) return false
+  if (patch.dateStart !== undefined && !sameMoment(row.dateStart, patch.dateStart)) return false
+  return true
+}

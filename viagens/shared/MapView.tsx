@@ -7,17 +7,32 @@ import {
   project,
   unproject,
   type MapPlace,
-} from "../../../shared/placesMap.ts"
+} from "./placesMap.ts"
 
 type Props = {
   places: MapPlace[]
   selectedId: string | null
   onSelect: (id: string) => void
+  /** Off when the map sits inside a page that has to scroll. */
+  wheelZoom?: boolean
+  /** Where to look when there are no pins yet. */
+  fallback?: { lat: number; lon: number } | null
+  /** Closest zoom used when fitting the pins on its own. */
+  maxFitZoom?: number
 }
 
 type View = { zoom: number; lat: number; lon: number }
 
-export function MapView({ places, selectedId, onSelect }: Props) {
+export function MapView({
+  places,
+  selectedId,
+  onSelect,
+  wheelZoom = true,
+  fallback = null,
+  maxFitZoom = 16,
+}: Props) {
+  const fallbackLat = fallback?.lat ?? null
+  const fallbackLon = fallback?.lon ?? null
   const frame = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 800, height: 460 })
   const [view, setView] = useState<View>({ zoom: 5, lat: 54.5, lon: -3.2 })
@@ -44,9 +59,16 @@ export function MapView({ places, selectedId, onSelect }: Props) {
   useEffect(() => {
     if (selectedId) return
     const bounds = boundsOf(focusPlaces(pinned))
-    if (!bounds || size.width < 40) return
-    setView(fitView(bounds, size.width, size.height))
-  }, [pinned, selectedId, size.width, size.height])
+    if (!bounds) {
+      if (fallbackLat !== null && fallbackLon !== null) {
+        setView({ zoom: 11, lat: fallbackLat, lon: fallbackLon })
+      }
+      return
+    }
+    if (size.width < 40) return
+    const fit = fitView(bounds, size.width, size.height)
+    setView({ ...fit, zoom: Math.min(fit.zoom, maxFitZoom) })
+  }, [pinned, selectedId, size.width, size.height, fallbackLat, fallbackLon, maxFitZoom])
 
   useEffect(() => {
     if (!selectedId) return
@@ -117,7 +139,11 @@ export function MapView({ places, selectedId, onSelect }: Props) {
       onPointerUp={() => {
         drag.current = null
       }}
+      onPointerCancel={() => {
+        drag.current = null
+      }}
       onWheel={(event) => {
+        if (!wheelZoom) return
         event.preventDefault()
         zoomBy(event.deltaY > 0 ? -0.5 : 0.5)
       }}
@@ -128,6 +154,9 @@ export function MapView({ places, selectedId, onSelect }: Props) {
           className="tile"
           alt=""
           draggable={false}
+          onError={(event) => {
+            event.currentTarget.style.visibility = "hidden"
+          }}
           src={tile.url}
           style={{ left: tile.left, top: tile.top, width: tile.size, height: tile.size }}
         />

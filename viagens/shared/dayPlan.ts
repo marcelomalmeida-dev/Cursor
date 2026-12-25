@@ -4,7 +4,7 @@ import type { TransportRow, Trip } from "./nextTrip.ts"
 import { coversNight, type StayRow } from "./stay.ts"
 
 export type DayItem =
-  | { kind: "transport"; id: string; time: string | null; name: string; row: TransportRow }
+  | { kind: "transport"; id: string; time: string | null; name: string; row: TransportRow; back: boolean }
   | { kind: "check-in" | "check-out"; id: string; time: string | null; name: string; row: StayRow }
   | { kind: "place"; id: string; time: string | null; name: string; row: PlaceCard }
 
@@ -32,9 +32,10 @@ function isFirm(place: PlaceCard): boolean {
 }
 
 function transportOn(row: TransportRow, day: string): DayItem | null {
-  const at = ymd(row.start) === day ? row.start : ymd(row.end) === day ? row.end : null
+  const leaves = ymd(row.start) === day
+  const at = leaves ? row.start : ymd(row.end) === day ? row.end : null
   if (!at) return null
-  return { kind: "transport", id: row.id, time: timeLabel(at), name: row.name, row }
+  return { kind: "transport", id: row.id, time: timeLabel(at), name: row.name, row, back: !leaves }
 }
 
 export function dayPlans(args: {

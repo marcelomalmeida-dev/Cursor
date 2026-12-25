@@ -82,10 +82,15 @@ function withOptional(
   return props
 }
 
+/** What a transport is called when the form leaves the name empty. */
+export function transportName(draft: Pick<TransportDraft, "name" | "kind">): string {
+  return draft.name.trim() || (draft.kind === "Voos" ? "Voo" : draft.kind)
+}
+
 export function transportProps(draft: TransportDraft, tripId: string, timeZone: string): PropertyWrites {
   return withOptional(
     {
-      transporte: title(draft.name.trim() || draft.kind),
+      transporte: title(transportName(draft)),
       tipo: { type: "select", select: { name: draft.kind } },
       destinos: { type: "relation", relation: [{ id: tripId }] },
     },

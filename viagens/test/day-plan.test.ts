@@ -94,6 +94,10 @@ describe("dayPlans", () => {
   it("shows a return ticket on both days", () => {
     const { days } = plan([], [], [{ ...flight, end: "2027-02-16T18:10:00" }])
     assert.deepEqual(days.map((day) => day.items.map((item) => item.time)), [["07:30"], [], ["18:10"]])
+    assert.deepEqual(
+      days.flatMap((day) => day.items.map((item) => item.kind === "transport" && item.back)),
+      [false, true],
+    )
   })
 
   it("shows a same-day arrival once", () => {

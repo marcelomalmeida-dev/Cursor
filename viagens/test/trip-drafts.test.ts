@@ -76,6 +76,13 @@ describe("property writes", () => {
       title: [{ type: "text", text: { content: "Comboio" } }],
     })
   })
+  it("names an unnamed flight in the singular", () => {
+    const draft = { name: "", kind: "Voos", day: "2027-02-14", time: "", backDay: "", backTime: "", cost: "", paid: "" }
+    assert.deepEqual(transportProps(draft, TRIP, TZ).transporte, {
+      type: "title",
+      title: [{ type: "text", text: { content: "Voo" } }],
+    })
+  })
   it("writes a stay with check-in and check-out", () => {
     const props = stayProps(
       { name: "Hotel", checkIn: "2027-02-14", checkOut: "2027-02-17", price: "300", paid: "0" },

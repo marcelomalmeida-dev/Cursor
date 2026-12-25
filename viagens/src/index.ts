@@ -196,3 +196,76 @@ worker.customBlock("placesMap", {
     { action: "network.fetch", resource: "https://cdn.myvegantown.org.uk" },
   ],
 })
+
+const wishlist = {
+  name: "Wishlist de Destinos",
+  description: "Ideias de viagem, com datas e preços vistos.",
+  properties: {
+    destino: { name: "Destino", type: "title" as const },
+    estado: { name: "Estado", type: "select" as const },
+    data: { name: "Data", type: "date" as const },
+    voos: { name: "Voos", type: "number" as const },
+    estadia: { name: "Estadia", type: "number" as const },
+    destinoPlaneado: { name: "Destino Planeado", type: "relation" as const },
+  },
+}
+
+worker.customBlock("nextTrip", {
+  path: "./blocks/next-trip",
+  command: "npx vite build",
+  output: "dist",
+  name: "Próxima viagem",
+  description:
+    "Abre na próxima viagem: o que falta, dia a dia, custos, estadia e mapa. Junta transportes, estadias e locais.",
+  slashCommand: "proxima-viagem",
+  version: 1,
+  dataSources: {
+    destinos,
+    estadias,
+    transportes: {
+      ...transportes,
+      properties: {
+        ...transportes.properties,
+        data: { name: "Data", type: "date" as const },
+      },
+    },
+    locais: {
+      name: locais.name,
+      description: locais.description,
+      properties: {
+        name: locais.properties.name,
+        data: locais.properties.data,
+        estado: locais.properties.estado,
+        visitado: locais.properties.visitado,
+        custo: locais.properties.custo,
+        categoria: locais.properties.categoria,
+        morada: locais.properties.morada,
+        destinos: locais.properties.destinos,
+      },
+    },
+    wishlist,
+  },
+  pages: {},
+  grants: [
+    {
+      action: "page.read",
+      resource: [
+        "containing_page",
+        "data_source:destinos",
+        "data_source:estadias",
+        "data_source:transportes",
+        "data_source:locais",
+        "data_source:wishlist",
+      ],
+    },
+    {
+      action: "page.insert",
+      resource: ["data_source:estadias", "data_source:transportes", "data_source:locais"],
+    },
+    {
+      action: "page.update",
+      resource: ["data_source:destinos", "data_source:locais"],
+    },
+    { action: "network.fetch", resource: "https://tile.openstreetmap.org" },
+  ],
+})

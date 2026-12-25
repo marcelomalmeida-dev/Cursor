@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react"
 import { formatDayPt } from "../../../shared/dates.ts"
+import { MapView } from "../../../shared/MapView.tsx"
 import { filterYear, yearsOf, type MapPlace } from "../../../shared/placesMap.ts"
 import { Symbol } from "../../../shared/Symbol.tsx"
 import type { SourceState } from "../../../shared/signal.ts"
-import { MapView } from "./MapView.tsx"
 
 export type MapData = {
   places: SourceState<MapPlace>
