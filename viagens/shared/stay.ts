@@ -13,7 +13,7 @@ export type StayRow = {
   paid: number | null
 }
 
-function coversNight(stay: StayRow, night: string): boolean {
+export function coversNight(stay: StayRow, night: string): boolean {
   const checkIn = ymd(stay.checkIn)
   if (!checkIn) return false
   const checkOut = ymd(stay.checkOut)
