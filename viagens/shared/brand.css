@@ -1,0 +1,377 @@
+@import "@fontsource/archivo/600.css";
+@import "@fontsource/archivo/700.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+
+:root {
+  color-scheme: light dark;
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  background: transparent;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: transparent;
+}
+
+.app {
+  --bg: #eceeec;
+  --raise: #e1e4e1;
+  --bright: #15181a;
+  --text: #1f2326;
+  --body: #2b2f31;
+  --soft: #42484b;
+  --muted: #565c5f;
+  --line: #c9cecb;
+  --wire: #a6ada9;
+  --led-off: #aeb5b1;
+  --signal: #e54400;
+  --signal-text: #b63200;
+  --rail-pass: #2e6f52;
+  --rail-cool: #3b5b76;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  width: 100%;
+  min-height: 100%;
+  padding: 24px;
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--bg);
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.app[data-theme="dark"] {
+  --bg: #1f2326;
+  --raise: #2a2f33;
+  --bright: #eef0ee;
+  --text: #dde1de;
+  --body: #d2d6d3;
+  --soft: #b7beba;
+  --muted: #a1a8a6;
+  --line: #3c4347;
+  --wire: #596268;
+  --led-off: #545d63;
+  --signal: #ff5514;
+  --signal-text: #ff6b33;
+  --rail-pass: #5cb085;
+  --rail-cool: #7fa1be;
+}
+
+.app[data-contrast="high"] {
+  --muted: var(--text);
+  --soft: var(--text);
+  --line: var(--bright);
+  --wire: var(--text);
+}
+
+.mast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.symbol {
+  display: block;
+  flex: none;
+}
+
+.tool {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.kicker {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+h1 {
+  margin: 0;
+  font-family: Archivo, "Segoe UI", sans-serif;
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  color: var(--bright);
+  text-wrap: balance;
+}
+
+.when {
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.now {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 20px 0 0;
+}
+
+.now strong {
+  font-family: Archivo, "Segoe UI", sans-serif;
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  color: var(--rail-cool);
+}
+
+.now.ongoing strong,
+.now.ongoing .now-label {
+  color: var(--rail-pass);
+}
+
+.now.past strong,
+.now.empty strong {
+  color: var(--muted);
+  font-size: 21px;
+}
+
+.now-label {
+  font-size: 15px;
+  color: var(--soft);
+}
+
+.trip-meter {
+  height: 6px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: var(--raise);
+  overflow: hidden;
+}
+
+.trip-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--rail-pass);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 12px;
+  margin-top: 24px;
+  align-items: stretch;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  height: 100%;
+  background: var(--raise);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.panel h2,
+.costs h2,
+.column h2 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.stay-name,
+.place-name {
+  margin: 0;
+  font-family: Archivo, "Segoe UI", sans-serif;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.25;
+  color: var(--bright);
+}
+
+.stay-line,
+.empty,
+.place-meta {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--led-off);
+  flex: none;
+}
+
+.led.on {
+  background: var(--rail-pass);
+}
+
+.counts {
+  display: flex;
+  gap: 20px;
+}
+
+.counts div {
+  min-width: 0;
+}
+
+.counts strong {
+  display: block;
+  font-family: Archivo, "Segoe UI", sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--bright);
+}
+
+.counts span {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.bar {
+  height: 6px;
+  margin-top: 16px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--rail-pass);
+}
+
+.costs {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.cost-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.cost span {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cost strong {
+  display: block;
+  margin-top: 4px;
+  font-family: Archivo, "Segoe UI", sans-serif;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--bright);
+}
+
+.banner {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--signal-text);
+  font-size: 15px;
+}
+
+.preview-bar,
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.preview-bar button,
+.filters button {
+  appearance: none;
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.preview-bar button[aria-pressed="true"],
+.filters button[aria-pressed="true"] {
+  color: var(--bright);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--bright);
+}
+
+.preview-bar button:focus-visible,
+.filters button:focus-visible,
+.place select:focus-visible,
+.place input:focus-visible {
+  outline: 2px solid var(--bright);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .app {
+    padding: 16px;
+  }
+
+  h1 {
+    font-size: 21px;
+  }
+
+  .split,
+  .cost-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .cost-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

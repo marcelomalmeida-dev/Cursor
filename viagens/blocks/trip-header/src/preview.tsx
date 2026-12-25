@@ -8,7 +8,7 @@ const query = new URLSearchParams(location.search)
 const theme = query.get("theme") === "dark" ? "dark" : "light"
 const initial = (query.get("trip") as ScenarioId | null) ?? "bilbao"
 
-document.body.style.background = theme === "dark" ? "#191919" : "#ffffff"
+document.body.style.background = theme === "dark" ? "#1f2326" : "#eceeec"
 
 function Preview() {
   const [scenario, setScenario] = useState<ScenarioId>(

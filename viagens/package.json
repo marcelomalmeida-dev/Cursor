@@ -16,6 +16,8 @@
     "npm": ">=10.9.9"
   },
   "devDependencies": {
+    "@fontsource/archivo": "^5.3.1",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@notionhq/custom-blocks": "^0.10.0",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",

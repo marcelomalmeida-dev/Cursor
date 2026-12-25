@@ -1,5 +1,6 @@
 import "@notionhq/custom-blocks/nds.css"
-import { NotionCustomBlock, useContainingPage, useTheme } from "@notionhq/custom-blocks/react"
+import "@notionhq/custom-blocks/scrollbars.css"
+import { NotionCustomBlock, useContainingPage, useContrastMode, useTheme } from "@notionhq/custom-blocks/react"
 import ReactDOM from "react-dom/client"
 import { App } from "./App.tsx"
 import { emptyHeader, useTripHeader } from "./useTripHeader.ts"
@@ -17,12 +18,14 @@ window.addEventListener(
 
 function LivePage({ page }: { page: Parameters<typeof useTripHeader>[0] }) {
   const theme = useTheme()
+  const contrast = useContrastMode()
   const data = useTripHeader(page)
-  return <App theme={theme === "dark" ? "dark" : "light"} data={data} />
+  return <App theme={theme === "dark" ? "dark" : "light"} contrast={contrast} data={data} />
 }
 
 function Live() {
   const theme = useTheme()
+  const contrast = useContrastMode()
   const containing = useContainingPage()
   if (containing.status === "success" && containing.type === "page") {
     return <LivePage page={containing.page} />
@@ -36,7 +39,7 @@ function Live() {
           transports: { rows: [], total: 0, capped: false, hasMore: false, status: "no-signal" as const },
           places: { rows: [], total: 0, capped: false, hasMore: false, status: "no-signal" as const },
         }
-  return <App theme={theme === "dark" ? "dark" : "light"} data={data} />
+  return <App theme={theme === "dark" ? "dark" : "light"} contrast={contrast} data={data} />
 }
 
 const root = document.getElementById("root")

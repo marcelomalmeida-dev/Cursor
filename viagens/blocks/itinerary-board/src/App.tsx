@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { formatDayPt, formatRangePt, timeLabel } from "../../../shared/dates.ts"
+import { formatDayPt, formatRangePt, timeLabel, todayYmd } from "../../../shared/dates.ts"
 import {
   bucketPlaces,
   filterPlaces,
@@ -8,12 +8,15 @@ import {
   type PlaceFilter,
 } from "../../../shared/itinerary.ts"
 import { formatEuro } from "../../../shared/money.ts"
+import { Symbol } from "../../../shared/Symbol.tsx"
 import type { BoardData, ScenarioId } from "./sample.ts"
 import { SCENARIOS } from "./sample.ts"
 
 type Props = {
   theme: "light" | "dark"
+  contrast?: string
   data: BoardData
+  today?: string
   preview?: boolean
   scenario?: ScenarioId
   onScenario?: (id: ScenarioId) => void
@@ -28,9 +31,17 @@ const FILTERS: Array<{ id: PlaceFilter; label: string }> = [
   { id: "por-visitar", label: "Por visitar" },
 ]
 
+function dayParts(day: string): { weekday: string; rest: string } {
+  const label = formatDayPt(day)
+  const [weekday, rest] = label.split(", ")
+  return { weekday: weekday ?? label, rest: rest ?? "" }
+}
+
 export function App({
   theme,
+  contrast,
   data,
+  today = todayYmd(),
   preview,
   scenario,
   onScenario,
@@ -53,7 +64,7 @@ export function App({
   const days = daysOnly
 
   return (
-    <div className="app" data-theme={theme}>
+    <div className="app" data-theme={theme} data-contrast={contrast === "high" ? "high" : undefined}>
       {preview ? (
         <div className="preview-bar">
           {SCENARIOS.map((entry) => (
@@ -69,20 +80,21 @@ export function App({
         </div>
       ) : null}
 
-      {error ? <div className="banner error">{error}</div> : null}
+      <div className="mast">
+        <Symbol />
+        <p className="tool">Itinerário</p>
+      </div>
+
+      {error ? <p className="banner">{error}</p> : null}
       {[data.trip, data.places, data.areas].some((source) => source.status === "no-signal") ? (
-        <div className="banner warn">Alguns dados do itinerário não chegaram. A mostrar o último resultado bom, se existir.</div>
+        <p className="banner">Alguns dados do itinerário não chegaram. A mostrar o último resultado bom, se existir.</p>
       ) : null}
       {data.places.hasMore || data.areas.hasMore ? (
-        <div className="banner warn">Há mais linhas do que o bloco consegue ler.</div>
+        <p className="banner">Há mais linhas do que o bloco consegue ler.</p>
       ) : null}
 
-      <div className="head">
-        <div>
-          <h1>{trip?.title || "Itinerário"}</h1>
-          <div className="muted">{formatRangePt(trip?.start ?? null, trip?.end ?? null)}</div>
-        </div>
-      </div>
+      <p className="kicker">{formatRangePt(trip?.start ?? null, trip?.end ?? null)}</p>
+      <h1>{trip?.title || "Itinerário"}</h1>
 
       <div className="filters">
         {FILTERS.map((entry) => (
@@ -98,46 +110,68 @@ export function App({
       </div>
 
       {data.places.status === "loading" || data.trip.status === "loading" ? (
-        <div className="empty">A carregar o itinerário…</div>
+        <p className="empty">A carregar o itinerário…</p>
       ) : data.places.status === "no-signal" && data.places.rows.length === 0 ? (
-        <div className="empty">Sem sinal dos locais a visitar.</div>
+        <p className="empty">Sem sinal dos locais a visitar.</p>
       ) : (
         <div className="board">
-          {columns.map((column) => (
-            <section
-              key={column.key}
-              className={`column${over === column.key ? " over" : ""}`}
-              onDragOver={(event) => {
-                event.preventDefault()
-                setOver(column.key)
-              }}
-              onDragLeave={() => setOver((current) => (current === column.key ? null : current))}
-              onDrop={(event) => {
-                event.preventDefault()
-                const id = event.dataTransfer.getData("text/plain")
-                setOver(null)
-                if (id) onMove?.(id, column.day)
-              }}
-            >
-              <h2>{column.day ? formatDayPt(column.day) : "Por agendar"}</h2>
-              {column.places.length === 0 ? (
-                <div className="empty">
-                  {column.key === UNSCHEDULED ? "Nada por agendar." : "Sem locais neste dia."}
+          {columns.map((column) => {
+            const parts = column.day ? dayParts(column.day) : null
+            const isToday = column.day === today
+            return (
+              <section
+                key={column.key}
+                className={`column${over === column.key ? " over" : ""}${isToday ? " today" : ""}`}
+                onDragOver={(event) => {
+                  event.preventDefault()
+                  setOver(column.key)
+                }}
+                onDragLeave={() => setOver((current) => (current === column.key ? null : current))}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  const id = event.dataTransfer.getData("text/plain")
+                  setOver(null)
+                  if (id) onMove?.(id, column.day)
+                }}
+              >
+                <div className="day-head">
+                  <h2>
+                    {parts ? (
+                      <>
+                        {parts.weekday}
+                        <br />
+                        {parts.rest}
+                      </>
+                    ) : (
+                      "Por agendar"
+                    )}
+                  </h2>
+                  {isToday ? (
+                    <span className="today-mark">
+                      <span className="led on" aria-hidden="true" />
+                      Hoje
+                    </span>
+                  ) : null}
                 </div>
-              ) : (
-                column.places.map((place) => (
-                  <Place
-                    key={place.id}
-                    place={place}
-                    area={place.areaIds.map((id) => areas.get(id)).filter(Boolean).join(", ")}
-                    days={days.map((entry) => entry.day!).filter(Boolean)}
-                    onMove={onMove}
-                    onVisit={onVisit}
-                  />
-                ))
-              )}
-            </section>
-          ))}
+                {column.places.length === 0 ? (
+                  <p className="empty">
+                    {column.key === UNSCHEDULED ? "Nada por agendar." : "Sem locais neste dia."}
+                  </p>
+                ) : (
+                  column.places.map((place) => (
+                    <Place
+                      key={place.id}
+                      place={place}
+                      area={place.areaIds.map((id) => areas.get(id)).filter(Boolean).join(", ")}
+                      days={days.map((entry) => entry.day!).filter(Boolean)}
+                      onMove={onMove}
+                      onVisit={onVisit}
+                    />
+                  ))
+                )}
+              </section>
+            )
+          })}
         </div>
       )}
     </div>
@@ -158,25 +192,29 @@ function Place({
   onVisit?: (id: string, visited: boolean) => void
 }) {
   const time = timeLabel(place.dateStart)
+  const meta = [place.category, area, place.transport, place.cost ? formatEuro(place.cost) : null]
+    .filter(Boolean)
+    .join(" · ")
+  const confirmed = place.status === "Confirmado"
   return (
     <article
-      className="card"
+      className={`place${place.visited ? " visited" : ""}`}
       draggable
       onDragStart={(event) => {
         event.dataTransfer.setData("text/plain", place.id)
         event.dataTransfer.effectAllowed = "move"
       }}
     >
-      <h3>{place.name || "Local"}</h3>
-      <div className="meta">
-        {place.category ? <span className="pill">{place.category}</span> : null}
-        {place.status ? <span className="pill">{place.status}</span> : null}
-        {time ? <span className="pill">{time}</span> : null}
-        {area ? <span className="pill">{area}</span> : null}
-        {place.transport ? <span className="pill">{place.transport}</span> : null}
-        {place.cost ? <span className="pill">{formatEuro(place.cost)}</span> : null}
-      </div>
-      <div className="row">
+      {time ? <p className="place-time">{time}</p> : null}
+      <p className="place-name">{place.name || "Local"}</p>
+      {meta ? <p className="place-meta">{meta}</p> : null}
+      {place.status ? (
+        <p className="state">
+          <span className={`led${confirmed || place.visited ? " on" : ""}`} aria-hidden="true" />
+          {place.status}
+        </p>
+      ) : null}
+      <div className="place-actions">
         <label>
           <input
             type="checkbox"
@@ -187,9 +225,11 @@ function Place({
         </label>
         <select
           aria-label={`Dia de ${place.name}`}
-          value={place.dateStart?.slice(0, 10) && days.includes(place.dateStart.slice(0, 10))
-            ? place.dateStart.slice(0, 10)
-            : ""}
+          value={
+            place.dateStart?.slice(0, 10) && days.includes(place.dateStart.slice(0, 10))
+              ? place.dateStart.slice(0, 10)
+              : ""
+          }
           onChange={(event) => onMove?.(place.id, event.target.value || null)}
         >
           <option value="">Por agendar</option>

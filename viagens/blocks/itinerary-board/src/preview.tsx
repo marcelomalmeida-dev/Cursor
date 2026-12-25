@@ -9,7 +9,7 @@ const query = new URLSearchParams(location.search)
 const theme = query.get("theme") === "dark" ? "dark" : "light"
 const initial = (query.get("trip") as ScenarioId | null) ?? "bilbao"
 
-document.body.style.background = theme === "dark" ? "#191919" : "#ffffff"
+document.body.style.background = theme === "dark" ? "#1f2326" : "#eceeec"
 
 function Preview() {
   const [scenario, setScenario] = useState<ScenarioId>(
@@ -22,6 +22,7 @@ function Preview() {
   return (
     <App
       theme={theme}
+      today="2026-12-25"
       data={data.trip.rows[0]?.id === loaded.trip.rows[0]?.id ? data : loaded}
       preview
       scenario={scenario}
