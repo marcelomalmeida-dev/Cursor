@@ -1,0 +1,41 @@
+# Viagens
+
+Notion Worker com dois custom blocks para as páginas de Destinos. Interface em português europeu.
+
+Leitura de regras: [Soul](https://app.notion.com/p/40669d3ce30a817aae02d34f093cd68a).
+
+## Blocos
+
+**Trip header** (`trip-header`). Só leitura. Contagem da viagem, estadia, locais e custos. Os totais saem dos números em bruto de Estadias, Transportes e Locais a Visitar. Não usa rollups nem fórmulas de Destinos.
+
+**Itinerary board** (`itinerary-board`). Um dia por coluna, mais Por agendar. Arrastar um cartão ou escolher o dia grava `Data`. O visto grava `Visitado`. Não escreve mais nada.
+
+## Dados
+
+Filtro das consultas: `relation: { contains }` no Destino da página. IDs normalizados sem hífenes. Consultas com `subscribe`, tecto de 999, no máximo 3 em voo, prazo de 8 s. Um refresh com `items: []` e erro é falta de sinal, nunca “zero linhas”.
+
+## Develop
+
+```bash
+npm install
+npm run check
+npm test
+npm run preview
+npm run preview:board
+```
+
+Pré-visualização: `preview.html` em cada bloco. `?theme=dark`, `?trip=bilbao|basileia|ongoing`.
+
+## Deploy
+
+Não fazer deploy a partir desta VM: não há autenticação Notion.
+
+Na máquina com `ntn` autenticado, a partir desta pasta:
+
+1. Confirmar que não há tag `live/viagens-*` nem deploy mais recente do que esta base.
+2. Primeiro deploy: `env -u NOTION_API_TOKEN ntn workers deploy --name viagens`. Actualizações seguintes: `env -u NOTION_API_TOKEN ntn workers deploy` (sem `--name`).
+3. Antes de confirmar, `env -u NOTION_API_TOKEN ntn workers databases list` e comparar com Destinos, Estadias, Transportes, Locais a Visitar e Áreas. Não passar `--yes` às cegas.
+4. `ntn workers customblocks make --key tripHeader` e `--key itineraryBoard`. Mapear as fontes.
+5. Etiquetar o commit: `git tag -a live/viagens-YYYY-MM-DDx` e enviar a tag.
+6. Colocar as duas instâncias já mapeadas no modelo por omissão de Destinos. Depois Duplicate e Move para as viagens novas.
+7. Recarregar a página depois do deploy. Confirmar as bindings de cada instância.
