@@ -14,17 +14,20 @@ import { Symbol } from "../../../shared/Symbol.tsx"
 import { wishBoard } from "../../../shared/wishlist.ts"
 import { tripStatus } from "../../../shared/tripStatus.ts"
 import { nearbyFood, todayPlan } from "../../../shared/today.ts"
-import { placeKinds } from "../../../shared/placeKinds.ts"
+import { bySeen, placeKinds, type Seen } from "../../../shared/placeKinds.ts"
 import { Board } from "./Board.tsx"
 import { Costs } from "./Costs.tsx"
 import { usePlaceChanges } from "./changes.tsx"
 import { Cover } from "./Cover.tsx"
+import { DarkContext } from "./dark.ts"
 import { PlanForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, NextTripData, TripRows, View } from "./model.ts"
-import { COSTS, DAYS, KindSwitch, KindView, TODAY } from "./Kinds.tsx"
+import { COSTS, DAYS, Filters, KindSwitch, KindView, TODAY } from "./Kinds.tsx"
 import { Past } from "./Past.tsx"
+import { focusPlace } from "./places.tsx"
 import { Skeleton } from "./Skeleton.tsx"
+import { useSteady } from "./steady.ts"
 import { TripMap } from "./Side.tsx"
 import { rangeYear } from "./text.ts"
 import { Today } from "./Today.tsx"
@@ -119,114 +122,117 @@ export function App({
   ]
 
   return (
-    <div className="app" data-theme={theme} data-contrast={contrast === "high" ? "high" : undefined}>
-      <header className="mast">
-        <Symbol />
-        <p className="tool">Viagens</p>
-        <nav className="strip" aria-label="Vistas">
-          {tabs.map((tab) => (
-            <button
-              key={tab.view}
-              type="button"
-              aria-current={current === tab.view ? "page" : undefined}
-              onClick={() => show(tab.view)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </nav>
-      </header>
+    <DarkContext.Provider value={theme === "dark"}>
+      <div className="app" data-theme={theme} data-contrast={contrast === "high" ? "high" : undefined}>
+        <header className="mast">
+          <Symbol />
+          <p className="tool">Viagens</p>
+          <nav className="strip" aria-label="Vistas">
+            {tabs.map((tab) => (
+              <button
+                key={tab.view}
+                type="button"
+                aria-current={current === tab.view ? "page" : undefined}
+                onClick={() => show(tab.view)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </nav>
+        </header>
 
-      <p className={`notice${notice?.bad ? " bad" : ""}`} role="status">
-        {notice?.text ?? ""}
-      </p>
+        <p className={`notice${notice?.bad ? " bad" : ""}`} role="status">
+          {notice?.text ?? ""}
+        </p>
 
-      {silent(data.trips) ? (
-        <p className="banner">As viagens não chegaram. Recarrega a página para tentar outra vez.</p>
-      ) : loading ? (
-        <Skeleton shape="trip" label="A carregar as viagens…" />
-      ) : view === "wishlist" ? (
-        <Wishlist
-          board={board}
-          loading={data.wishes.status === "loading"}
-          noSignal={silent(data.wishes)}
-          actions={actions}
-        />
-      ) : view === "past" ? (
-        <Past trips={split.past} data={data.past} onChoose={openTrip} />
-      ) : (
-        <>
-          {isPast ? (
-            <button type="button" className="button quiet-button" onClick={() => show("past")}>
-              Todas as passadas
-            </button>
-          ) : (
-            <>
-              <div className={`trip-tabs${choices.length ? "" : " alone"}`} role="group" aria-label="Próximas viagens">
-                {choices.map((entry) => (
-                  <button key={entry.id} type="button" aria-pressed={entry === trip} onClick={() => onChoose(entry.id)}>
-                    <Cover
-                      size="thumb"
-                      sources={coverList(entry.cover, ...(entry === trip ? photosOf(data.rows) : []))}
-                      spot={spotOf(entry)}
-                    />
-                    <span>
-                      <span className="trip-tab-name">{entry.title || "Viagem"}</span>
-                      <span className="trip-tab-when">{rangeYear(entry.start, entry.end)}</span>
+        {silent(data.trips) ? (
+          <p className="banner">As viagens não chegaram. Recarrega a página para tentar outra vez.</p>
+        ) : loading ? (
+          <Skeleton shape="trip" label="A carregar as viagens…" />
+        ) : view === "wishlist" ? (
+          <Wishlist
+            board={board}
+            loading={data.wishes.status === "loading"}
+            noSignal={silent(data.wishes)}
+            actions={actions}
+          />
+        ) : view === "past" ? (
+          <Past trips={split.past} data={data.past} onChoose={openTrip} />
+        ) : (
+          <>
+            {isPast ? (
+              <button type="button" className="button quiet-button" onClick={() => show("past")}>
+                Todas as passadas
+              </button>
+            ) : (
+              <>
+                <div className={`trip-tabs${choices.length ? "" : " alone"}`} role="group" aria-label="Próximas viagens">
+                  {choices.map((entry) => (
+                    <button key={entry.id} type="button" aria-pressed={entry === trip} onClick={() => onChoose(entry.id)}>
+                      <Cover
+                        size="thumb"
+                        sources={coverList(entry.cover, ...(entry === trip ? photosOf(data.rows) : []))}
+                        spot={spotOf(entry)}
+                      />
+                      <span>
+                        <span className="trip-tab-name">{entry.title || "Viagem"}</span>
+                        <span className="trip-tab-when">{rangeYear(entry.start, entry.end)}</span>
+                      </span>
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="new-trip"
+                    aria-expanded={planning}
+                    onClick={() => setPlanning(!planning)}
+                  >
+                    <span className="cover thumb">
+                      <Icon name="plus" />
                     </span>
+                    Nova viagem
                   </button>
-                ))}
-                <button
-                  type="button"
-                  className="new-trip"
-                  aria-expanded={planning}
-                  onClick={() => setPlanning(!planning)}
-                >
-                  <span className="cover thumb">
-                    <Icon name="plus" />
-                  </span>
-                  Nova viagem
-                </button>
-              </div>
-              {planning ? (
-                <div className="board-form">
-                  <PlanForm
-                    plan={(draft) => actions.plan(draft, { wishId: null, tripId: null })}
-                    onClose={() => {
-                      setPlanning(false)
-                      window.setTimeout(() => {
-                        if (document.activeElement === document.body) {
-                          document.querySelector<HTMLElement>(".new-trip")?.focus()
-                        }
-                      })
-                    }}
-                  />
                 </div>
-              ) : null}
-            </>
-          )}
-          {trip ? (
-            <TripView
-              key={trip.id}
-              trip={trip}
-              data={data}
-              now={now}
-              actions={actions}
-            />
-          ) : (
-            <div className="head">
-              <h1>Nenhuma viagem marcada</h1>
-              <div className="inline-actions">
-                <button type="button" className="button primary" onClick={() => show("wishlist")}>
-                  Ver a Wishlist
-                </button>
+                {planning ? (
+                  <div className="board-form">
+                    <PlanForm
+                      plan={(draft) => actions.plan(draft, { wishId: null, tripId: null })}
+                      onClose={() => {
+                        setPlanning(false)
+                        window.setTimeout(() => {
+                          if (document.activeElement === document.body) {
+                            document.querySelector<HTMLElement>(".new-trip")?.focus()
+                          }
+                        })
+                      }}
+                    />
+                  </div>
+                ) : null}
+              </>
+            )}
+            {trip ? (
+              <TripView
+                key={trip.id}
+                trip={trip}
+                data={data}
+                now={now}
+                actions={actions}
+              />
+            ) : (
+              <div className="head">
+                <h1>Nenhuma viagem marcada</h1>
+                <div className="inline-actions">
+                  <button type="button" className="button primary" onClick={() => show("wishlist")}>
+                    Ver a Wishlist
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
-        </>
-      )}
-      <p className="credit">Mapas © OpenStreetMap</p>
-    </div>
+            )}
+          </>
+        )}
+        {/* A full map carries its own credit. */}
+        {view === "wishlist" ? <p className="credit">Mapas © OpenStreetMap</p> : null}
+      </div>
+    </DarkContext.Provider>
   )
 }
 
@@ -238,7 +244,7 @@ function TripView({
   trip,
   data,
   now,
-  actions,
+  actions: tripActions,
 }: {
   trip: Trip
   data: NextTripData
@@ -246,6 +252,15 @@ function TripView({
   actions: Actions
 }) {
   const { stays, transports, places } = data.rows
+  const [seen, setSeen] = useState<Seen>("all")
+  const actions = useSteady<Actions>({
+    ...tripActions,
+    visit: (id, visited) => {
+      tripActions.visit(id, visited)
+      // With a filter on, the card leaves the screen and would take the focus with it.
+      if (seen !== "all") focusPlace(id)
+    },
+  })
   const changes = usePlaceChanges(places.rows, actions)
   const today = now.slice(0, 10)
   const [chosen, setChosen] = useState<string | null>(null)
@@ -271,8 +286,9 @@ function TripView({
     setChosen(view)
     setCuisine(null)
   }
-  const inKind = kind?.places.filter((place) => !cuisine || place.cuisines.includes(cuisine))
-  const onMap = [current === TODAY ? dayPlaces : (inKind ?? []), places.rows].find((list) => list.some(spotOf)) ?? []
+  const shown = useMemo(() => bySeen(places.rows, seen), [places.rows, seen])
+  const inKind = bySeen(kind?.places ?? [], seen).filter((place) => !cuisine || place.cuisines.includes(cuisine))
+  const onMap = [current === TODAY ? dayPlaces : inKind, current === DAYS ? shown : [], places.rows].find((list) => list.some(spotOf)) ?? []
   const sources = [stays, transports, places]
   const loading = sources.some((source) => source.status === "loading")
   const status = tripStatus(trip.start, trip.end, today)
@@ -338,12 +354,18 @@ function TripView({
               current={current}
               onChoose={choose}
             />
+            {kind || current === DAYS ? (
+              <Filters kind={kind} cuisine={cuisine} onCuisine={setCuisine} seen={seen} onSeen={setSeen} />
+            ) : null}
             {kind ? (
               <KindView
                 key={kind.value}
                 kind={kind}
-                cuisine={cuisine}
-                onCuisine={setCuisine}
+                places={inKind}
+                onAdd={() => {
+                  setCuisine(null)
+                  if (seen === "seen") setSeen("all")
+                }}
                 days={days}
                 routes={travelling}
                 changes={changes}
@@ -368,7 +390,10 @@ function TripView({
                 bookingsKnown={!silent(stays) && !silent(transports)}
                 stays={stays.rows}
                 transports={transports.rows}
-                places={places.rows}
+                places={shown}
+                onAdd={() => {
+                  if (seen === "seen") setSeen("all")
+                }}
                 today={today}
                 routes={travelling}
                 changes={changes}
@@ -378,6 +403,7 @@ function TripView({
           </div>
         </>
       )}
+      {hasMap ? null : <p className="credit">Mapas © OpenStreetMap</p>}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { cuisinesOf, kindOf, placeKinds } from "../shared/placeKinds.ts"
+import { bySeen, cuisinesOf, kindOf, placeKinds } from "../shared/placeKinds.ts"
 
 const place = (name: string, category: string | null, dateStart: string | null = null) => ({ name, category, dateStart })
 
@@ -63,5 +63,16 @@ describe("kindOf", () => {
   it("keeps a type it does not know, and says nothing without one", () => {
     assert.equal(kindOf("Praias"), "Praias")
     assert.equal(kindOf(null), null)
+  })
+})
+
+describe("bySeen", () => {
+  const places = [{ name: "Sé", visited: true }, { name: "Museu", visited: false }]
+  const names = (seen: Parameters<typeof bySeen>[1]) => bySeen(places, seen).map((place) => place.name)
+
+  it("keeps the places still to see, the ones already seen, or all", () => {
+    assert.deepEqual(names("unseen"), ["Museu"])
+    assert.deepEqual(names("seen"), ["Sé"])
+    assert.deepEqual(names("all"), ["Sé", "Museu"])
   })
 })

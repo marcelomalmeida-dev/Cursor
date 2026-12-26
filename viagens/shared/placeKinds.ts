@@ -50,3 +50,9 @@ export function cuisinesOf(places: Array<{ cuisines: string[] }>): string[] {
 export function kindOf(category: string | null): string | null {
   return PLACE_KINDS.find((kind) => kind.value === category)?.one ?? (category || null)
 }
+
+export type Seen = "all" | "unseen" | "seen"
+
+export function bySeen<Place extends { visited: boolean }>(places: Place[], seen: Seen): Place[] {
+  return seen === "all" ? places : places.filter((place) => place.visited === (seen === "seen"))
+}

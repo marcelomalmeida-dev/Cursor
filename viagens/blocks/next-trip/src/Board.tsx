@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { coverList, spotOf } from "../../../shared/cover.ts"
 import { formatDayPt, timeLabel, ymd } from "../../../shared/dates.ts"
 import { directionsUrl } from "../../../shared/directions.ts"
@@ -29,6 +29,8 @@ type Props = {
   stays: StayRow[]
   transports: TransportRow[]
   places: TripPlace[]
+  /** Clears the filter that would hide a new place. */
+  onAdd: () => void
   today: string
   /** The way there only helps once the trip is on. */
   routes: boolean
@@ -37,14 +39,16 @@ type Props = {
 }
 
 /** The trip at a glance: how you get there and where you sleep, then a column per day with what you see. */
-export function Board({ trip, gaps, bookingsKnown, stays, transports, places, today, routes, changes, actions }: Props) {
+export function Board({ trip, gaps, bookingsKnown, stays, transports, places, onAdd, today, routes, changes, actions }: Props) {
   const [adding, setAdding] = useState<Adding | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const opener = useRef<HTMLElement | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const plan = useMemo(() => dayPlans({ trip, places, stays, transports }), [trip, places, stays, transports])
   const byId = useMemo(() => new Map(places.map((place) => [place.id, place])), [places])
-  const days = plan.days.map((day) => day.day)
+  // The same list until a day changes, whatever happens to the places.
+  const dayKey = plan.days.map((day) => day.day).join()
+  const days = useMemo(() => (dayKey ? dayKey.split(",") : []), [dayKey])
   const args = { days, stays, today }
   const nights = nightBars(args).filter((bar) => bar.stay || bookingsKnown)
   const outside = outsideBoard({ ...args, transports })
@@ -60,6 +64,7 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
 
   const add = (next: Adding) => {
     opener.current = document.activeElement as HTMLElement | null
+    if (next.kind === "place") onAdd()
     setAdding(next)
   }
   const close = () => {
@@ -159,7 +164,7 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
                       days={days}
                       routes={routes}
                       onMove={changes.move}
-                      onRemove={(id) => void changes.remove(id)}
+                      onRemove={changes.remove}
                       actions={actions}
                     />
                   ))}
@@ -182,7 +187,8 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
   )
 }
 
-export function PlaceCard({
+/** Drawn again only when something about it changes: a trip can have dozens. */
+export const PlaceCard = memo(function PlaceCard({
   place,
   days,
   showDay = false,
@@ -198,7 +204,7 @@ export function PlaceCard({
   routes: boolean
   /** Set on the board, where a place can be dragged and taken off its day. */
   onMove?: (id: string, day: string | null) => void
-  onRemove?: (id: string) => void
+  onRemove?: (id: string) => unknown
   actions: Actions
 }) {
   const day = ymd(place.dateStart)
@@ -256,4 +262,4 @@ export function PlaceCard({
       </div>
     </div>
   )
-}
+})

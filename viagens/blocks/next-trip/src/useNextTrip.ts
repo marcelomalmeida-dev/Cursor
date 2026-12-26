@@ -29,7 +29,7 @@ import {
   titleOf,
 } from "../../../shared/props.ts"
 import { loadSource, QUERY_DEADLINE_MS, ROW_LIMIT, tripFilter } from "../../../shared/query.ts"
-import { spotOf } from "../../../shared/cover.ts"
+import { keepRows, spotOf } from "../../../shared/cover.ts"
 import { emptySource, settle, type SourceState } from "../../../shared/signal.ts"
 import type { StayRow } from "../../../shared/stay.ts"
 import {
@@ -262,6 +262,9 @@ async function readOnce<T>(
   }
 }
 
+/** The address of a file in Notion lasts an hour. */
+const FRESH_MS = 20 * 60_000
+
 const UNSURE = "O Notion não confirmou. Pode ter gravado na mesma: vê antes de repetir."
 
 function withDeadline<T>(work: Promise<T>): Promise<T | null> {
@@ -380,10 +383,20 @@ export function useNextTrip(): {
       setLive((prev) =>
         prev?.tripId === tripId ? { tripId, rows: { ...prev.rows, [key]: state } } : prev,
       )
+    let placesKept: TripPlace[] = []
+    let placesRead = 0
     const stops = [
       follow("estadias", `next:estadias:${tripId}`, (item) => toStay(item, tripZone.current), remember, put("stays"), filter),
       follow("transportes", `next:transportes:${tripId}`, (item) => toTransport(item, tripZone.current), remember, put("transports"), filter),
-      follow("locais", `next:locais:${tripId}`, (item) => toPlace(item, tripZone.current), remember, put("places"), filter),
+      follow("locais", `next:locais:${tripId}`, (item) => toPlace(item, tripZone.current), remember, (state) => {
+        // Every change to one place reads them all again. The cards of the others stay as they are.
+        // The photos need a fresh address now and then, since Notion lets the old one expire.
+        const stale = Date.now() - placesRead > FRESH_MS
+        if (stale) placesRead = Date.now()
+        const rows = stale ? state.rows : keepRows(placesKept, state.rows)
+        placesKept = rows
+        put("places")({ ...state, rows })
+      }, filter),
     ]
     return () => stops.forEach((stop) => stop())
   }, [tripId, inTrip, remember])

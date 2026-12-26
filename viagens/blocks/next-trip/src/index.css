@@ -291,16 +291,11 @@ h2:focus {
   background: var(--raise);
 }
 
-.cover > img:not(.tile) {
+.cover > :is(img, canvas) {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.cover .tile {
-  width: 256px;
-  height: 256px;
 }
 
 .app[data-theme="light"] .tile {
@@ -323,7 +318,7 @@ h2:focus {
 }
 
 /* A place with no photo shows where it is. */
-.cover.place:has(.tile)::after {
+.cover.place.is-map::after {
   content: "";
   position: absolute;
   top: calc(50% - 7px);
@@ -516,7 +511,7 @@ h2:focus {
   background: var(--bg);
 }
 
-.picked .cover:not(:has(img)) {
+.picked .cover:not(:has(img, canvas)) {
   display: none;
 }
 
@@ -1106,11 +1101,18 @@ h2:focus {
 }
 
 /* One step quieter than the views above: it only narrows the open one. */
+.place-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 40px;
+  margin-bottom: -28px;
+}
+
 .cuisines {
   display: flex;
   flex-wrap: wrap;
   gap: 0 20px;
-  margin: -12px 0 20px;
 }
 
 .cuisines button {
@@ -1560,11 +1562,6 @@ h2:focus {
   margin: 32px 0 0;
   font-size: 13px;
   color: var(--muted);
-}
-
-/* The full map carries its own credit. */
-.app:is(:not(:has(.cover .tile)), :has(.map)) .credit {
-  display: none;
 }
 
 /* Loading --------------------------------------------------------------- */

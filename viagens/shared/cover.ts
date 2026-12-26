@@ -9,6 +9,22 @@ export function coverList(...urls: Array<string | null | undefined>): string[] {
   return [...new Set(urls.filter((url): url is string => Boolean(url)))]
 }
 
+/** Notion signs the address of a file again each time the rows are read. The photo is the same. */
+export function photoKey(url: string): string {
+  return /[?&](X-Amz-Signature|Signature|signature)=/.test(url) ? url.split("?")[0]! : url
+}
+
+/** The rows just read, with the earlier object wherever nothing changed. The same list when nothing did at all. */
+export function keepRows<Row extends { id: string; image: string | null }>(before: Row[], after: Row[]): Row[] {
+  const print = (row: Row) => JSON.stringify({ ...row, image: row.image && photoKey(row.image) })
+  const known = new Map(before.map((row) => [row.id, row]))
+  const rows = after.map((row) => {
+    const earlier = known.get(row.id)
+    return earlier && print(earlier) === print(row) ? earlier : row
+  })
+  return rows.length === before.length && rows.every((row, index) => row === before[index]) ? before : rows
+}
+
 export function spotOf(place: { lat: number | null; lon: number | null } | null | undefined): Spot | null {
   return place && place.lat !== null && place.lon !== null ? { lat: place.lat, lon: place.lon } : null
 }

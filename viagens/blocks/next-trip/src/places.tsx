@@ -137,54 +137,63 @@ export function PlaceMenu({
         aria-label={`Opções: ${place.name}`}
         style={{ width: MENU_WIDTH, ...spot }}
         onBeforeToggle={(event) => {
-          if (event.newState === "open") flushSync(position)
+          if (event.newState !== "open") return
+          flushSync(() => {
+            position()
+            setOpen(true)
+          })
         }}
         onToggle={(event) => setOpen(event.newState === "open")}
       >
-        <button type="button" onClick={run(onOpen)}>
-          <Icon name="open" />
-          Abrir no Notion
-        </button>
-        {onDirections ? (
-          <button type="button" onClick={run(onDirections)}>
-            <Icon name="route" />
-            Direções
-          </button>
-        ) : null}
-        {targets.length ? (
-          <label className={drag ? "fingers" : undefined}>
-            <Icon name="move" />
-            {day ? "Mudar o dia" : "Escolher o dia"}
-            <select
-              value=""
-              aria-label={`Novo dia para ${place.name}`}
-              onChange={(event) => {
-                const target = event.target.value
-                if (target) run(() => onPick(target))()
-              }}
-            >
-              <option value="" disabled>
+        {/* Only while it is open: a trip can have dozens of these. */}
+        {open ? (
+          <>
+            <button type="button" onClick={run(onOpen)}>
+              <Icon name="open" />
+              Abrir no Notion
+            </button>
+            {onDirections ? (
+              <button type="button" onClick={run(onDirections)}>
+                <Icon name="route" />
+                Direções
+              </button>
+            ) : null}
+            {targets.length ? (
+              <label className={drag ? "fingers" : undefined}>
+                <Icon name="move" />
                 {day ? "Mudar o dia" : "Escolher o dia"}
-              </option>
-              {targets.map((entry) => (
-                <option key={entry} value={entry}>
-                  {formatDayPt(entry)}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        {day && !place.visited ? (
-          <button type="button" onClick={run(() => onPick(null))}>
-            <Icon name="unschedule" />
-            Tirar deste dia
-          </button>
-        ) : null}
-        {onArchive ? (
-          <button type="button" onClick={run(onArchive)}>
-            <Icon name="archive" />
-            Arquivar
-          </button>
+                <select
+                  value=""
+                  aria-label={`Novo dia para ${place.name}`}
+                  onChange={(event) => {
+                    const target = event.target.value
+                    if (target) run(() => onPick(target))()
+                  }}
+                >
+                  <option value="" disabled>
+                    {day ? "Mudar o dia" : "Escolher o dia"}
+                  </option>
+                  {targets.map((entry) => (
+                    <option key={entry} value={entry}>
+                      {formatDayPt(entry)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {day && !place.visited ? (
+              <button type="button" onClick={run(() => onPick(null))}>
+                <Icon name="unschedule" />
+                Tirar deste dia
+              </button>
+            ) : null}
+            {onArchive ? (
+              <button type="button" onClick={run(onArchive)}>
+                <Icon name="archive" />
+                Arquivar
+              </button>
+            ) : null}
+          </>
         ) : null}
       </div>
     </>

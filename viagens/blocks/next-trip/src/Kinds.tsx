@@ -1,10 +1,11 @@
 import { Fragment, useRef, useState } from "react"
-import { cuisinesOf, type PlaceKind } from "../../../shared/placeKinds.ts"
+import { cuisinesOf, type PlaceKind, type Seen } from "../../../shared/placeKinds.ts"
 import { PlaceCard } from "./Board.tsx"
 import { Undo, type PlaceChanges } from "./changes.tsx"
 import { PlaceForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
+import { useSteady } from "./steady.ts"
 
 export const TODAY = "hoje"
 export const DAYS = "dias"
@@ -52,18 +53,63 @@ export function KindSwitch({
   )
 }
 
-export function KindView({
+const SEEN: Array<{ value: Seen; label: string }> = [
+  { value: "all", label: "Todos" },
+  { value: "unseen", label: "Por ver" },
+  { value: "seen", label: "Vistos" },
+]
+
+/** What narrows the places on screen: their cuisine, when they have one, and whether they were seen. */
+export function Filters({
   kind,
   cuisine,
   onCuisine,
+  seen,
+  onSeen,
+}: {
+  kind: PlaceKind<TripPlace> | null
+  cuisine: string | null
+  onCuisine: (cuisine: string | null) => void
+  seen: Seen
+  onSeen: (seen: Seen) => void
+}) {
+  const cuisines = kind ? cuisinesOf(kind.places) : []
+  return (
+    <div className="place-filters">
+      <div className="cuisines" role="group" aria-label="Visitado">
+        {SEEN.map(({ value, label }) => (
+          <button key={value} type="button" aria-pressed={seen === value} onClick={() => onSeen(value)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {cuisines.length ? (
+        <div className="cuisines" role="group" aria-label="Cozinha">
+          {[null, ...cuisines].map((name) => (
+            <button key={name ?? ""} type="button" aria-pressed={cuisine === name} onClick={() => onCuisine(name)}>
+              {name ?? "Todas"}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export function KindView({
+  kind,
+  places,
+  onAdd,
   days,
   routes,
   changes,
   actions,
 }: {
   kind: PlaceKind<TripPlace>
-  cuisine: string | null
-  onCuisine: (cuisine: string | null) => void
+  /** The ones the filters let through. */
+  places: TripPlace[]
+  /** Clears the filters that would hide a new place. */
+  onAdd: () => void
   days: string[]
   routes: boolean
   changes: PlaceChanges
@@ -73,8 +119,12 @@ export function KindView({
   // The message takes the spot of the archived card, so the others stay where they are.
   const [spot, setSpot] = useState(0)
   const opener = useRef<HTMLButtonElement>(null)
-  const cuisines = cuisinesOf(kind.places)
-  const shown = cuisine ? kind.places.filter((place) => place.cuisines.includes(cuisine)) : kind.places
+  const { remove } = useSteady({
+    remove: (id: string) => {
+      setSpot(places.findIndex((place) => place.id === id))
+      void changes.remove(id)
+    },
+  })
   const gone = changes.last?.deleted && (changes.last.place.category ?? "") === kind.value ? changes.last : null
   const undone = gone ? (
     <p className={`archived${gone.problem ? " wide" : ""}`} role="status">
@@ -95,17 +145,8 @@ export function KindView({
           <PlaceForm day="" category={kind.value} create={actions.create} onClose={close} />
         </div>
       ) : null}
-      {cuisines.length ? (
-        <div className="cuisines" role="group" aria-label="Cozinha">
-          {[null, ...cuisines].map((name) => (
-            <button key={name ?? ""} type="button" aria-pressed={cuisine === name} onClick={() => onCuisine(name)}>
-              {name ?? "Todas"}
-            </button>
-          ))}
-        </div>
-      ) : null}
       <div className="loose-grid kind-grid">
-        {shown.map((place, index) => (
+        {places.map((place, index) => (
           <Fragment key={place.id}>
             {index === spot ? undone : null}
             <PlaceCard
@@ -113,15 +154,12 @@ export function KindView({
               days={days}
               showDay
               routes={routes}
-              onRemove={(id) => {
-                setSpot(index)
-                void changes.remove(id)
-              }}
+              onRemove={remove}
               actions={actions}
             />
           </Fragment>
         ))}
-        {spot >= shown.length ? undone : null}
+        {spot >= places.length ? undone : null}
         <button
           ref={opener}
           type="button"
@@ -129,8 +167,7 @@ export function KindView({
           aria-label={`Adicionar local em ${kind.label}`}
           title="Adicionar local"
           onClick={() => {
-            // A new place has no cuisine yet, so a filter would hide it.
-            onCuisine(null)
+            onAdd()
             setAdding(true)
           }}
         >
