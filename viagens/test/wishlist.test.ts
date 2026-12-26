@@ -61,7 +61,7 @@ describe("wishBoard", () => {
     assert.equal(open[0]?.nights, 4)
   })
 
-  it("separates planned and discarded ones", () => {
+  it("leaves out planned ones and separates the discarded", () => {
     const planned = trip({ id: "p", title: "Lisboa", start: "2027-04-01", end: "2027-04-03" })
     const result = board(
       [],
@@ -69,7 +69,6 @@ describe("wishBoard", () => {
       [planned],
     )
     assert.deepEqual(result.open.map((row) => row.wishId), ["c"])
-    assert.deepEqual(result.planned.map((row) => [row.option.wishId, row.trip.id]), [["a", "p"]])
     assert.deepEqual(result.discarded.map((row) => row.wishId), ["b"])
   })
 
@@ -90,7 +89,5 @@ describe("wishBoard", () => {
       ["Oslo", ["https://a.example/own.jpg", "https://a.example/oslo.jpg"], { lat: 59.9, lon: 10.7 }],
       ["Porto", [], null],
     ])
-    const planned = trip({ id: "p", start: "2027-04-01", cover: "https://a.example/p.jpg" })
-    assert.deepEqual(board([], [wish({ tripIds: ["p"] })], [planned]).planned[0]?.option.covers, ["https://a.example/p.jpg"])
   })
 })

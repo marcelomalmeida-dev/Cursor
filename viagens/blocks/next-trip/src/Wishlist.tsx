@@ -12,13 +12,11 @@ export function Wishlist({
   board,
   loading,
   noSignal,
-  onChoose,
   actions,
 }: {
   board: WishBoard
   loading: boolean
   noSignal: boolean
-  onChoose: (tripId: string) => void
   actions: Actions
 }) {
   return (
@@ -32,31 +30,16 @@ export function Wishlist({
         </AddButton>
       </div>
       {noSignal ? <p className="banner">A Wishlist não respondeu. Só aparecem os destinos sem datas.</p> : null}
-      {loading ? <Skeleton shape="cards" label="A carregar a Wishlist…" /> : null}
+      {loading ? (
+        <Skeleton shape="cards" label="A carregar a Wishlist…" />
+      ) : (
+        <ul className="cards">
+          {board.open.map((option) => (
+            <OptionCard key={option.id} option={option} actions={actions} />
+          ))}
+        </ul>
+      )}
       {!loading && !noSignal && board.open.length === 0 ? <p className="quiet">Nada por decidir.</p> : null}
-      <ul className="cards">
-        {board.open.map((option) => (
-          <OptionCard key={option.id} option={option} actions={actions} />
-        ))}
-      </ul>
-      {board.planned.length ? (
-        <section className="section after-section" aria-labelledby="planned-title">
-          <h2 id="planned-title">Já marcadas</h2>
-          <ul className="cards">
-            {board.planned.map(({ option, trip }) => (
-              <li key={option.id} className="card">
-                <Cover size="card" sources={option.covers} spot={option.spot} />
-                <div className="card-text">
-                  <button type="button" className="link card-open" onClick={() => onChoose(trip.id)}>
-                    {trip.title || option.name}
-                  </button>
-                  <p className="card-line">{rangeYear(trip.start, trip.end)}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
       {board.discarded.length ? (
         <details className="fold after-section">
           <summary>{plural(board.discarded.length, "descartada", "descartadas")}</summary>
@@ -100,11 +83,11 @@ function OptionCard({ option, actions }: { option: Option; actions: Actions }) {
         </div>
         <p className="card-line">
           {rangeYear(option.start, option.end)}
-          {option.expired ? " · já passou" : ""}
+          {option.expired ? <span className="owed">Já passou</span> : null}
         </p>
         <div className="card-actions">
           {discarded ? null : (
-            <AddButton text="Marcar viagem" label={`Marcar viagem: ${option.name}`}>
+            <AddButton text="Marcar viagem" className="button plain" label={`Marcar viagem: ${option.name}`}>
               {(close) => (
                 <PlanForm
                   start={{

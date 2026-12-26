@@ -34,7 +34,6 @@
 
 .strip button[aria-current] {
   color: var(--bright);
-  font-weight: 600;
   border-radius: 0;
   box-shadow: inset 0 -2px 0 var(--bright);
 }
@@ -168,11 +167,10 @@ h2:focus {
   background: var(--bg);
 }
 
+/* What is chosen sits on a panel, here and in every other row of options. */
 .targets .button[aria-pressed="true"],
 .button.count[aria-pressed="true"] {
-  border-color: var(--bright);
-  background: var(--bright);
-  color: var(--bg);
+  background: var(--raise);
 }
 
 .people {
@@ -183,6 +181,7 @@ h2:focus {
 
 .button.count {
   min-width: 44px;
+  border-color: transparent;
   padding: 8px;
   text-align: center;
 }
@@ -192,6 +191,11 @@ h2:focus {
   place-items: center;
   width: 44px;
   padding: 0;
+  border-color: transparent;
+}
+
+.button.plain {
+  margin-left: -15px;
   border-color: transparent;
 }
 
@@ -347,6 +351,7 @@ h2:focus {
   margin: 16px -4px 24px;
   padding: 4px;
   overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .trip-tabs button {
@@ -370,6 +375,29 @@ h2:focus {
 
 .trip-tabs button:is(:hover, [aria-pressed="true"]) .cover {
   background: var(--line);
+}
+
+/* The same button as "Adicionar ideia", in the same place. */
+.trip-tabs.alone {
+  align-items: start;
+  justify-content: flex-end;
+  /* As tall as the row of trips, so nothing moves when they arrive. */
+  min-height: 72px;
+  margin-inline: 0;
+  padding: 0;
+}
+
+.trip-tabs.alone button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--wire);
+  border-radius: 6px;
+  color: var(--bright);
+  font-weight: 500;
+}
+
+.trip-tabs.alone .cover {
+  display: none;
 }
 
 .trip-tab-name,
@@ -461,10 +489,6 @@ h2:focus {
   color: var(--rail-pass);
 }
 
-.trip-title .countdown.past {
-  color: var(--muted);
-}
-
 .map-zoom {
   right: 8px;
   bottom: 8px;
@@ -536,6 +560,8 @@ h2:focus {
   margin: -4px calc(var(--gutter) * -1) -4px -4px;
   padding: 4px 0 4px 4px;
   overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
 .board:focus-visible {
@@ -825,36 +851,30 @@ h2:focus {
 .kinds {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: -36px;
+  gap: 4px;
+  margin: 0 0 -36px -4px;
 }
 
 .kinds button {
   min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid var(--wire);
-  border-radius: 22px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
   background: transparent;
-  color: var(--soft);
+  color: var(--muted);
   font: inherit;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .kinds button:hover {
-  background: var(--raise);
+  color: var(--bright);
 }
 
 .kinds button[aria-pressed="true"] {
-  border-color: var(--bright);
-  background: var(--bright);
-  color: var(--bg);
-}
-
-.kind-count {
-  margin-left: 4px;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.7;
+  background: var(--raise);
+  color: var(--bright);
 }
 
 .loose {
@@ -903,7 +923,6 @@ h2:focus {
 
 .cuisines button[aria-pressed="true"] {
   color: var(--bright);
-  font-weight: 600;
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
@@ -958,8 +977,20 @@ h2:focus {
   content: none;
 }
 
-.today .place .link::after {
+.today :is(.place, .next, .rest) .link::after {
   content: "";
+}
+
+/* The whole line opens the row; its own buttons stay on top. */
+.next,
+.rest li {
+  position: relative;
+}
+
+.next .inline-actions,
+.rest .route {
+  position: relative;
+  z-index: 1;
 }
 
 .today-name {
@@ -1107,18 +1138,31 @@ h2:focus {
   color: var(--muted);
 }
 
-/* The total is not the whole of it yet. */
+.money-parts,
+.money-open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 12px 0 0;
+  padding: 0;
+  color: var(--muted);
+  list-style: none;
+}
+
+/* What still needs doing about the money. */
+.money-open,
+.owed {
+  color: var(--signal-text);
+}
+
 .missing {
   min-height: 44px;
-  margin: -12px 0;
+  margin: -11px 0;
   padding: 0;
   border: 0;
   background: transparent;
-  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
-  font-size: 15px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--signal-text);
+  color: inherit;
+  font: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -1133,54 +1177,6 @@ h2:focus {
 .missing-list .link {
   position: relative;
   margin: 0;
-}
-
-.money-bar {
-  display: flex;
-  gap: 2px;
-  height: 8px;
-  margin: 20px 0 16px;
-}
-
-.money-bar span {
-  border-radius: 3px;
-}
-
-.money-bar .transport,
-.swatch.transport {
-  background: var(--rail-cool);
-}
-
-.money-bar .stay,
-.swatch.stay {
-  background: var(--bright);
-}
-
-.money-bar .places,
-.swatch.places {
-  background: var(--led-off);
-}
-
-.money-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-variant-numeric: tabular-nums;
-}
-
-.money-key .owed {
-  color: var(--signal-text);
-}
-
-.swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 8px;
-  border-radius: 2px;
 }
 
 .people-title {
@@ -1243,6 +1239,9 @@ h2:focus {
 }
 
 .card-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
   margin: 2px 0 0;
   color: var(--muted);
 }
@@ -1253,7 +1252,7 @@ h2:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 14px;
+  margin: 6px -14px 0 0;
 }
 
 .card .targets {
@@ -1326,12 +1325,39 @@ h2:focus {
 }
 
 .bones {
+  display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
 }
 
+.bone-tab,
+.bone-kind {
+  flex: none;
+  border-radius: 10px;
+}
+
+.bone-tab {
+  width: 180px;
+  height: 64px;
+}
+
+.bone-kind {
+  width: 96px;
+  height: 44px;
+}
+
+.bone-day,
+.bone-text {
+  height: 45px;
+  border-radius: 8px;
+}
+
+.bone-text {
+  margin-top: 14px;
+}
+
 .trip-title.bone {
-  height: 56px;
+  height: 62px;
   border-radius: 8px;
 }
 
@@ -1371,6 +1397,10 @@ h2:focus {
 
   .cover.hero {
     height: 240px;
+  }
+
+  .trip-title.bone {
+    height: 53px;
   }
 
   /* On the road the day comes first, and the photo stays home. */

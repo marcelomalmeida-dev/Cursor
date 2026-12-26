@@ -5,10 +5,20 @@ export function Skeleton({ shape, label }: { shape: "trip" | "days" | "cards"; l
   const days = (
     <>
       <span className="trip-map bone" />
-      <div className="trip-main bones">
-        {CELLS.map((cell) => (
-          <span key={cell} className="cover place" />
-        ))}
+      <div className="trip-main" aria-hidden="true">
+        <div className="kinds">
+          {CELLS.map((cell) => (
+            <span key={cell} className="bone bone-kind" />
+          ))}
+        </div>
+        <div className="bones">
+          {CELLS.map((cell) => (
+            <span key={cell} className="bone bone-day" />
+          ))}
+          {CELLS.map((cell) => (
+            <span key={cell} className="cover place" />
+          ))}
+        </div>
       </div>
     </>
   )
@@ -20,14 +30,23 @@ export function Skeleton({ shape, label }: { shape: "trip" | "days" | "cards"; l
       {shape === "cards" ? (
         <div className="cards" aria-hidden="true">
           {CELLS.map((cell) => (
-            <span key={cell} className="cover card-cover" />
+            <div key={cell}>
+              <span className="cover card-cover" />
+              <span className="bone bone-text" />
+            </div>
           ))}
         </div>
       ) : shape === "trip" ? (
-        <div className="trip" aria-hidden="true">
-          <span className="trip-hero cover hero" />
-          <span className="trip-title bone" />
-          {days}
+        <div aria-hidden="true">
+          <div className="trip-tabs">
+            <span className="bone bone-tab" />
+            <span className="bone bone-tab" />
+          </div>
+          <div className="trip">
+            <span className="trip-hero cover hero" />
+            <span className="trip-title bone" />
+            {days}
+          </div>
         </div>
       ) : (
         days

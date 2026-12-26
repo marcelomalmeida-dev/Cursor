@@ -41,7 +41,7 @@ export function KindSwitch({
           aria-pressed={current === kind.value}
           onClick={() => onChoose(kind.value)}
         >
-          {kind.label} <span className="kind-count">{kind.places.length}</span>
+          {kind.label}
         </button>
       ))}
     </div>
@@ -54,6 +54,7 @@ export function KindView({
   onCuisine,
   days,
   today,
+  routes,
   actions,
 }: {
   kind: PlaceKind<TripPlace>
@@ -61,6 +62,7 @@ export function KindView({
   onCuisine: (cuisine: string | null) => void
   days: string[]
   today: string
+  routes: boolean
   actions: Actions
 }) {
   const [adding, setAdding] = useState(false)
@@ -92,7 +94,7 @@ export function KindView({
       ) : null}
       <div className="loose-grid kind-grid">
         {shown.map((place) => (
-          <PlaceCard key={place.id} place={place} days={days} showDay today={today} actions={actions} />
+          <PlaceCard key={place.id} place={place} days={days} showDay today={today} routes={routes} actions={actions} />
         ))}
         <button
           ref={opener}

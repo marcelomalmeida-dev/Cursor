@@ -30,7 +30,6 @@ export type Option = {
 
 export type WishBoard = {
   open: Option[]
-  planned: Array<{ option: Option; trip: Trip }>
   discarded: Option[]
 }
 
@@ -100,10 +99,10 @@ function byDateThenName(a: Option, b: Option): number {
   return Number(a.expired) - Number(b.expired) || (a.start ?? "9999").localeCompare(b.start ?? "9999") || a.name.localeCompare(b.name, "pt")
 }
 
-/** `planned` are the trips that have dates, past ones included. */
+/** `planned` are the trips that have dates, past ones included. Their wishes show under Próximas or Passadas. */
 export function wishBoard(args: { undated: Trip[]; wishes: Wish[]; planned: Trip[]; today: string }): WishBoard {
   const { undated, wishes, planned, today } = args
-  const board: WishBoard = { open: [], planned: [], discarded: [] }
+  const board: WishBoard = { open: [], discarded: [] }
   const covered = new Set<string>()
   for (const wish of wishes) {
     const linked = wish.tripIds.map(normId)
@@ -113,8 +112,7 @@ export function wishBoard(args: { undated: Trip[]; wishes: Wish[]; planned: Trip
     )
     const option = toOption(wish, trip ?? draft, draft?.id ?? null, today)
     if (wish.status === "Descartado") board.discarded.push(option)
-    else if (trip) board.planned.push({ option, trip })
-    else {
+    else if (!trip) {
       board.open.push(option)
       if (draft) covered.add(draft.id)
     }

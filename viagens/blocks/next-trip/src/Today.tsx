@@ -68,7 +68,7 @@ export function Today({ plan, places, food, days, today, actions }: Props) {
             <h2 id="food-title">Comer por perto</h2>
             <div className="food">
               {food.map((place) => (
-                <PlaceCard key={place.id} place={place} days={days} showDay today={today} actions={actions} />
+                <PlaceCard key={place.id} place={place} days={days} showDay today={today} routes actions={actions} />
               ))}
             </div>
           </section>

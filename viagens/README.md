@@ -40,7 +40,7 @@ npm test
 npm run preview
 ```
 
-Pré-visualização: `/preview.html` na porta 5177. `?theme=dark`, `?trip=vazia|meio|perto|vespera|durante|completa|passada|semdatas|sinal|wishlist|passadas|nenhuma`. Os dados são inventados.
+Pré-visualização: `/preview.html` na porta 5177. `?theme=dark`, `?trip=vazia|meio|perto|vespera|durante|completa|passada|semdatas|sinal|wishlist|passadas|nenhuma`. Os dados são inventados. `?slow` mostra a página a carregar por passos, para ver se alguma coisa salta.
 
 ## Deploy
 

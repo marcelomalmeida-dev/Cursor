@@ -1,6 +1,7 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import ReactDOM from "react-dom/client"
 import { movePlaceDate } from "../../../shared/itinerary.ts"
+import type { SourceState } from "../../../shared/signal.ts"
 import { App } from "./App.tsx"
 import { addDraft } from "./local.ts"
 import type { Actions, NextTripData, TripPlace, View } from "./model.ts"
@@ -8,6 +9,18 @@ import { ready, sampleChosen, sampleData, SCENARIOS, type ScenarioId } from "./s
 import "./index.css"
 
 const query = new URLSearchParams(location.search)
+/** `?slow`: trips after 0.6 s, their rows after 1.2 s, to see whether anything jumps. */
+function arriving(data: NextTripData, step: 0 | 1): NextTripData {
+  const wait = <T,>(source: SourceState<T>): SourceState<T> => ({ ...source, rows: [], total: 0, status: "loading" })
+  const { stays, transports, places } = data.rows
+  return {
+    ...data,
+    trips: step ? data.trips : wait(data.trips),
+    wishes: wait(data.wishes),
+    rows: { stays: wait(stays), transports: wait(transports), places: wait(places) },
+  }
+}
+
 const first = SCENARIOS.find((entry) => entry.id === query.get("trip"))?.id ?? "vazia"
 
 const viewOf = (scenario: ScenarioId): View =>
@@ -16,11 +29,22 @@ const viewOf = (scenario: ScenarioId): View =>
 function Preview() {
   const [scenario, setScenario] = useState<ScenarioId>(first)
   const [theme, setTheme] = useState<"light" | "dark">(query.get("theme") === "dark" ? "dark" : "light")
-  const [data, setData] = useState<NextTripData>(() => sampleData(first))
+  const [data, setData] = useState<NextTripData>(() =>
+    query.has("slow") ? arriving(sampleData(first), 0) : sampleData(first),
+  )
   const [chosenId, setChosenId] = useState<string | null>(() => sampleChosen(first))
   const [view, setView] = useState<View>(() => viewOf(first))
   const [notice, setNotice] = useState<{ text: string; bad: boolean } | null>(null)
   const next = useRef(0)
+
+  useEffect(() => {
+    if (!query.has("slow")) return
+    const timers = [
+      window.setTimeout(() => setData(arriving(sampleData(first), 1)), 600),
+      window.setTimeout(() => setData(sampleData(first)), 1200),
+    ]
+    return () => timers.forEach(window.clearTimeout)
+  }, [])
 
   function patchPlace(id: string, patch: (place: TripPlace) => Partial<TripPlace>) {
     setData((prev) => ({

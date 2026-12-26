@@ -24,7 +24,7 @@ import { DAYS, KindSwitch, KindView, TODAY } from "./Kinds.tsx"
 import { Past } from "./Past.tsx"
 import { Skeleton } from "./Skeleton.tsx"
 import { Costs, TripMap } from "./Side.tsx"
-import { rangeYear, tripLine } from "./text.ts"
+import { rangeYear } from "./text.ts"
 import { Today } from "./Today.tsx"
 import { Wishlist } from "./Wishlist.tsx"
 
@@ -75,7 +75,6 @@ export function App({
   const loading = data.trips.status === "loading"
   const isPast = trip !== null && split.past.includes(trip)
   const current: View = view === "trip" && isPast ? "past" : view
-  const wishesKnown = data.wishes.status !== "loading" && !silent(data.wishes)
 
   // Opening another trip or view removes the button that was pressed. The new title takes the focus.
   const place = loading ? null : `${view}:${trip?.id}`
@@ -101,12 +100,20 @@ export function App({
     onView("trip")
   }
 
+  // Asked for while the skeleton shows, so the titles do not change width when they appear.
+  useEffect(() => {
+    for (const weight of [600, 700]) void document.fonts.load(`${weight} 21px Archivo`)
+  }, [])
+
   const [planning, setPlanning] = useState(false)
 
-  const tabs: Array<{ view: View; label: string; count: number | null }> = [
-    { view: "trip", label: "Próximas", count: loading ? null : split.upcoming.length },
-    { view: "wishlist", label: "Wishlist", count: wishesKnown && !loading ? board.open.length : null },
-    { view: "past", label: "Passadas", count: loading ? null : split.past.length },
+  // With one trip there is nothing to choose, and its name and dates are already in the title.
+  const choices = split.upcoming.length === 1 && split.upcoming[0] === trip ? [] : split.upcoming
+
+  const tabs: Array<{ view: View; label: string }> = [
+    { view: "trip", label: "Próximas" },
+    { view: "wishlist", label: "Wishlist" },
+    { view: "past", label: "Passadas" },
   ]
 
   return (
@@ -123,7 +130,6 @@ export function App({
               onClick={() => show(tab.view)}
             >
               {tab.label}
-              {tab.count === null ? null : <span className="count-word"> {tab.count}</span>}
             </button>
           ))}
         </nav>
@@ -142,7 +148,6 @@ export function App({
           board={board}
           loading={data.wishes.status === "loading"}
           noSignal={silent(data.wishes)}
-          onChoose={openTrip}
           actions={actions}
         />
       ) : view === "past" ? (
@@ -155,8 +160,8 @@ export function App({
             </button>
           ) : (
             <>
-              <div className="trip-tabs" role="group" aria-label="Próximas viagens">
-                {split.upcoming.map((entry) => (
+              <div className={`trip-tabs${choices.length ? "" : " alone"}`} role="group" aria-label="Próximas viagens">
+                {choices.map((entry) => (
                   <button key={entry.id} type="button" aria-pressed={entry === trip} onClick={() => onChoose(entry.id)}>
                     <Cover
                       size="thumb"
@@ -268,6 +273,8 @@ function TripView({
   const sources = [stays, transports, places]
   const loading = sources.some((source) => source.status === "loading")
   const status = tripStatus(trip.start, trip.end, today)
+  /** From the day before departure to the last day. */
+  const travelling = status.phase === "ongoing" || status.daysUntil === 1
   const known = !sources.some(silent)
   const gaps = useMemo(
     () => tripGaps({ trip, stays: stays.rows, transports: transports.rows, today }),
@@ -285,10 +292,11 @@ function TripView({
       : null,
     sources.some((source) => source.hasMore) ? "Há mais linhas do que o bloco consegue ler." : null,
   ].filter(Boolean)
-  const hasMap = spotOf(trip) !== null || places.rows.some((place) => spotOf(place) !== null)
+  // While the places load, the page keeps the shape of the skeleton.
+  const hasMap = loading || spotOf(trip) !== null || places.rows.some((place) => spotOf(place) !== null)
 
   return (
-    <div className={`trip${hasMap ? "" : " no-map"}${plan && !loading ? " live" : ""}`}>
+    <div className={`trip${hasMap ? "" : " no-map"}${(loading ? travelling : plan) ? " live" : ""}`}>
       <div className="trip-hero">
         {/* Waits for the photos of the places, so the map does not flash first. */}
         <Cover
@@ -300,9 +308,10 @@ function TripView({
       <div className="trip-title">
         <div>
           <h1>{trip.title || "Viagem"}</h1>
-          <p>{tripLine(trip)}</p>
+          {trip.start ? <p>{rangeYear(trip.start, trip.end)}</p> : null}
         </div>
-        {trip.start ? (
+        {/* A past trip is under Passadas, which says it. */}
+        {status.phase === "past" ? null : trip.start ? (
           <p className={`countdown ${status.phase}`}>{status.label}</p>
         ) : (
           <button type="button" className="button" onClick={() => actions.open("trip", trip.id)}>
@@ -331,6 +340,7 @@ function TripView({
                 onCuisine={setCuisine}
                 days={days}
                 today={today}
+                routes={travelling}
                 actions={actions}
               />
             ) : plan && current === TODAY ? (
@@ -351,6 +361,7 @@ function TripView({
                 transports={transports.rows}
                 places={places.rows}
                 today={today}
+                routes={travelling}
                 actions={actions}
               />
             )}

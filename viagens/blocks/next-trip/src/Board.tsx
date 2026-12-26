@@ -26,13 +26,15 @@ type Props = {
   transports: TransportRow[]
   places: TripPlace[]
   today: string
+  /** The way there only helps once the trip is on. */
+  routes: boolean
   actions: Actions
 }
 
 export const TRANSPORT_ICON: Record<string, IconName> = { Voos: "plane", Comboio: "train", Carro: "car" }
 
 /** The trip at a glance: a column per day, with how you get there, where you sleep and what you see. */
-export function Board({ trip, gaps, bookingsKnown, stays, transports, places, today, actions }: Props) {
+export function Board({ trip, gaps, bookingsKnown, stays, transports, places, today, routes, actions }: Props) {
   const [adding, setAdding] = useState<Adding | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -165,7 +167,7 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
                 {[...items.flatMap((item) => (item.kind === "place" ? item.id : [])), ...ideas.map((place) => place.id)]
                   .flatMap((id) => byId.get(id) ?? [])
                   .map((place) => (
-                    <PlaceCard key={place.id} place={place} days={days} today={today} actions={actions} />
+                    <PlaceCard key={place.id} place={place} days={days} today={today} routes={routes} actions={actions} />
                   ))}
                 <button
                   type="button"
@@ -199,7 +201,7 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
               <Bed key={stay.id} stay={stay} actions={actions} />
             ))}
             {loose.map((place) => (
-              <PlaceCard key={place.id} place={place} days={days} today={today} actions={actions} />
+              <PlaceCard key={place.id} place={place} days={days} today={today} routes={routes} actions={actions} />
             ))}
           </div>
         </section>
@@ -286,6 +288,7 @@ export function PlaceCard({
   days,
   showDay = false,
   today,
+  routes,
   actions,
 }: {
   place: TripPlace
@@ -293,6 +296,7 @@ export function PlaceCard({
   /** Outside the board nothing else says which day the place is on. */
   showDay?: boolean
   today: string
+  routes: boolean
   actions: Actions
 }) {
   const [moving, setMoving] = useState(false)
@@ -306,11 +310,11 @@ export function PlaceCard({
     actions.move(place.id, target)
     window.setTimeout(() => document.querySelector<HTMLElement>(`[data-place="${CSS.escape(place.id)}"] .link`)?.focus())
   }
-  const route = directionsUrl(place)
+  const route = routes ? directionsUrl(place) : null
   const { main, detail } = nameParts(place.name || "Local sem nome")
   let when: ReactNode = null
   if (day && (outside || showDay)) {
-    when = <span className={`place-when${showDay ? " own-line" : ""}`}>{[formatDayPt(day), showDay ? time : null].filter(Boolean).join(" · ")}</span>
+    when = <span className={`place-when${showDay ? " own-line" : ""}`}>{[formatDayPt(day), showDay ? time : null].filter(Boolean).join(" às ")}</span>
   }
   else if (time) when = <span className="place-when">{time}</span>
   return (

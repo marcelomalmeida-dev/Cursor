@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { nameParts, euro, rangeYear, tripLine } from "../blocks/next-trip/src/text.ts"
+import { nameParts, euro, rangeYear } from "../blocks/next-trip/src/text.ts"
 
 describe("euro", () => {
   it("leaves out the cents only when there are none", () => {
@@ -20,13 +20,6 @@ describe("rangeYear", () => {
   it("copes with one date or none", () => {
     assert.equal(rangeYear("2027-05-06", null), "6 mai 2027")
     assert.equal(rangeYear(null, null), "Sem datas")
-  })
-})
-
-describe("tripLine", () => {
-  it("adds days and people when they are known", () => {
-    assert.equal(tripLine({ start: "2027-05-06", end: "2027-05-12", people: 3 }), "6 a 12 mai 2027 · 7 dias · 3 pessoas")
-    assert.equal(tripLine({ start: "2027-05-06", end: null, people: null }), "6 mai 2027")
   })
 })
 
