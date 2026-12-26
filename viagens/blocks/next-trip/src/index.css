@@ -309,6 +309,8 @@ h2:focus {
 
 .cover.place {
   aspect-ratio: 4 / 3;
+  width: 100%;
+  max-height: 160px;
   border-radius: 8px;
 }
 
@@ -616,6 +618,15 @@ h2:focus {
 
 .booking-name {
   font-weight: 500;
+}
+
+/* A day is narrow, so names take a second line before they are cut. */
+.lane .booking-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 .booking-owed {
@@ -1015,6 +1026,10 @@ h2:focus {
   .mast .strip {
     width: 100%;
     margin-left: -12px;
+  }
+
+  .cover.hero {
+    height: 340px;
   }
 
   .board {
