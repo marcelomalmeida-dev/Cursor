@@ -422,6 +422,19 @@ h2:focus {
   margin: 0;
 }
 
+/* Nothing to show: the name stands on its own. */
+.trip.no-map:has(> .trip-hero > .cover:not(:has(img))) {
+  grid-template-rows: auto auto;
+}
+
+.trip.no-map .cover:not(:has(img)) + .plate {
+  position: static;
+}
+
+.trip.no-map .cover:not(:has(img)):has(+ .plate) {
+  display: none;
+}
+
 .plate {
   position: absolute;
   bottom: 0;
@@ -907,6 +920,9 @@ h2:focus {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+}
+
+.card-text {
   padding-top: 10px;
 }
 
