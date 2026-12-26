@@ -282,6 +282,9 @@ async function readOnce<T>(
 /** The address of a file in Notion lasts an hour. */
 const FRESH_MS = 20 * 60_000
 
+/** Going back and forth between views does not read every trip again each time. */
+const AGAIN_MS = 60_000
+
 const UNSURE = "O Notion não confirmou. Pode ter gravado na mesma: vê antes de repetir."
 
 function withDeadline<T>(work: Promise<T>): Promise<T | null> {
@@ -426,7 +429,9 @@ export function useNextTrip(): {
   const openTrips = useRef(tripRows)
   openTrips.current = tripRows
   /** Reads the bookings, places and expenses of every trip: the totals of the past ones, and any trip opened next. */
+  const allRead = useRef(0)
   const readAll = useCallback(() => {
+    allRead.current = Date.now()
     const put = <K extends keyof PastData>(key: K) => (state: PastData[K]) => setPast((prev) => ({ ...prev, [key]: state }))
     const share = (key: string, toRow: (item: Item, zone?: string) => unknown) => (items: Item[]) => {
       for (const entry of openTrips.current) {
@@ -484,9 +489,9 @@ export function useNextTrip(): {
     return follow("wishlist", "next:wishlist", toWish, remember, setWishes)
   }, [view, remember])
 
-  // Read again on each visit. The rows of the last visit stay on screen meanwhile.
+  // Read again on a later visit. The rows of the last one stay on screen meanwhile.
   useEffect(() => {
-    if (view === "past") void readAll()
+    if (view === "past" && Date.now() - allRead.current > AGAIN_MS) void readAll()
   }, [view, readAll])
 
   // These also run when a write is added: the live query may have had the row first, and a row
