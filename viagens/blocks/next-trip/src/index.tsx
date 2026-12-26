@@ -4,6 +4,7 @@ import { NotionCustomBlock, useContrastMode, useTheme } from "@notionhq/custom-b
 import ReactDOM from "react-dom/client"
 import { App } from "./App.tsx"
 import { useNextTrip } from "./useNextTrip.ts"
+import { useNow } from "./useNow.ts"
 import "./index.css"
 
 // Notion's shell takes a bare "\" as a shortcut, which would swallow it inside the forms.
@@ -20,6 +21,7 @@ window.addEventListener(
 function Live() {
   const theme = useTheme()
   const contrast = useContrastMode()
+  const now = useNow()
   const { data, view, setView, chosenId, choose, actions, notice } = useNextTrip()
   return (
     <App
@@ -32,6 +34,7 @@ function Live() {
       onChoose={choose}
       actions={actions}
       notice={notice}
+      now={now}
     />
   )
 }

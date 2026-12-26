@@ -39,15 +39,20 @@ export function selectOf(data: NotionPageData, key: string): string | null {
   return null
 }
 
+export function multiSelectOf(data: NotionPageData, key: string): string[] {
+  const value = prop(data, key)
+  return value?.type === "multi_select" ? (value.multiSelect ?? []).flatMap((option) => option.name ?? []) : []
+}
+
 export function dateRangeOf(
   data: NotionPageData,
   key: string,
-): { start: string | null; end: string | null } {
+): { start: string | null; end: string | null; timeZone: string | null } {
   const value = prop(data, key)
   if (value?.type === "date" && !value.restricted) {
-    return { start: value.date?.start ?? null, end: value.date?.end ?? null }
+    return { start: value.date?.start ?? null, end: value.date?.end ?? null, timeZone: value.date?.timeZone ?? null }
   }
-  return { start: null, end: null }
+  return { start: null, end: null, timeZone: null }
 }
 
 export function numberOf(data: NotionPageData, key: string): number | null {

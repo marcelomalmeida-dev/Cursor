@@ -51,18 +51,6 @@ export function bucketPlaces(
   return [...buckets, tray]
 }
 
-export type PlaceFilter = "todos" | "confirmados" | "por-visitar"
-
-export function filterPlaces(places: PlaceCard[], filter: PlaceFilter): PlaceCard[] {
-  if (filter === "confirmados") {
-    return places.filter((place) => place.status === "Confirmado")
-  }
-  if (filter === "por-visitar") {
-    return places.filter((place) => !place.visited)
-  }
-  return places
-}
-
 /**
  * Move a place onto a trip day, keeping any existing time.
  * `day === null` clears Data (Por agendar).

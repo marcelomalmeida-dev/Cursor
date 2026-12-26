@@ -6,17 +6,18 @@ import type { LinkedPlace, NextTripData, PastData, TripPlace, TripRows } from ".
 /** Everything here is invented, the drawings too. The repo is public: no real bookings, prices or addresses. */
 
 export const SCENARIOS = [
-  { id: "vazia", label: "Longe, vazia", today: "2026-12-25" },
-  { id: "meio", label: "Longe, a meio", today: "2026-12-25" },
-  { id: "perto", label: "Faltam 10 dias", today: "2027-04-26" },
-  { id: "durante", label: "Durante", today: "2027-05-08" },
-  { id: "completa", label: "Completa", today: "2027-03-01" },
-  { id: "passada", label: "Passada", today: "2027-06-01" },
-  { id: "semdatas", label: "Sem datas", today: "2026-12-25" },
-  { id: "sinal", label: "Sem sinal", today: "2026-12-25" },
-  { id: "wishlist", label: "Wishlist", today: "2026-12-25" },
-  { id: "passadas", label: "Passadas", today: "2026-12-25" },
-  { id: "nenhuma", label: "Nenhuma marcada", today: "2028-01-01" },
+  { id: "vazia", label: "Longe, vazia", now: "2026-12-25T09:40" },
+  { id: "meio", label: "Longe, a meio", now: "2026-12-25T09:40" },
+  { id: "perto", label: "Faltam 10 dias", now: "2027-04-26T09:40" },
+  { id: "durante", label: "Durante", now: "2027-05-08T09:40" },
+  { id: "vespera", label: "Véspera", now: "2027-05-05T18:00" },
+  { id: "completa", label: "Completa", now: "2027-03-01T09:40" },
+  { id: "passada", label: "Passada", now: "2027-06-01T09:40" },
+  { id: "semdatas", label: "Sem datas", now: "2026-12-25T09:40" },
+  { id: "sinal", label: "Sem sinal", now: "2026-12-25T09:40" },
+  { id: "wishlist", label: "Wishlist", now: "2026-12-25T09:40" },
+  { id: "passadas", label: "Passadas", now: "2026-12-25T09:40" },
+  { id: "nenhuma", label: "Nenhuma marcada", now: "2028-01-01T09:40" },
 ] as const
 
 export type ScenarioId = (typeof SCENARIOS)[number]["id"]
@@ -65,7 +66,7 @@ function stay(id: string, name: string, checkIn: string, checkOut: string, price
   return { id, name, address: "Rua de exemplo, 1", checkIn, checkOut, conditions: "Só Quarto", status: "Cancelamento Gratuito", price, paid }
 }
 
-function ride(id: string, name: string, kind: string, start: string | null, end: string | null, cost: number, paid: number): TransportRow {
+function ride(id: string, name: string, kind: string, start: string | null, end: string | null, cost: number | null, paid: number | null): TransportRow {
   return { id, name, kind, start, end, cost, paid }
 }
 
@@ -78,6 +79,8 @@ const PLACE_NAMES = [
   "Côte des Basques", "Guéthary",
 ]
 const CATEGORIES = ["Atração", "Vila/Cidade", "Comida", "Natureza", "Monumentos", "Mercado"]
+
+const CUISINES = ["Tapas", "Pequeno-almoço / Café", "Asiático"]
 
 const pad = (day: number) => String(day).padStart(2, "0")
 
@@ -101,8 +104,24 @@ function places(count: number): TripPlace[] {
       lon: index % 9 === 8 ? null : (west ? -0.575 : -1.476) + ((index * 3) % 10) / 700,
       address: "Morada de exemplo",
       image: index % 2 ? null : [LAKE, COAST, CITY][index % 3]!,
+      cuisines: index % CATEGORIES.length === 2 ? [CUISINES[index % CUISINES.length]!] : [],
     }
   })
+}
+
+/** Saved to try some day, close to the first stay. */
+function saved(name: string, index: number): TripPlace {
+  return {
+    ...places(28)[2]!,
+    id: `saved-${index}`,
+    name,
+    dateStart: null,
+    status: "Ideia",
+    lat: 44.84 + index / 500,
+    lon: -0.572,
+    image: index % 2 ? COAST : null,
+    cuisines: [CUISINES[index % CUISINES.length]!],
+  }
 }
 
 const busy: TripRows = {
@@ -111,7 +130,7 @@ const busy: TripRows = {
     stay("stay-2", "Hotel Exemplo", "2027-05-09T14:00:00", "2027-05-12T11:00:00", 360, 100),
   ]),
   transports: ready([ride("ride-1", "Voo de ida", "Voos", "2027-05-06T07:30:00", null, 150, 150)]),
-  places: ready(places(28)),
+  places: ready([...places(28), ...["Tasca do Cais", "Café Exemplo", "Cantina da Ponte"].map(saved)]),
 }
 
 const EMPTY: TripRows = { stays: ready([]), transports: ready([]), places: ready([]) }
@@ -122,12 +141,13 @@ const ROWS: Record<ScenarioId, { chosen: string | null; rows: TripRows }> = {
     chosen: BUSY,
     rows: {
       stays: ready([stay("stay-1", "Apartamento Exemplo", "2027-05-07", "2027-05-09", 200, 50)]),
-      transports: ready([ride("ride-0", "Voos ida e volta", "Voos", null, null, 150, 150)]),
+      transports: ready([ride("ride-0", "Voos ida e volta", "Voos", null, null, 150, 150), ride("ride-2", "Comboio regional", "Comboio", "2027-05-10", null, null, null)]),
       places: ready(places(5)),
     },
   },
   perto: { chosen: null, rows: busy },
   durante: { chosen: null, rows: busy },
+  vespera: { chosen: null, rows: busy },
   completa: {
     chosen: BUSY,
     rows: {

@@ -57,7 +57,7 @@ describe("property writes", () => {
     const props = transportProps(
       { name: " Voo de ida ", kind: "Voos", day: "2027-02-14", time: "", backDay: "", backTime: "", cost: "90", paid: "" },
       TRIP,
-      TZ,
+      { start: "2027-02-14", end: null },
     )
     assert.deepEqual(props, {
       transporte: { type: "title", title: [{ type: "text", text: { content: "Voo de ida" } }] },
@@ -71,7 +71,7 @@ describe("property writes", () => {
     const props = transportProps(
       { name: "", kind: "Comboio", day: "2027-02-14", time: "", backDay: "", backTime: "", cost: "", paid: "" },
       TRIP,
-      TZ,
+      null,
     )
     assert.deepEqual(props.transporte, {
       type: "title",
@@ -80,7 +80,7 @@ describe("property writes", () => {
   })
   it("names an unnamed flight in the singular", () => {
     const draft = { name: "", kind: "Voos", day: "2027-02-14", time: "", backDay: "", backTime: "", cost: "", paid: "" }
-    assert.deepEqual(transportProps(draft, TRIP, TZ).transporte, {
+    assert.deepEqual(transportProps(draft, TRIP, null).transporte, {
       type: "title",
       title: [{ type: "text", text: { content: "Voo" } }],
     })

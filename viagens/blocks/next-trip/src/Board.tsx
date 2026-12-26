@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { coverList, spotOf } from "../../../shared/cover.ts"
 import { formatDayPt, timeLabel, ymd } from "../../../shared/dates.ts"
+import { directionsUrl } from "../../../shared/directions.ts"
 import { dayPlans, type DayItem } from "../../../shared/dayPlan.ts"
 import type { Gap, TransportRow, Trip } from "../../../shared/nextTrip.ts"
 import type { StayRow } from "../../../shared/stay.ts"
@@ -28,7 +29,7 @@ type Props = {
   actions: Actions
 }
 
-const TRANSPORT_ICON: Record<string, IconName> = { Voos: "plane", Comboio: "train", Carro: "car" }
+export const TRANSPORT_ICON: Record<string, IconName> = { Voos: "plane", Comboio: "train", Carro: "car" }
 
 /** The trip at a glance: a column per day, with how you get there, where you sleep and what you see. */
 export function Board({ trip, gaps, bookingsKnown, stays, transports, places, today, actions }: Props) {
@@ -305,6 +306,7 @@ export function PlaceCard({
     actions.move(place.id, target)
     window.setTimeout(() => document.querySelector<HTMLElement>(`[data-place="${CSS.escape(place.id)}"] .link`)?.focus())
   }
+  const route = directionsUrl(place)
   const { main, detail } = nameParts(place.name || "Local sem nome")
   let when: ReactNode = null
   if (day && (outside || showDay)) {
@@ -338,6 +340,17 @@ export function PlaceCard({
               onChange={(event) => actions.visit(place.id, event.target.checked)}
             />
           </label>
+        ) : null}
+        {route ? (
+          <button
+            type="button"
+            className="tool-button"
+            aria-label={`Direções para ${place.name}`}
+            title="Direções"
+            onClick={() => actions.directions(route)}
+          >
+            <Icon name="route" />
+          </button>
         ) : null}
         <button
           type="button"

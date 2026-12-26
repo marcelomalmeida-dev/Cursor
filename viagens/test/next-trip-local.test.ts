@@ -18,6 +18,8 @@ function place(over: Partial<TripPlace> = {}): TripPlace {
     lat: null,
     lon: null,
     address: null,
+    image: null,
+    cuisines: [],
     ...over,
   }
 }

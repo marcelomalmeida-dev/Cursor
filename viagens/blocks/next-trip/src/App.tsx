@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { coverList, spotOf } from "../../../shared/cover.ts"
-import { todayYmd } from "../../../shared/dates.ts"
+import { eachDay, ymd } from "../../../shared/dates.ts"
 import {
   costSummary,
   NEXT,
@@ -13,17 +13,19 @@ import type { SourceState } from "../../../shared/signal.ts"
 import { Symbol } from "../../../shared/Symbol.tsx"
 import { wishBoard } from "../../../shared/wishlist.ts"
 import { tripStatus } from "../../../shared/tripStatus.ts"
+import { nearbyFood, todayPlan } from "../../../shared/today.ts"
 import { placeKinds } from "../../../shared/placeKinds.ts"
 import { Board } from "./Board.tsx"
 import { Cover } from "./Cover.tsx"
 import { PlanForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, NextTripData, TripRows, View } from "./model.ts"
-import { KindSwitch, KindView } from "./Kinds.tsx"
+import { DAYS, KindSwitch, KindView, TODAY } from "./Kinds.tsx"
 import { Past } from "./Past.tsx"
 import { Skeleton } from "./Skeleton.tsx"
 import { Costs, TripMap } from "./Side.tsx"
 import { rangeYear, tripLine } from "./text.ts"
+import { Today } from "./Today.tsx"
 import { Wishlist } from "./Wishlist.tsx"
 
 type Props = {
@@ -36,7 +38,8 @@ type Props = {
   onChoose: (id: string) => void
   actions: Actions
   notice?: { text: string; bad: boolean } | null
-  today?: string
+  /** The clock on the reader's device, as 2027-05-07T10:30. */
+  now: string
 }
 
 /** Nothing arrived and nothing is remembered: we cannot say whether rows exist. */
@@ -54,8 +57,9 @@ export function App({
   onChoose,
   actions,
   notice,
-  today = todayYmd(),
+  now,
 }: Props) {
+  const today = now.slice(0, 10)
   const split = useMemo(() => splitTrips(data.trips.rows, today), [data.trips.rows, today])
   const trip = pickTrip(split, data.containingId, chosenId)
   const board = useMemo(
@@ -199,7 +203,7 @@ export function App({
               key={trip.id}
               trip={trip}
               data={data}
-              today={today}
+              now={now}
               actions={actions}
             />
           ) : (
@@ -226,19 +230,41 @@ function photosOf(rows: TripRows): Array<string | null> {
 function TripView({
   trip,
   data,
-  today,
+  now,
   actions,
 }: {
   trip: Trip
   data: NextTripData
-  today: string
+  now: string
   actions: Actions
 }) {
   const { stays, transports, places } = data.rows
+  const today = now.slice(0, 10)
   const [chosen, setChosen] = useState<string | null>(null)
+  const [cuisine, setCuisine] = useState<string | null>(null)
   const kinds = useMemo(() => placeKinds(places.rows), [places.rows])
   // The last place of a type can be moved elsewhere while its view is open; the days are always there.
   const kind = kinds.find((entry) => entry.value === chosen) ?? null
+  const plan = useMemo(
+    () => todayPlan({ trip, stays: stays.rows, transports: transports.rows, places: places.rows, now }),
+    [trip, stays.rows, transports.rows, places.rows, now],
+  )
+  // The trip opens on today when there is one. Days outside the trip fall back to the board.
+  const current = kind ? kind.value : plan && chosen !== DAYS ? TODAY : DAYS
+  const dayPlaces = useMemo(() => {
+    const ids = new Set([plan?.next, ...(plan?.rest ?? [])].map((item) => item?.id))
+    return places.rows.filter((place) => ids.has(place.id))
+  }, [plan, places.rows])
+  const days = useMemo(() => {
+    const start = ymd(trip.start)
+    return start ? eachDay(start, ymd(trip.end) ?? start) : []
+  }, [trip.start, trip.end])
+  const choose = (view: string) => {
+    setChosen(view)
+    setCuisine(null)
+  }
+  const inKind = kind?.places.filter((place) => !cuisine || place.cuisines.includes(cuisine))
+  const onMap = [current === TODAY ? dayPlaces : (inKind ?? []), places.rows].find((list) => list.some(spotOf)) ?? []
   const sources = [stays, transports, places]
   const loading = sources.some((source) => source.status === "loading")
   const status = tripStatus(trip.start, trip.end, today)
@@ -262,7 +288,7 @@ function TripView({
   const hasMap = spotOf(trip) !== null || places.rows.some((place) => spotOf(place) !== null)
 
   return (
-    <div className={`trip${hasMap ? "" : " no-map"}`}>
+    <div className={`trip${hasMap ? "" : " no-map"}${plan && !loading ? " live" : ""}`}>
       <div className="trip-hero">
         {/* Waits for the photos of the places, so the map does not flash first. */}
         <Cover
@@ -288,12 +314,34 @@ function TripView({
         <Skeleton shape="days" label="A carregar a viagem…" />
       ) : (
         <>
-          <TripMap trip={trip} places={kind?.places.some(spotOf) ? kind.places : places.rows} actions={actions} />
+          <TripMap trip={trip} places={onMap} actions={actions} />
           <div className="trip-main">
             {warnings.length ? <p className="banner">{warnings.join(" ")}</p> : null}
-            <KindSwitch kinds={kinds} current={kind?.value ?? null} onChoose={setChosen} />
+            <KindSwitch
+              today={plan ? (status.phase === "future" ? "Amanhã" : "Hoje") : null}
+              kinds={kinds}
+              current={current}
+              onChoose={choose}
+            />
             {kind ? (
-              <KindView key={kind.value} trip={trip} kind={kind} today={today} actions={actions} />
+              <KindView
+                key={kind.value}
+                kind={kind}
+                cuisine={cuisine}
+                onCuisine={setCuisine}
+                days={days}
+                today={today}
+                actions={actions}
+              />
+            ) : plan && current === TODAY ? (
+              <Today
+                plan={plan}
+                places={places.rows}
+                food={nearbyFood(places.rows, dayPlaces)}
+                days={days}
+                today={today}
+                actions={actions}
+              />
             ) : (
               <Board
                 trip={trip}
@@ -306,7 +354,7 @@ function TripView({
                 actions={actions}
               />
             )}
-            <Costs trip={trip} costs={costs} actions={actions} />
+            {current === TODAY ? null : <Costs trip={trip} costs={costs} actions={actions} />}
           </div>
         </>
       )}

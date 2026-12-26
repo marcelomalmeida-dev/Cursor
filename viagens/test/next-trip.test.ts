@@ -195,7 +195,20 @@ describe("costSummary", () => {
       left: 200,
       perPerson: 140,
       parts: { transport: 90, stay: 300, places: 30 },
+      missing: [],
     })
+  })
+  it("names the bookings with no price, and takes zero as a price", () => {
+    const { missing } = costSummary({
+      stays: [stay({ id: "s1", name: "Casa", price: null })],
+      transports: [transport({ id: "t1", name: "Voo", cost: null }), transport({ id: "t2", cost: 0 })],
+      places: [{ cost: null }],
+      people: 1,
+    })
+    assert.deepEqual(missing, [
+      { kind: "transport", id: "t1", name: "Voo" },
+      { kind: "stay", id: "s1", name: "Casa" },
+    ])
   })
   it("has no per person until people is set", () => {
     assert.equal(costSummary({ stays: [], transports: [], places: [], people: 0 }).perPerson, null)

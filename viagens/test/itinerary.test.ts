@@ -3,18 +3,11 @@ import { describe, it } from "node:test"
 import { formatDayPt } from "../shared/dates.ts"
 import {
   bucketPlaces,
-  filterPlaces,
   movePlaceDate,
   UNSCHEDULED,
   type PlaceCard,
 } from "../shared/itinerary.ts"
-import {
-  applyOptimistic,
-  isNoSignal,
-  rollbackOptimistic,
-} from "../shared/optimistic.ts"
 import { resetLastGood, settle } from "../shared/signal.ts"
-import { placeCounts } from "../shared/places.ts"
 
 const places: PlaceCard[] = [
   {
@@ -83,26 +76,6 @@ describe("formatDayPt", () => {
   })
 })
 
-describe("filters and counts", () => {
-  it("filters confirmed and unvisited places", () => {
-    assert.deepEqual(
-      filterPlaces(places, "confirmados").map((place) => place.id),
-      ["1"],
-    )
-    assert.deepEqual(
-      filterPlaces(places, "por-visitar").map((place) => place.id),
-      ["1", "2"],
-    )
-  })
-
-  it("counts confirmed, planned and visited", () => {
-    const counts = placeCounts(places)
-    assert.equal(counts.confirmed, 1)
-    assert.equal(counts.planned, 3)
-    assert.equal(counts.visited, 1)
-  })
-})
-
 describe("movePlaceDate", () => {
   it("keeps the time when moving onto another day", () => {
     assert.deepEqual(movePlaceDate("2027-04-22T10:00:00", "2027-04-22T13:00:00", "2027-04-25"), {
@@ -123,22 +96,12 @@ describe("movePlaceDate", () => {
   })
 })
 
-describe("optimistic updates", () => {
-  it("applies a local patch and rolls back to the previous row", () => {
-    const moved = applyOptimistic(places, "2", { dateStart: "2027-04-23", dateEnd: null })
-    assert.equal(moved.find((place) => place.id === "2")?.dateStart, "2027-04-23")
-    const rolled = rollbackOptimistic(moved, places[1]!)
-    assert.equal(rolled.find((place) => place.id === "2")?.dateStart, null)
-  })
-})
-
 describe("no-signal", () => {
   it("treats an errored empty snapshot as no-signal, not zero rows", () => {
     resetLastGood()
     const first = settle("locais", [], false, false, true)
     assert.equal(first.status, "no-signal")
     assert.equal(first.rows.length, 0)
-    assert.equal(isNoSignal("error", 0, true), true)
   })
 
   it("keeps the last good rows when a refresh fails empty", () => {

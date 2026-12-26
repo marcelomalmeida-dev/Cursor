@@ -126,3 +126,12 @@ Asked after the first version went live. The closed "Ideias" and "Passadas" list
 - Above the board: "Dias" (the default) and one view per `Categoria` the trip has, with its count. Comida is shown as Restauração. Types with no places are not offered.
 - A view shows only those places, dated ones first, and the map shows the same ones. Untyped places go under "Outros".
 - The place form gained "Tipo". Adding from a view fills it in. `categoria` was already bound, so nothing needs rebinding.
+
+## Addendum: one travel hub (26 Dec, 11:24)
+
+- Trip header, Itinerary board and Places map are gone from the code and the worker. One block stays, named "Travel hub". Its key is still `nextTrip`, so the placed block keeps working.
+- "Hoje" is the first view from the day before departure to the last day: next thing with its time, rest of the day, tonight's stay, up to three saved places to eat within 2 km. Something counts as over at its end, or an hour after it starts. Things with no time hold the day open until 20:00. Train passes with no time come last.
+- Times are read on the clock they were saved with. Typed times: the way out is Portuguese time, the rest is the destination's.
+- The total names the bookings with no price. Places with no price are not counted as missing, since most are free or unknown.
+- Restauração filters by `Cozinha`. Directions open Google Maps. Both need the new manifest: bind `cozinha`, approve `www.google.com`.
+- Every action is a visible button. Nothing waits for a hover.

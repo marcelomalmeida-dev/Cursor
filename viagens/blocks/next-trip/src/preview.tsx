@@ -57,6 +57,7 @@ function Preview() {
       return { ok: true }
     },
     open: (kind, id) => setNotice({ text: `No Notion abria: ${kind} ${id}`, bad: false }),
+    directions: (url) => setNotice({ text: `Abria: ${url}`, bad: false }),
     plan: async (draft, source) => {
       if (query.has("fail")) return { ok: false, message: "Erro de exemplo ao gravar." }
       const id = source.tripId ?? `new-${next.current++}`
@@ -142,7 +143,7 @@ function Preview() {
         onChoose={setChosenId}
         actions={actions}
         notice={notice}
-        today={SCENARIOS.find((entry) => entry.id === scenario)!.today}
+        now={SCENARIOS.find((entry) => entry.id === scenario)!.now}
       />
     </>
   )

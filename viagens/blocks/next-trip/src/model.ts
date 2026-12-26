@@ -10,6 +10,7 @@ export type TripPlace = PlaceCard & {
   lon: number | null
   address: string | null
   image: string | null
+  cuisines: string[]
 }
 
 export type TripRows = {
@@ -54,6 +55,8 @@ export type Actions = {
   visit: (placeId: string, visited: boolean) => void
   setPeople: (people: number) => Promise<WriteResult>
   open: (kind: OpenKind, id: string) => void
+  /** Opens a route in Google Maps, after Notion asks. */
+  directions: (url: string) => void
   /** Puts dates on a trip, creating it when there is none yet, and opens it. */
   plan: (draft: TripDraft, source: PlanSource) => Promise<WriteResult>
   addWish: (draft: WishDraft) => Promise<WriteResult>

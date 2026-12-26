@@ -3,11 +3,11 @@ import {
   type DataSourceQueryItem,
   type NotionDataSourceFilter,
 } from "@notionhq/custom-blocks/data-sources"
-import { openPage } from "@notionhq/custom-blocks/navigation"
+import { openExternalUrl, openPage } from "@notionhq/custom-blocks/navigation"
 import { createPage, type NotionPage } from "@notionhq/custom-blocks/pages"
 import { useContainingPage } from "@notionhq/custom-blocks/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { hasTime, localClock, todayYmd } from "../../../shared/dates.ts"
+import { hasTime, todayYmd } from "../../../shared/dates.ts"
 import { idFromUrl, normId } from "../../../shared/ids.ts"
 import { movePlaceDate } from "../../../shared/itinerary.ts"
 import { pickTrip, splitTrips, type TransportRow, type Trip, type Wish } from "../../../shared/nextTrip.ts"
@@ -17,6 +17,7 @@ import {
   coordsOf,
   dateRangeOf,
   imageOf,
+  multiSelectOf,
   numberOf,
   pageCoverOf,
   pageIdOf,
@@ -27,6 +28,7 @@ import {
   titleOf,
 } from "../../../shared/props.ts"
 import { loadSource, QUERY_DEADLINE_MS, ROW_LIMIT, tripFilter } from "../../../shared/query.ts"
+import { spotOf } from "../../../shared/cover.ts"
 import { emptySource, settle, type SourceState } from "../../../shared/signal.ts"
 import type { StayRow } from "../../../shared/stay.ts"
 import {
@@ -39,6 +41,7 @@ import {
   type RowDraft,
   type TripDraft,
 } from "../../../shared/tripDrafts.ts"
+import { HOME_ZONE, ownClock, placeZone, ticketDate, ticketStart } from "../../../shared/zones.ts"
 import {
   applyPatches,
   hold,
@@ -65,7 +68,6 @@ import type {
   WriteResult,
 } from "./model.ts"
 
-const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 /** How long to wait for the page that holds the block before opening on the next trip. */
 const CONTAINING_DEADLINE_MS = 3000
 /** After a confirmed write, how long the local value may stand in for the live one. */
@@ -79,10 +81,10 @@ const LOADING_PAST: PastData = { stays: emptySource(), transports: emptySource()
 type Item = DataSourceQueryItem
 type Notice = { text: string; bad: boolean } | null
 
-/** A date range in the reader's own clock, which is what Notion shows. */
-function rangeOf(item: Item, key: string): { start: string | null; end: string | null } {
+/** A date range as printed on the booking: the clock it was saved with, wherever the reader is. */
+function rangeOf(item: Item, key: string, zone?: string): { start: string | null; end: string | null } {
   const range = dateRangeOf(item.data, key)
-  return { start: localClock(range.start, TIME_ZONE), end: localClock(range.end, TIME_ZONE) }
+  return { start: ownClock(range.start, range.timeZone, zone), end: ownClock(range.end, range.timeZone, zone) }
 }
 
 function toTrip(item: Item): Trip {
@@ -100,12 +102,15 @@ function toTrip(item: Item): Trip {
   }
 }
 
-function toStay(item: Item): StayRow {
-  const range = rangeOf(item, "estadia")
+function toStay(item: Item, zone?: string): StayRow {
+  const range = rangeOf(item, "estadia", zone)
+  const coords = coordsOf(item.data, "morada")
   return {
     id: pageIdOf(item),
     name: titleOf(item.data, "name"),
     address: placeOf(item.data, "morada"),
+    lat: coords?.lat ?? null,
+    lon: coords?.lon ?? null,
     checkIn: range.start,
     checkOut: range.end,
     conditions: selectOf(item.data, "condicoes"),
@@ -115,21 +120,24 @@ function toStay(item: Item): StayRow {
   }
 }
 
-function toTransport(item: Item): TransportRow {
-  const range = rangeOf(item, "data")
+function toTransport(item: Item, zone?: string): TransportRow {
+  const range = rangeOf(item, "data", zone)
+  const saved = dateRangeOf(item.data, "data")
   return {
     id: pageIdOf(item),
     name: titleOf(item.data, "transporte"),
     kind: selectOf(item.data, "tipo"),
     start: range.start,
+    homeStart: ownClock(saved.start, HOME_ZONE),
+    zoned: saved.timeZone !== null || !saved.start?.endsWith("Z"),
     end: range.end,
     cost: numberOf(item.data, "custo"),
     paid: numberOf(item.data, "pago"),
   }
 }
 
-function toPlace(item: Item): TripPlace {
-  const range = rangeOf(item, "data")
+function toPlace(item: Item, zone?: string): TripPlace {
+  const range = rangeOf(item, "data", zone)
   const coords = coordsOf(item.data, "morada")
   return {
     id: pageIdOf(item),
@@ -146,6 +154,7 @@ function toPlace(item: Item): TripPlace {
     lon: coords?.lon ?? null,
     address: placeOf(item.data, "morada"),
     image: imageOf(item.data, "imagem"),
+    cuisines: multiSelectOf(item.data, "cozinha"),
   }
 }
 
@@ -324,7 +333,12 @@ export function useNextTrip(): {
   const tripRows = useMemo(() => withPending(trips.rows, tripWrites), [trips.rows, tripWrites])
   const wishRows = useMemo(() => withPending(wishes.rows, wishWrites), [wishes.rows, wishWrites])
   const settled = containingId !== undefined && trips.status !== "loading"
-  const tripId = settled ? (pickTrip(splitTrips(tripRows, todayYmd()), containingId, chosenId)?.id ?? null) : null
+  const trip = settled ? pickTrip(splitTrips(tripRows, todayYmd()), containingId, chosenId) : null
+  const tripId = trip?.id ?? null
+
+  // Read when rows arrive. The queries stay open when only the trip row changes.
+  const tripZone = useRef(HOME_ZONE)
+  tripZone.current = placeZone(spotOf(trip))
 
   // Only the open view stays live. The trip keeps its last rows while another view is open.
   const inTrip = view === "trip"
@@ -337,9 +351,9 @@ export function useNextTrip(): {
         prev?.tripId === tripId ? { tripId, rows: { ...prev.rows, [key]: state } } : prev,
       )
     const stops = [
-      follow("estadias", `next:estadias:${tripId}`, toStay, remember, put("stays"), filter),
-      follow("transportes", `next:transportes:${tripId}`, toTransport, remember, put("transports"), filter),
-      follow("locais", `next:locais:${tripId}`, toPlace, remember, put("places"), filter),
+      follow("estadias", `next:estadias:${tripId}`, (item) => toStay(item, tripZone.current), remember, put("stays"), filter),
+      follow("transportes", `next:transportes:${tripId}`, (item) => toTransport(item, tripZone.current), remember, put("transports"), filter),
+      follow("locais", `next:locais:${tripId}`, (item) => toPlace(item, tripZone.current), remember, put("places"), filter),
     ]
     return () => stops.forEach((stop) => stop())
   }, [tripId, inTrip, remember])
@@ -403,9 +417,20 @@ export function useNextTrip(): {
 
   const rows = useMemo<TripRows>(() => {
     if (!live || live.tripId !== tripId) return LOADING_ROWS
-    const merged = mergeCreated(live.rows, created, live.tripId, TIME_ZONE)
-    return { ...merged, places: { ...merged.places, rows: applyPatches(merged.places.rows, patches) } }
-  }, [live, tripId, created, patches])
+    const merged = mergeCreated(live.rows, created, live.tripId, HOME_ZONE)
+    const transports = trip
+      ? merged.transports.rows.map((row) => ({ ...row, start: ticketStart(row, trip) }))
+      : merged.transports.rows
+    return {
+      ...merged,
+      transports: { ...merged.transports, rows: transports },
+      places: { ...merged.places, rows: applyPatches(merged.places.rows, patches) },
+    }
+  }, [live, tripId, trip, created, patches])
+
+  // The trip itself says where it is; without a map, its first place that has one.
+  const spot = spotOf(trip) ?? spotOf(rows.places.rows.find((place) => spotOf(place)))
+  const zone = placeZone(spot)
 
   const patchPlace = useCallback(
     async (id: string, patch: PlacePatch, properties: Parameters<typeof update>[1]) => {
@@ -448,9 +473,9 @@ export function useNextTrip(): {
     () => ({
       create: async (entry) => {
         const tripPage = tripId ? rawId(pages.current.get(tripId)) : null
-        if (!tripId || !tripPage) return { ok: false, message: "A viagem ainda não carregou." }
+        if (!trip || !tripId || !tripPage) return { ok: false, message: "A viagem ainda não carregou." }
         setNotice(null)
-        const saved = await insert(createArgs(entry, tripPage))
+        const saved = await insert(createArgs(entry, tripPage, trip, zone))
         if ("message" in saved) return { ok: false, message: saved.message }
         const id = rememberNew(pages.current, saved.page)
         setCreated((prev) => [...prev, { id, tripId, entry }])
@@ -463,7 +488,7 @@ export function useNextTrip(): {
         const known = tripRows.find((row) => row.id === source.tripId)
         let id: string
         if (known) {
-          const { destino, ...rest } = tripProps(draft, TIME_ZONE)
+          const { destino, ...rest } = tripProps(draft, HOME_ZONE)
           // The form starts with the name of the wish. Only a name typed over it renames the trip.
           const renamed = draft.name.trim() !== (wish?.name ?? known.title)
           const result = await update(pages.current.get(known.id), renamed ? { destino, ...rest } : rest)
@@ -475,7 +500,7 @@ export function useNextTrip(): {
         } else {
           const saved = await insert({
             parent: NotionDataSource.fromKey("destinos"),
-            properties: tripProps(draft, TIME_ZONE),
+            properties: tripProps(draft, HOME_ZONE),
           })
           if ("message" in saved) return { ok: false, message: saved.message }
           id = rememberNew(pages.current, saved.page)
@@ -504,7 +529,7 @@ export function useNextTrip(): {
         setNotice(null)
         const saved = await insert({
           parent: NotionDataSource.fromKey("wishlist"),
-          properties: wishProps(draft, TIME_ZONE),
+          properties: wishProps(draft, HOME_ZONE),
         })
         if ("message" in saved) return { ok: false, message: saved.message }
         const id = rememberNew(pages.current, saved.page)
@@ -541,7 +566,7 @@ export function useNextTrip(): {
         void patchPlace(
           id,
           { dateStart: date?.start ?? null, dateEnd: date?.end ?? null },
-          { data: { type: "date", date: date && hasTime(date.start) ? { ...date, timeZone: TIME_ZONE } : date } },
+          { data: { type: "date", date: date && hasTime(date.start) ? { ...date, timeZone: zone } : date } },
         )
       },
       visit: (id, visited) =>
@@ -559,8 +584,15 @@ export function useNextTrip(): {
           if (result.status === "error") setNotice({ text: "Não foi possível abrir a página.", bad: true })
         })
       },
+      directions: (url) => {
+        void openExternalUrl(url)
+          .catch(() => ({ status: "error" as const }))
+          .then((result) => {
+            if (result.status === "error") setNotice({ text: "O Google Maps não abriu.", bad: true })
+          })
+      },
     }),
-    [tripId, rows, tripRows, wishRows, patchPlace, holdTrip, holdWish],
+    [trip, tripId, zone, rows, tripRows, wishRows, patchPlace, holdTrip, holdWish],
   )
 
   const pastData = useMemo<PastData>(() => {
@@ -613,17 +645,17 @@ function draftTrip(draft: TripDraft): Pick<Trip, "title" | "start" | "end" | "pe
   }
 }
 
-function createArgs(entry: RowDraft, tripPage: string): Parameters<typeof createPage>[0] {
+function createArgs(entry: RowDraft, tripPage: string, trip: Trip, zone: string): Parameters<typeof createPage>[0] {
   if (entry.kind === "transport") {
     return {
       parent: NotionDataSource.fromKey("transportes"),
-      properties: transportProps(entry.draft, tripPage, TIME_ZONE),
+      properties: transportProps(entry.draft, tripPage, ticketDate(entry.draft, trip, zone)),
     }
   }
   if (entry.kind === "stay") {
-    return { parent: NotionDataSource.fromKey("estadias"), properties: stayProps(entry.draft, tripPage, TIME_ZONE) }
+    return { parent: NotionDataSource.fromKey("estadias"), properties: stayProps(entry.draft, tripPage, zone) }
   }
-  return { parent: NotionDataSource.fromKey("locais"), properties: placeProps(entry.draft, tripPage, TIME_ZONE) }
+  return { parent: NotionDataSource.fromKey("locais"), properties: placeProps(entry.draft, tripPage, zone) }
 }
 
 function toLinkedPlace(item: Item): LinkedPlace {

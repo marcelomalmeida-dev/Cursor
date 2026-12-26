@@ -106,7 +106,8 @@ export function transportName(draft: Pick<TransportDraft, "name" | "kind">): str
   return draft.name.trim() || (draft.kind === "Voos" ? "Voo" : draft.kind)
 }
 
-export function transportProps(draft: TransportDraft, tripId: string, timeZone: string): PropertyWrites {
+/** The date comes ready, because each end of a journey can be on its own clock. */
+export function transportProps(draft: TransportDraft, tripId: string, date: DateWrite | null): PropertyWrites {
   return withOptional(
     {
       transporte: title(transportName(draft)),
@@ -114,7 +115,7 @@ export function transportProps(draft: TransportDraft, tripId: string, timeZone: 
       destinos: { type: "relation", relation: [{ id: tripId }] },
     },
     {
-      date: ["data", dateValue(draft.day, draft.time, draft.backDay, draft.backTime, timeZone)],
+      date: ["data", date],
       numbers: [
         ["custo", draft.cost],
         ["pago", draft.paid],

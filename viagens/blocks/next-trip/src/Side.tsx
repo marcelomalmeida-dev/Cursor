@@ -11,24 +11,50 @@ import { euro } from "./text.ts"
 
 /** `costs` is null when a source did not arrive: a partial sum would read as the real one. */
 export function Costs({ trip, costs, actions }: { trip: Trip; costs: CostSummary | null; actions: Actions }) {
+  const [listing, setListing] = useState(false)
   const total = costs?.total ?? 0
+  const missing = costs?.missing ?? []
   const share = (part: number) => ({ width: `${total ? (part / total) * 100 : 0}%` })
   return (
     <section className="costs-panel" aria-labelledby="costs-title">
       <h2 id="costs-title" className="sr-only">
         Custos
       </h2>
-      {costs && total > 0 ? (
+      {costs && (total > 0 || missing.length > 0) ? (
         <div className="money">
           <p className="money-total">
-            {euro(total)}
-            {costs.perPerson !== null && trip.people !== 1 ? <span>{euro(costs.perPerson)} por pessoa</span> : null}
+            {total > 0 ? euro(total) : null}
+            {total > 0 && costs.perPerson !== null && trip.people !== 1 ? <span>{euro(costs.perPerson)} por pessoa</span> : null}
+            {missing.length ? (
+              <button
+                type="button"
+                className="missing"
+                aria-expanded={listing}
+                aria-controls="missing-list"
+                onClick={() => setListing(!listing)}
+              >
+                {missing.length} sem preço
+              </button>
+            ) : null}
           </p>
-          <div className="money-bar" aria-hidden="true">
-            <span className="transport" style={share(costs.parts.transport)} />
-            <span className="stay" style={share(costs.parts.stay)} />
-            <span className="places" style={share(costs.parts.places)} />
-          </div>
+          {listing && missing.length ? (
+            <ul id="missing-list" className="missing-list">
+              {missing.map((row) => (
+                <li key={row.id}>
+                  <button type="button" className="link" onClick={() => actions.open(row.kind, row.id)}>
+                    {row.name || (row.kind === "stay" ? "Estadia" : "Transporte")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {total > 0 ? (
+            <div className="money-bar" aria-hidden="true">
+              <span className="transport" style={share(costs.parts.transport)} />
+              <span className="stay" style={share(costs.parts.stay)} />
+              <span className="places" style={share(costs.parts.places)} />
+            </div>
+          ) : null}
           <ul className="money-key">
             {(
               [

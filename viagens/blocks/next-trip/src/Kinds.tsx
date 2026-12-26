@@ -1,30 +1,40 @@
-import { useMemo, useRef, useState } from "react"
-import { eachDay, ymd } from "../../../shared/dates.ts"
-import type { Trip } from "../../../shared/nextTrip.ts"
-import type { PlaceKind } from "../../../shared/placeKinds.ts"
+import { useRef, useState } from "react"
+import { cuisinesOf, type PlaceKind } from "../../../shared/placeKinds.ts"
 import { PlaceCard } from "./Board.tsx"
 import { PlaceForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
 
-/** The days, or the places of one type. */
+export const TODAY = "hoje"
+export const DAYS = "dias"
+
+/** Today while the trip is on, the days, or the places of one type. */
 export function KindSwitch({
+  today,
   kinds,
   current,
   onChoose,
 }: {
+  /** What the view of today is called, when there is one. */
+  today: string | null
   kinds: PlaceKind<TripPlace>[]
-  current: string | null
-  onChoose: (kind: string | null) => void
+  current: string
+  onChoose: (view: string) => void
 }) {
   // With no types filled in there is nothing to tell apart.
-  if (!kinds.some((kind) => kind.value)) return null
+  const shown = kinds.some((kind) => kind.value) ? kinds : []
+  if (!shown.length && !today) return null
   return (
     <div className="kinds" role="group" aria-label="Ver a viagem por">
-      <button type="button" aria-pressed={current === null} onClick={() => onChoose(null)}>
+      {today ? (
+        <button type="button" aria-pressed={current === TODAY} onClick={() => onChoose(TODAY)}>
+          {today}
+        </button>
+      ) : null}
+      <button type="button" aria-pressed={current === DAYS} onClick={() => onChoose(DAYS)}>
         Dias
       </button>
-      {kinds.map((kind) => (
+      {shown.map((kind) => (
         <button
           key={kind.value}
           type="button"
@@ -39,22 +49,24 @@ export function KindSwitch({
 }
 
 export function KindView({
-  trip,
   kind,
+  cuisine,
+  onCuisine,
+  days,
   today,
   actions,
 }: {
-  trip: Trip
   kind: PlaceKind<TripPlace>
+  cuisine: string | null
+  onCuisine: (cuisine: string | null) => void
+  days: string[]
   today: string
   actions: Actions
 }) {
   const [adding, setAdding] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
-  const days = useMemo(() => {
-    const start = ymd(trip.start)
-    return start ? eachDay(start, ymd(trip.end) ?? start) : []
-  }, [trip.start, trip.end])
+  const cuisines = cuisinesOf(kind.places)
+  const shown = cuisine ? kind.places.filter((place) => place.cuisines.includes(cuisine)) : kind.places
   const close = () => {
     setAdding(false)
     window.setTimeout(() => opener.current?.focus())
@@ -69,8 +81,17 @@ export function KindView({
           <PlaceForm day="" category={kind.value} create={actions.create} onClose={close} />
         </div>
       ) : null}
+      {cuisines.length ? (
+        <div className="cuisines" role="group" aria-label="Cozinha">
+          {[null, ...cuisines].map((name) => (
+            <button key={name ?? ""} type="button" aria-pressed={cuisine === name} onClick={() => onCuisine(name)}>
+              {name ?? "Todas"}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="loose-grid kind-grid">
-        {kind.places.map((place) => (
+        {shown.map((place) => (
           <PlaceCard key={place.id} place={place} days={days} showDay today={today} actions={actions} />
         ))}
         <button
@@ -79,7 +100,11 @@ export function KindView({
           className="add-place"
           aria-label={`Adicionar local em ${kind.label}`}
           title="Adicionar local"
-          onClick={() => setAdding(true)}
+          onClick={() => {
+            // A new place has no cuisine yet, so a filter would hide it.
+            onCuisine(null)
+            setAdding(true)
+          }}
         >
           <Icon name="plus" />
         </button>

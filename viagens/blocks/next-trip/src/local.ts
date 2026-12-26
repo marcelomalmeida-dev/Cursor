@@ -56,6 +56,7 @@ export function addDraft(rows: TripRows, id: string, entry: RowDraft, timeZone: 
     lon: null,
     address: null,
     image: null,
+    cuisines: [],
   }
   return { ...rows, places: withRow(rows.places, row) }
 }

@@ -37,3 +37,11 @@ function byDay(a: Sortable, b: Sortable): number {
   if (a.dateStart || b.dateStart) return a.dateStart ? -1 : 1
   return a.name.localeCompare(b.name, "pt")
 }
+
+/** The cuisines to filter by, most common first. Empty when every place would stay on screen. */
+export function cuisinesOf(places: Array<{ cuisines: string[] }>): string[] {
+  const counts = new Map<string, number>()
+  for (const name of places.flatMap((place) => place.cuisines)) counts.set(name, (counts.get(name) ?? 0) + 1)
+  if ([...counts.values()].every((count) => count === places.length)) return []
+  return [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b, "pt")).map(([name]) => name)
+}

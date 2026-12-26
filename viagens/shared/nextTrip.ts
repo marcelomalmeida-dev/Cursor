@@ -18,6 +18,10 @@ export type TransportRow = {
   name: string
   kind: string | null
   start: string | null
+  /** The same start on the Portuguese clock, for the way out of a return ticket. */
+  homeStart?: string | null
+  /** False when Notion sent a bare moment, so nothing says whose clock it was on. */
+  zoned?: boolean
   end: string | null
   cost: number | null
   paid: number | null
@@ -155,6 +159,8 @@ export type CostSummary = {
   left: number
   perPerson: number | null
   parts: { transport: number; stay: number; places: number }
+  /** Bookings with no price yet, so the total is not taken for the whole of it. */
+  missing: Array<{ kind: "transport" | "stay"; id: string; name: string }>
 }
 
 /** Places have no Pago, so they count in the total and never as a debt. */
@@ -173,5 +179,9 @@ export function costSummary(args: {
     left: leftToPay(args.stays, args.transports),
     perPerson: args.people && args.people > 0 ? cents(total / args.people) : null,
     parts: { transport, stay, places },
+    missing: [
+      ...args.transports.filter((row) => row.cost === null).map(({ id, name }) => ({ kind: "transport" as const, id, name })),
+      ...args.stays.filter((row) => row.price === null).map(({ id, name }) => ({ kind: "stay" as const, id, name })),
+    ],
   }
 }

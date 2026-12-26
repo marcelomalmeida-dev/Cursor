@@ -764,13 +764,6 @@ h2:focus {
   pointer-events: auto;
 }
 
-/* With a mouse the button waits for the pointer, so the photos stay clean. */
-@media (hover: hover) {
-  .place:not(:hover, :focus-within) .tool-button {
-    opacity: 0;
-  }
-}
-
 .tick,
 .tool-button {
   display: grid;
@@ -883,6 +876,199 @@ h2:focus {
   }
 }
 
+/* One step quieter than the views above: it only narrows the open one. */
+.cuisines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin: -12px 0 20px;
+}
+
+.cuisines button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cuisines button:hover {
+  color: var(--bright);
+}
+
+.cuisines button[aria-pressed="true"] {
+  color: var(--bright);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+/* Today ----------------------------------------------------------------- */
+
+.today {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 48px 64px;
+}
+
+.today h2 {
+  margin: 0 0 16px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.today-side {
+  display: grid;
+  gap: 48px;
+  align-content: start;
+}
+
+.next {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 24px;
+}
+
+.next:not(:has(> .cover)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.next-time {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 4px;
+  font-family: Archivo, "Segoe UI", sans-serif;
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  color: var(--bright);
+}
+
+.today .link::after {
+  content: none;
+}
+
+.today .place .link::after {
+  content: "";
+}
+
+.today-name {
+  display: block;
+  margin: -4px 0;
+  padding: 8px 0;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.today-address,
+.today-empty {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.today-side .today-address + .button {
+  margin-top: 16px;
+}
+
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rest {
+  margin: 32px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.rest li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 44px;
+  gap: 8px;
+  align-items: center;
+  min-height: 60px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rest .link {
+  margin: 0;
+}
+
+.rest-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--rail-cool);
+}
+
+.route {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bright);
+  cursor: pointer;
+}
+
+.route:hover {
+  background: var(--raise);
+}
+
+/* Nothing has a time: the names start at the edge. */
+.rest:not(:has(.rest-time:not(:empty))) li {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+
+.rest:not(:has(.rest-time:not(:empty))) .rest-time {
+  display: none;
+}
+
+/* Place cards lying down, so three fit without covering their photos. */
+.food {
+  display: grid;
+  gap: 12px;
+}
+
+.food .place {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 0 16px;
+  align-items: center;
+}
+
+.food .cover.place {
+  height: 72px;
+  aspect-ratio: auto;
+}
+
+.food .place .link {
+  padding: 8px 88px 8px 0;
+}
+
+.food .place-tools {
+  top: 14px;
+  left: auto;
+}
+
+.food .targets {
+  grid-column: 1 / -1;
+}
+
 /* Costs ----------------------------------------------------------------- */
 
 .costs-panel {
@@ -919,6 +1105,34 @@ h2:focus {
   font-weight: 400;
   letter-spacing: 0;
   color: var(--muted);
+}
+
+/* The total is not the whole of it yet. */
+.missing {
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--signal-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.missing-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.missing-list .link {
+  position: relative;
+  margin: 0;
 }
 
 .money-bar {
@@ -1135,6 +1349,10 @@ h2:focus {
     grid-template: "hero" auto "title" auto "main" auto / minmax(0, 1fr);
   }
 
+  .today {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /* The map is last here, a section of its own. */
   .trip > .trip-map {
     margin-top: 32px;
@@ -1153,6 +1371,26 @@ h2:focus {
 
   .cover.hero {
     height: 240px;
+  }
+
+  /* On the road the day comes first, and the photo stays home. */
+  .trip.live > .trip-hero {
+    display: none;
+  }
+
+  .live > .trip-main {
+    margin-top: 8px;
+  }
+
+  .next {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  /* Low enough for the time and the way there to stay on the first screen. */
+  .next > .cover {
+    height: 160px;
+    aspect-ratio: auto;
   }
 
   .board {
