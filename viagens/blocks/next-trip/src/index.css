@@ -286,7 +286,7 @@ h2:focus {
   color-scheme: light;
 }
 
-.app[data-theme="dark"] :is(.field input, .field select, .check input, .tick input) {
+.app[data-theme="dark"] :is(.field input, .field select, .check input) {
   color-scheme: dark;
 }
 
@@ -302,8 +302,7 @@ h2:focus {
   min-height: 44px;
 }
 
-.check input,
-.tick input {
+.check input {
   flex: none;
   width: 20px;
   height: 20px;
@@ -836,7 +835,7 @@ h2:focus {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--bright);
+  color: #fff;
   cursor: pointer;
 }
 
@@ -850,14 +849,57 @@ h2:focus {
   grid-area: 1 / 1;
   width: 32px;
   height: 32px;
-  border-radius: 6px;
-  background: var(--bg);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.42);
+  transition: background 0.15s var(--ease);
+}
+
+.app[data-contrast="high"] :is(.tick, .tool-button)::before {
+  background: rgb(0 0 0 / 0.52);
+}
+
+.app :is(.tick, .tool-button):hover::before {
+  background: rgb(0 0 0 / 0.7);
 }
 
 .tick input,
 .tool-button svg {
   position: relative;
   grid-area: 1 / 1;
+}
+
+/* A ring, filled with a tick once the place was seen. */
+.tick input {
+  --mark: #15181a;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  appearance: none;
+  cursor: pointer;
+}
+
+.tick input:checked {
+  background: currentColor;
+}
+
+.tick input:checked::before {
+  content: "";
+  width: 10px;
+  height: 6px;
+  margin-top: -3px;
+  border: solid var(--mark);
+  border-width: 0 0 2px 2px;
+  rotate: -45deg;
+}
+
+.tick input:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }
 
 .add-place {
@@ -1059,6 +1101,14 @@ h2:focus {
   z-index: 1;
   flex: none;
   border-radius: 8px;
+}
+
+.chip :is(.tool-button, .tick) {
+  color: var(--bright);
+}
+
+.chip .tick input {
+  --mark: var(--bg);
 }
 
 /* No photo to stand out from here, so the button is plain until it is pointed at. */
