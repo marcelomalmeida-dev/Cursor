@@ -44,6 +44,7 @@ import {
 import { HOME_ZONE, ownClock, placeZone, ticketDate, ticketStart } from "../../../shared/zones.ts"
 import {
   applyPatches,
+  applyRemoved,
   hold,
   isLanded,
   mergeCreated,
@@ -54,6 +55,7 @@ import {
   type Created,
   type Pending,
   type PlacePatch,
+  type Removed,
 } from "./local.ts"
 import type {
   Actions,
@@ -259,6 +261,14 @@ async function update(page: NotionPage | undefined, properties: Parameters<Notio
   return { ok: true }
 }
 
+async function setArchived(page: NotionPage | undefined, archived: boolean): Promise<WriteResult> {
+  if (!page) return { ok: false, message: "Não encontrei essa linha. Recarrega a página." }
+  const result = await withDeadline(archived ? page.archive() : page.unarchive())
+  if (!result) return { ok: false, message: UNSURE }
+  if (result.status === "error") return { ok: false, message: result.error.message || "Não foi possível apagar." }
+  return { ok: true }
+}
+
 /** Creates one row. An error may still have saved it, so the message says so and nothing retries. */
 async function insert(args: Parameters<typeof createPage>[0]): Promise<{ page: NotionPage } | { message: string }> {
   const result = await withDeadline(createPage(args))
@@ -318,6 +328,7 @@ export function useNextTrip(): {
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [created, setCreated] = useState<Created[]>([])
   const [patches, setPatches] = useState<ReadonlyMap<string, PlacePatch>>(new Map())
+  const [removed, setRemoved] = useState<Removed>(new Map())
   const [tripWrites, setTripWrites] = useState<Pending<Trip>>(new Map())
   const [wishWrites, setWishWrites] = useState<Pending<Wish>>(new Map())
   const [notice, setNotice] = useState<Notice>(null)
@@ -424,9 +435,9 @@ export function useNextTrip(): {
     return {
       ...merged,
       transports: { ...merged.transports, rows: transports },
-      places: { ...merged.places, rows: applyPatches(merged.places.rows, patches) },
+      places: { ...merged.places, rows: applyRemoved(applyPatches(merged.places.rows, patches), removed) },
     }
-  }, [live, tripId, trip, created, patches])
+  }, [live, tripId, trip, created, patches, removed])
 
   // The trip itself says where it is; without a map, its first place that has one.
   const spot = spotOf(trip) ?? spotOf(rows.places.rows.find((place) => spotOf(place)))
@@ -574,6 +585,25 @@ export function useNextTrip(): {
         if (place) dateTo(id, movePlaceDate(place.dateStart, place.dateEnd, day))
       },
       restore: (id, start, end) => dateTo(id, start ? { start, end } : null),
+      remove: async (id) => {
+        const row = rows.places.rows.find((place) => place.id === id)
+        if (!row) return { ok: false, message: "Não encontrei essa linha. Recarrega a página." }
+        setRemoved((prev) => new Map(prev).set(id, { row, back: false }))
+        const result = await setArchived(pages.current.get(id), true)
+        if (!result.ok) setRemoved((prev) => without(prev, id))
+        return result
+      },
+      unremove: async (id) => {
+        const result = await setArchived(pages.current.get(id), false)
+        if (result.ok) {
+          setRemoved((prev) => {
+            const entry = prev.get(id)
+            return entry ? new Map(prev).set(id, { ...entry, back: true }) : prev
+          })
+          window.setTimeout(() => setRemoved((prev) => (prev.get(id)?.back ? without(prev, id) : prev)), PATCH_LIFE_MS)
+        }
+        return result
+      },
       visit: (id, visited) =>
         void patchPlace(id, { visited }, { visitado: { type: "checkbox", checkbox: visited } }),
       setPeople: async (count) => {
@@ -621,6 +651,12 @@ export function useNextTrip(): {
     actions,
     notice,
   }
+}
+
+function without(removed: Removed, id: string): Removed {
+  const next = new Map(removed)
+  next.delete(id)
+  return next
 }
 
 /** The id as Notion gave it. Ids without dashes compare well but do not always write well. */

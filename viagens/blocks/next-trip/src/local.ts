@@ -141,3 +141,15 @@ export function stillPending<Row extends { id: string }>(rows: Row[], pending: P
   })
   return landed.reduce((next, row) => release(next, row.id), pending)
 }
+
+/** Places deleted here, and the ones whose deletion was undone, until the live query says the same. */
+export type Removed = ReadonlyMap<string, { row: TripPlace; back: boolean }>
+
+export function applyRemoved(rows: TripPlace[], removed: Removed): TripPlace[] {
+  if (!removed.size) return rows
+  const live = new Set(rows.map((row) => row.id))
+  return [
+    ...rows.filter((row) => removed.get(row.id)?.back !== false),
+    ...[...removed.values()].filter(({ row, back }) => back && !live.has(row.id)).map(({ row }) => row),
+  ]
+}

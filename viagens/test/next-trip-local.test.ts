@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { addDraft, applyPatches, stillWaiting, isLanded, mergeCreated } from "../blocks/next-trip/src/local.ts"
+import { addDraft, applyPatches, applyRemoved, stillWaiting, isLanded, mergeCreated } from "../blocks/next-trip/src/local.ts"
 import type { TripPlace, TripRows } from "../blocks/next-trip/src/model.ts"
 
 function place(over: Partial<TripPlace> = {}): TripPlace {
@@ -75,5 +75,20 @@ describe("changes not yet confirmed", () => {
     assert.equal(isLanded(place({ dateStart: "2027-02-15T10:00:00.000+00:00" }), patch), false)
     assert.equal(isLanded(place(), { visited: true }), false)
     assert.equal(isLanded(place({ visited: true }), { visited: true }), true)
+  })
+})
+
+describe("applyRemoved", () => {
+  const [a, b] = [place({ id: "a" }), place({ id: "b" })]
+  const ids = (rows: { id: string }[]) => rows.map((row) => row.id)
+
+  it("hides what was deleted here before the live query notices", () => {
+    assert.deepEqual(ids(applyRemoved([a, b], new Map([["a", { row: a, back: false }]]))), ["b"])
+  })
+
+  it("shows an undone one again before the live query does, and never twice", () => {
+    const back = new Map([["a", { row: a, back: true }]])
+    assert.deepEqual(ids(applyRemoved([b], back)), ["b", "a"])
+    assert.deepEqual(ids(applyRemoved([a, b], back)), ["a", "b"])
   })
 })

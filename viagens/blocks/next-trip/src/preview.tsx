@@ -46,6 +46,10 @@ function Preview() {
     return () => timers.forEach(window.clearTimeout)
   }, [])
 
+  const deleted = useRef(new Map<string, TripPlace>())
+  const setPlaces = (change: (rows: TripPlace[]) => TripPlace[]) =>
+    setData((prev) => ({ ...prev, rows: { ...prev.rows, places: ready(change(prev.rows.places.rows)) } }))
+
   function patchPlace(id: string, patch: (place: TripPlace) => Partial<TripPlace>) {
     setData((prev) => ({
       ...prev,
@@ -72,6 +76,18 @@ function Preview() {
         return { dateStart: date?.start ?? null, dateEnd: date?.end ?? null }
       }),
     restore: (id, dateStart, dateEnd) => patchPlace(id, () => ({ dateStart, dateEnd })),
+    remove: async (id) => {
+      if (query.has("fail")) return { ok: false, message: "Erro de exemplo ao apagar." }
+      const row = data.rows.places.rows.find((place) => place.id === id)
+      if (row) deleted.current.set(id, row)
+      setPlaces((rows) => rows.filter((place) => place.id !== id))
+      return { ok: true }
+    },
+    unremove: async (id) => {
+      const row = deleted.current.get(id)
+      if (row) setPlaces((rows) => [...rows, row])
+      return { ok: true }
+    },
     visit: (id, visited) => patchPlace(id, () => ({ visited })),
     setPeople: async (people) => {
       const id = chosenId ?? "sample-lucerna"

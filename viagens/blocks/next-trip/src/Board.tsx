@@ -11,9 +11,9 @@ import { Cover } from "./Cover.tsx"
 import { PlaceForm, StayForm, TransportForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
-import { DayTargets, dragPlace, focusPlace } from "./places.tsx"
+import { DayTargets, dragPlace, focusPlace, KindTag } from "./places.tsx"
 import { nameParts } from "./text.ts"
-import { Tray } from "./Tray.tsx"
+import { Tray, type LastChange } from "./Tray.tsx"
 
 type Adding =
   | { kind: "place"; day: string }
@@ -57,19 +57,33 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
   }, [trip.id, todayIndex])
 
   // Taking a place off its day also clears its time, so what it had is kept until the next change.
-  const [removed, setRemoved] = useState<TripPlace | null>(null)
+  const [last, setLast] = useState<LastChange | null>(null)
   const move = (id: string, day: string | null) => {
     const place = byId.get(id)
     if (!place || ymd(place.dateStart) === day) return
-    setRemoved(day === null ? place : null)
+    setLast(day === null ? { place, deleted: false, problem: null } : null)
     actions.move(id, day)
   }
-  const undo = () => {
-    if (!removed) return
-    actions.restore(removed.id, removed.dateStart, removed.dateEnd)
-    setRemoved(null)
-    focusPlace(removed.id)
+  const remove = async (id: string) => {
+    const place = byId.get(id)
+    if (!place) return
+    setLast({ place, deleted: true, problem: null })
+    document.getElementById("board-title")?.focus({ preventScroll: true })
+    const result = await actions.remove(id)
+    if (!result.ok) setLast({ place, deleted: true, problem: result.message })
   }
+  const undo = async () => {
+    if (!last) return
+    const { place, deleted } = last
+    if (deleted) {
+      const result = await actions.unremove(place.id)
+      if (!result.ok) return setLast({ ...last, problem: result.message })
+    } else actions.restore(place.id, place.dateStart, place.dateEnd)
+    setLast(null)
+    focusPlace(place.id)
+  }
+  // A date that could not be cleared comes back by itself, and then there is nothing to undo.
+  const undoable = last && (last.deleted || byId.get(last.place.id)?.dateStart == null) ? last : null
 
   const add = (next: Adding) => {
     opener.current = document.activeElement as HTMLElement | null
@@ -127,10 +141,10 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
         places={loose}
         days={days}
         routes={routes}
-        // A write that failed puts the place back on its day by itself.
-        removed={removed && byId.get(removed.id)?.dateStart == null ? removed : null}
+        last={undoable}
         onMove={move}
-        onUndo={undo}
+        onRemove={(id) => void remove(id)}
+        onUndo={() => void undo()}
         actions={actions}
       />
 
@@ -176,6 +190,7 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
                       today={today}
                       routes={routes}
                       onMove={move}
+                      onRemove={(id) => void remove(id)}
                       actions={actions}
                     />
                   ))}
@@ -205,6 +220,7 @@ export function PlaceCard({
   today,
   routes,
   onMove,
+  onRemove,
   actions,
 }: {
   place: TripPlace
@@ -215,6 +231,7 @@ export function PlaceCard({
   routes: boolean
   /** Set on the board, where a place can be dragged and taken off its day. */
   onMove?: (id: string, day: string | null) => void
+  onRemove?: (id: string) => void
   actions: Actions
 }) {
   const [moving, setMoving] = useState(false)
@@ -242,6 +259,8 @@ export function PlaceCard({
       {...(onMove ? dragPlace(place.id) : {})}
     >
       <Cover size="place" sources={coverList(place.image)} spot={spotOf(place)} />
+      {/* A view of one type has already said what its places are. */}
+      {showDay ? null : <KindTag category={place.category} />}
       <button type="button" className="link" onClick={() => actions.open("place", place.id)}>
         {when}
         {main}
@@ -273,8 +292,8 @@ export function PlaceCard({
         <button
           type="button"
           className="tool-button"
-          aria-label={`Mudar o dia: ${place.name}`}
-          title="Mudar o dia"
+          aria-label={`${onRemove ? "Mudar o dia ou apagar" : "Mudar o dia"}: ${place.name}`}
+          title={onRemove ? "Mudar o dia ou apagar" : "Mudar o dia"}
           aria-expanded={moving}
           onClick={() => setMoving(!moving)}
         >
@@ -292,7 +311,7 @@ export function PlaceCard({
           </button>
         ) : null}
       </div>
-      {moving ? <DayTargets place={place} days={days} onPick={moveTo} /> : null}
+      {moving ? <DayTargets place={place} days={days} onPick={moveTo} onRemove={onRemove && (() => onRemove(place.id))} /> : null}
     </div>
   )
 }

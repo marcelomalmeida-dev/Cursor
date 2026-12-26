@@ -161,6 +161,8 @@ worker.customBlock("nextTrip", {
       action: "page.update",
       resource: ["data_source:destinos", "data_source:locais", "data_source:wishlist"],
     },
+    // Deleting a place archives its page. Blocks have no way to move a page to the trash.
+    { action: "page.archive", resource: ["data_source:locais"] },
     { action: "network.fetch", resource: "https://tile.openstreetmap.org" },
     ...IMAGE_GRANTS,
     // Page covers picked from Unsplash. Notion rejects a grant for its own host, so a cover from

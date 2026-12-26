@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { cuisinesOf, placeKinds } from "../shared/placeKinds.ts"
+import { cuisinesOf, kindOf, placeKinds } from "../shared/placeKinds.ts"
 
 const place = (name: string, category: string | null, dateStart: string | null = null) => ({ name, category, dateStart })
 
@@ -51,5 +51,17 @@ describe("cuisinesOf", () => {
   })
   it("offers one cuisine when other places have none", () => {
     assert.deepEqual(cuisinesOf([eat("Tapas"), eat()]), ["Tapas"])
+  })
+})
+
+describe("kindOf", () => {
+  it("names one place, not the view of all of them", () => {
+    assert.equal(kindOf("Atração"), "Atração")
+    assert.equal(kindOf("Monumentos"), "Monumento")
+    assert.equal(kindOf("Vila/Cidade"), "Vila ou cidade")
+  })
+  it("keeps a type it does not know, and says nothing without one", () => {
+    assert.equal(kindOf("Praias"), "Praias")
+    assert.equal(kindOf(null), null)
   })
 })

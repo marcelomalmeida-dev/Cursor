@@ -1,12 +1,12 @@
-/** The types in Locais a Visitar, in the order the views are offered, and what each view is called. */
+/** The types in Locais a Visitar, in the order the views are offered, and what each view and each place is called. */
 export const PLACE_KINDS = [
-  { value: "Comida", label: "Restauração" },
-  { value: "Atração", label: "Atrações" },
-  { value: "Monumentos", label: "Monumentos" },
-  { value: "Natureza", label: "Natureza" },
-  { value: "Vila/Cidade", label: "Vilas e cidades" },
-  { value: "Mercado", label: "Mercados" },
-  { value: "Evento", label: "Eventos" },
+  { value: "Comida", label: "Restauração", one: "Comida" },
+  { value: "Atração", label: "Atrações", one: "Atração" },
+  { value: "Monumentos", label: "Monumentos", one: "Monumento" },
+  { value: "Natureza", label: "Natureza", one: "Natureza" },
+  { value: "Vila/Cidade", label: "Vilas e cidades", one: "Vila ou cidade" },
+  { value: "Mercado", label: "Mercados", one: "Mercado" },
+  { value: "Evento", label: "Eventos", one: "Evento" },
 ] as const
 
 type Sortable = { name: string; category: string | null; dateStart: string | null }
@@ -44,4 +44,9 @@ export function cuisinesOf(places: Array<{ cuisines: string[] }>): string[] {
   for (const name of places.flatMap((place) => place.cuisines)) counts.set(name, (counts.get(name) ?? 0) + 1)
   if ([...counts.values()].every((count) => count === places.length)) return []
   return [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b, "pt")).map(([name]) => name)
+}
+
+/** What a single place is, for the tag on its card. */
+export function kindOf(category: string | null): string | null {
+  return PLACE_KINDS.find((kind) => kind.value === category)?.one ?? (category || null)
 }

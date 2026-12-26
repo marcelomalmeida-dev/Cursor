@@ -54,6 +54,9 @@ export type Actions = {
   move: (placeId: string, day: string | null) => void
   /** Puts back the date a place had, time included. */
   restore: (placeId: string, start: string | null, end: string | null) => void
+  /** Archives the page in Notion: it leaves every view, and can still be brought back. */
+  remove: (placeId: string) => Promise<WriteResult>
+  unremove: (placeId: string) => Promise<WriteResult>
   visit: (placeId: string, visited: boolean) => void
   setPeople: (people: number) => Promise<WriteResult>
   open: (kind: OpenKind, id: string) => void
