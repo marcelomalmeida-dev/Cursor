@@ -11,7 +11,19 @@ export function coverList(...urls: Array<string | null | undefined>): string[] {
 
 /** Notion signs the address of a file again each time the rows are read. The photo is the same. */
 export function photoKey(url: string): string {
-  return /[?&](X-Amz-Signature|Signature|signature)=/.test(url) ? url.split("?")[0]! : url
+  return SIGNED.test(url) ? url.split("?")[0]! : url.replace(/#kept$/, "")
+}
+
+const SIGNED = /^https?:.*[?&](X-Amz-Signature|Signature|signature)=/
+
+/** The address to keep for another day. A signed one will have expired, so only its name stays. */
+export function keptUrl(url: string): string {
+  return SIGNED.test(url) ? `${photoKey(url)}#kept` : url
+}
+
+/** Names a photo without being able to load it. Only a copy already on this device can stand in for it. */
+export function isKeptUrl(url: string): boolean {
+  return url.endsWith("#kept")
 }
 
 /** The rows just read, with the earlier object wherever nothing changed. The same list when nothing did at all. */

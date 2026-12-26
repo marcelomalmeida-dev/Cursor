@@ -89,13 +89,6 @@ body {
   flex: none;
 }
 
-.tool {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--muted);
-}
-
 .kicker {
   margin: 0 0 6px;
   font-size: 13px;

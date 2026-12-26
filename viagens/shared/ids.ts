@@ -13,3 +13,8 @@ export function idFromUrl(url: string | null | undefined): string | null {
   const bare = url.match(/[0-9a-f]{32}/i)
   return bare ? normId(bare[0]) : null
 }
+
+/** The id with its dashes, the way Notion writes it. Filters and relations want this form. */
+export function dashedId(id: string): string {
+  return normId(id).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5")
+}

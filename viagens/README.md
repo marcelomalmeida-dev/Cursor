@@ -15,6 +15,10 @@ Leitura de regras: [Soul](https://app.notion.com/p/40669d3ce30a817aae02d34f093cd
 
 A foto de cada viagem é a capa da página no Notion. Sem capa, usa a primeira foto dos locais; sem fotos, o mapa da zona. Se uma imagem não carregar, passa à seguinte.
 
+O símbolo e "Viagens", em cima, voltam à próxima viagem. As três vistas ficam no menu ao lado e "Nova viagem" à direita.
+
+O bloco abre com as últimas linhas lidas, guardadas neste browser (`localStorage`), e troca-as pelas do Notion quando chegam. As fotos pequenas ficam no Cache Storage, quando o servidor da imagem deixa ler o ficheiro. Se a forma de uma linha mudar, muda o número da chave em `kept.ts`.
+
 Antes de mudar a interface, rever contra [How to unslop your UI](https://app.notion.com/p/44169d3ce30a8150a545eb1056825b71).
 
 Cria linhas em Destinos, Estadias, Transportes, Locais a Visitar e Wishlist. Grava `Data`, `Visitado` e, ao criar, `Categoria` em Locais; `Destino`, `Data` e `Pessoas` em Destinos; `Estado` e `Destino Planeado` na Wishlist. Arquivar um local arquiva a página em Locais a Visitar (`page.archive`); os blocos não conseguem mover páginas para o lixo, por isso recupera-se no arquivo do Notion. Não apaga mais nada. Plano e decisões: `docs/superpowers/plans/2026-12-25-viagens-next-trip.md`.

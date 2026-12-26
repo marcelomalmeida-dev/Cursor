@@ -21,7 +21,7 @@ import { usePlaceChanges } from "./changes.tsx"
 import { Cover } from "./Cover.tsx"
 import { DarkContext } from "./dark.ts"
 import { PlanForm } from "./forms.tsx"
-import { Icon } from "./Icon.tsx"
+import { Icon, type IconName } from "./Icon.tsx"
 import type { Actions, NextTripData, TripRows, View } from "./model.ts"
 import { COSTS, DAYS, Filters, KindSwitch, KindView, TODAY } from "./Kinds.tsx"
 import { Past } from "./Past.tsx"
@@ -100,6 +100,15 @@ export function App({
     if (next === "trip" && !(trip && split.upcoming.includes(trip))) onChoose(NEXT)
     onView(next)
   }
+  const [planning, setPlanning] = useState(false)
+  /** The next trip as it first opens, whatever was chosen before. */
+  const [visit, setVisit] = useState(0)
+  const goHome = () => {
+    onChoose(NEXT)
+    onView("trip")
+    setPlanning(false)
+    setVisit(visit + 1)
+  }
   const openTrip = (id: string) => {
     onChoose(id)
     onView("trip")
@@ -110,24 +119,24 @@ export function App({
     for (const weight of [600, 700]) void document.fonts.load(`${weight} 21px Archivo`)
   }, [])
 
-  const [planning, setPlanning] = useState(false)
-
   // With one trip there is nothing to choose, and its name and dates are already in the title.
   const choices = split.upcoming.length === 1 && split.upcoming[0] === trip ? [] : split.upcoming
 
-  const tabs: Array<{ view: View; label: string }> = [
-    { view: "trip", label: "Próximas" },
-    { view: "wishlist", label: "Wishlist" },
-    { view: "past", label: "Passadas" },
+  const tabs: Array<{ view: View; label: string; icon: IconName }> = [
+    { view: "trip", label: "Próximas", icon: "suitcase" },
+    { view: "wishlist", label: "Wishlist", icon: "heart" },
+    { view: "past", label: "Passadas", icon: "past" },
   ]
 
   return (
     <DarkContext.Provider value={theme === "dark"}>
       <div className="app" data-theme={theme} data-contrast={contrast === "high" ? "high" : undefined}>
         <header className="mast">
-          <Symbol />
-          <p className="tool">Viagens</p>
-          <nav className="strip" aria-label="Vistas">
+          <button type="button" className="home" onClick={goHome}>
+            <Symbol size={24} />
+            Viagens
+          </button>
+          <nav className="sections" aria-label="Vistas">
             {tabs.map((tab) => (
               <button
                 key={tab.view}
@@ -135,15 +144,41 @@ export function App({
                 aria-current={current === tab.view ? "page" : undefined}
                 onClick={() => show(tab.view)}
               >
+                <Icon name={tab.icon} />
                 {tab.label}
               </button>
             ))}
           </nav>
+          <button
+            type="button"
+            className="button new-trip"
+            aria-expanded={planning}
+            onClick={() => setPlanning(!planning)}
+          >
+            <Icon name="plus" />
+            Nova viagem
+          </button>
         </header>
 
         <p className={`notice${notice?.bad ? " bad" : ""}`} role="status">
           {notice?.text ?? ""}
         </p>
+
+        {planning ? (
+          <div className="board-form">
+            <PlanForm
+              plan={(draft) => actions.plan(draft, { wishId: null, tripId: null })}
+              onClose={() => {
+                setPlanning(false)
+                window.setTimeout(() => {
+                  if (document.activeElement === document.body) {
+                    document.querySelector<HTMLElement>(".new-trip")?.focus()
+                  }
+                })
+              }}
+            />
+          </div>
+        ) : null}
 
         {silent(data.trips) ? (
           <p className="banner">As viagens não chegaram. Recarrega a página para tentar outra vez.</p>
@@ -161,57 +196,30 @@ export function App({
         ) : (
           <>
             {isPast ? (
-              <button type="button" className="button quiet-button" onClick={() => show("past")}>
+              <button type="button" className="button quiet-button back" onClick={() => show("past")}>
+                <Icon name="back" />
                 Todas as passadas
               </button>
-            ) : (
-              <>
-                <div className={`trip-tabs${choices.length ? "" : " alone"}`} role="group" aria-label="Próximas viagens">
-                  {choices.map((entry) => (
-                    <button key={entry.id} type="button" aria-pressed={entry === trip} onClick={() => onChoose(entry.id)}>
-                      <Cover
-                        size="thumb"
-                        sources={coverList(entry.cover, ...(entry === trip ? photosOf(data.rows) : []))}
-                        spot={spotOf(entry)}
-                      />
-                      <span>
-                        <span className="trip-tab-name">{entry.title || "Viagem"}</span>
-                        <span className="trip-tab-when">{rangeYear(entry.start, entry.end)}</span>
-                      </span>
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="new-trip"
-                    aria-expanded={planning}
-                    onClick={() => setPlanning(!planning)}
-                  >
-                    <span className="cover thumb">
-                      <Icon name="plus" />
-                    </span>
-                    Nova viagem
-                  </button>
-                </div>
-                {planning ? (
-                  <div className="board-form">
-                    <PlanForm
-                      plan={(draft) => actions.plan(draft, { wishId: null, tripId: null })}
-                      onClose={() => {
-                        setPlanning(false)
-                        window.setTimeout(() => {
-                          if (document.activeElement === document.body) {
-                            document.querySelector<HTMLElement>(".new-trip")?.focus()
-                          }
-                        })
-                      }}
+            ) : choices.length ? (
+              <div className="trip-tabs" role="group" aria-label="Próximas viagens">
+                {choices.map((entry) => (
+                  <button key={entry.id} type="button" aria-pressed={entry === trip} onClick={() => onChoose(entry.id)}>
+                    <Cover
+                      size="thumb"
+                      sources={coverList(entry.cover, ...(entry === trip ? photosOf(data.rows) : []))}
+                      spot={spotOf(entry)}
                     />
-                  </div>
-                ) : null}
-              </>
-            )}
+                    <span>
+                      <span className="trip-tab-name">{entry.title || "Viagem"}</span>
+                      <span className="trip-tab-when">{rangeYear(entry.start, entry.end)}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {trip ? (
               <TripView
-                key={trip.id}
+                key={`${trip.id} ${visit}`}
                 trip={trip}
                 data={data}
                 now={now}

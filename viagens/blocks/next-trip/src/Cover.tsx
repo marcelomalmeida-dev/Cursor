@@ -1,5 +1,5 @@
 import { useContext, useLayoutEffect, useRef, useState } from "react"
-import { photoKey, type Spot } from "../../../shared/cover.ts"
+import { isKeptUrl, photoKey, type Spot } from "../../../shared/cover.ts"
 import { DarkContext } from "./dark.ts"
 import { loadPicture, map, photo, readyPicture, whenNear, type Picture } from "./thumbs.ts"
 
@@ -28,9 +28,14 @@ export function Cover({
   return (
     <span className={`cover ${size === "card" ? "card-cover" : size}${picture && !url ? " is-map" : ""}`} aria-hidden="true">
       {url && size === "hero" ? (
-        <img key={photoKey(url)} src={url} alt="" draggable={false} decoding="async" onError={failed(url)} />
+        <>
+          {/* The copy made for a card, if there is one, until the whole photo arrives. */}
+          <Drawn key={photoKey(url)} picture={{ ...photo(url), make: null }} onError={failed(url)} />
+          {isKeptUrl(url) ? null : <img src={url} alt="" draggable={false} decoding="async" onError={failed(url)} />}
+        </>
       ) : picture ? (
-        <Drawn key={picture.key} picture={picture} onError={failed(url ?? "map")} />
+        // The full address of a kept photo comes later, and is a new try.
+        <Drawn key={`${picture.key} ${picture.make !== null}`} picture={picture} onError={failed(url ?? "map")} />
       ) : null}
     </span>
   )
@@ -53,12 +58,14 @@ function Drawn({ picture, onError }: { picture: Picture; onError: () => void }) 
     if (done) return draw(done)
     let gone = false
     const stop = whenNear(node, () => {
-      loadPicture(latest.current.picture).then(
+      // By the time it fails the photo may have a new address, which has not failed.
+      const { picture, onError } = latest.current
+      loadPicture(picture).then(
         (thumb) => {
-          if (!gone) draw(thumb)
+          if (!gone && thumb) draw(thumb)
         },
         () => {
-          if (!gone) latest.current.onError()
+          if (!gone) onError()
         },
       )
     })

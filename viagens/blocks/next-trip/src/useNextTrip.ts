@@ -8,7 +8,7 @@ import { createPage, type NotionPage } from "@notionhq/custom-blocks/pages"
 import { useContainingPage } from "@notionhq/custom-blocks/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { hasTime, todayYmd } from "../../../shared/dates.ts"
-import { idFromUrl, normId } from "../../../shared/ids.ts"
+import { dashedId, idFromUrl, normId } from "../../../shared/ids.ts"
 import type { Expense } from "../../../shared/expenses.ts"
 import { movePlaceDate } from "../../../shared/itinerary.ts"
 import { pickTrip, splitTrips, type TransportRow, type Trip, type Wish } from "../../../shared/nextTrip.ts"
@@ -30,7 +30,7 @@ import {
 } from "../../../shared/props.ts"
 import { loadSource, QUERY_DEADLINE_MS, ROW_LIMIT, tripFilter } from "../../../shared/query.ts"
 import { keepRows, spotOf } from "../../../shared/cover.ts"
-import { emptySource, settle, type SourceState } from "../../../shared/signal.ts"
+import { emptySource, known, settle, type SourceState } from "../../../shared/signal.ts"
 import type { StayRow } from "../../../shared/stay.ts"
 import {
   parseAmount,
@@ -58,6 +58,7 @@ import {
   type PlacePatch,
   type Removed,
 } from "./local.ts"
+import { restoreRows, saveRows } from "./kept.ts"
 import type {
   Actions,
   LinkedCost,
@@ -72,19 +73,32 @@ import type {
   WriteResult,
 } from "./model.ts"
 
-/** How long to wait for the page that holds the block before opening on the next trip. */
-const CONTAINING_DEADLINE_MS = 3000
 /** After a confirmed write, how long the local value may stand in for the live one. */
 const PATCH_LIFE_MS = 15_000
 const WRITE_DEADLINE_MS = 20_000
 
-const LOADING_ROWS: TripRows = { stays: emptySource(), transports: emptySource(), places: emptySource() }
+restoreRows()
 
-const LOADING_PAST: PastData = {
-  stays: emptySource(),
-  transports: emptySource(),
-  places: emptySource(),
-  expenses: emptySource(),
+/** What was last read, to show at once. The live rows replace it when they arrive. */
+function lastRead<T>(key: string): SourceState<T> {
+  return known<T>(key) ?? emptySource<T>()
+}
+
+function lastRows(tripId: string | null): TripRows {
+  return {
+    stays: lastRead(`next:estadias:${tripId}`),
+    transports: lastRead(`next:transportes:${tripId}`),
+    places: lastRead(`next:locais:${tripId}`),
+  }
+}
+
+function lastPast(): PastData {
+  return {
+    stays: lastRead("once:estadias"),
+    transports: lastRead("once:transportes"),
+    places: lastRead("once:locais"),
+    expenses: lastRead("once:gastos"),
+  }
 }
 
 type Item = DataSourceQueryItem
@@ -252,10 +266,13 @@ async function readOnce<T>(
   remember: Remember,
   filter?: NotionDataSourceFilter,
   cacheKey = `once:${key}`,
+  /** Gets the rows when all of them came. */
+  onAll?: (items: Item[]) => void,
 ): Promise<SourceState<T>> {
   try {
     const loaded = await loadSource(NotionDataSource.fromKey(key), filter)
     remember(loaded.items)
+    if (!loaded.failed && !loaded.capped) onAll?.(loaded.items)
     return settle(cacheKey, loaded.items.map(toRow), loaded.capped, loaded.hasMore, loaded.failed)
   } catch {
     return settle<T>(cacheKey, [], false, false, true)
@@ -298,34 +315,26 @@ async function insert(args: Parameters<typeof createPage>[0]): Promise<{ page: N
   return { page: result.page }
 }
 
-/** The trip page that holds the block, or null. Undefined while it is not known. */
-function useContainingId(): string | null | undefined {
+/** The trip page that holds the block. Null until it is known, so the next trip does not wait for the answer. */
+function useContainingId(): string | null {
   const containing = useContainingPage()
-  const [id, setId] = useState<string | null | undefined>(undefined)
+  const [id, setId] = useState<string | null>(null)
   const page = containing.status === "success" && containing.type === "page" ? containing.page : null
-  const none = !page && containing.status !== "loading"
 
   useEffect(() => {
-    const deadline = window.setTimeout(() => setId((prev) => prev ?? null), CONTAINING_DEADLINE_MS)
-    return () => window.clearTimeout(deadline)
-  }, [])
-
-  useEffect(() => {
-    if (none) setId((prev) => prev ?? null)
     if (!page) return
     let stop = false
-    // The deadline above only stops the wait. A late answer still opens the right trip.
     void page
       .get()
       .then((result) => (result.status === "success" ? idFromUrl(result.data.url) : null))
       .catch(() => null)
       .then((found) => {
-        if (!stop) setId((prev) => found ?? prev ?? null)
+        if (!stop) setId((prev) => found ?? prev)
       })
     return () => {
       stop = true
     }
-  }, [page, none])
+  }, [page])
 
   return id
 }
@@ -340,12 +349,14 @@ export function useNextTrip(): {
   notice: Notice
 } {
   const containingId = useContainingId()
-  const [trips, setTrips] = useState<SourceState<Trip>>(emptySource)
+  const [trips, setTrips] = useState<SourceState<Trip>>(() => lastRead("next:destinos"))
   const [live, setLive] = useState<{ tripId: string; rows: TripRows } | null>(null)
-  const [wishes, setWishes] = useState<SourceState<Wish>>(emptySource)
+  const [wishes, setWishes] = useState<SourceState<Wish>>(
+    () => known("next:wishlist") ?? lastRead("once:wishlist"),
+  )
   const [areas, setAreas] = useState<ReadonlyMap<string, string>>(new Map())
   const [expenses, setExpenses] = useState<{ tripId: string; state: SourceState<Expense> } | null>(null)
-  const [past, setPast] = useState<PastData>(LOADING_PAST)
+  const [past, setPast] = useState<PastData>(lastPast)
   const [view, setView] = useState<View>("trip")
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [created, setCreated] = useState<Created[]>([])
@@ -361,11 +372,21 @@ export function useNextTrip(): {
     for (const item of items) pages.current.set(pageIdOf(item), item.page)
   }, [])
 
+  /** The page behind a row. Rows kept from the last visit show before their pages arrive, so this waits a little. */
+  const pageOf = useCallback(async (id: string) => {
+    for (let waited = 0; !pages.current.has(id) && waited < QUERY_DEADLINE_MS; waited += 100) {
+      await new Promise((resolve) => window.setTimeout(resolve, 100))
+    }
+    return pages.current.get(id)
+  }, [])
+
+  useEffect(saveRows, [trips, live, past, wishes, expenses])
+
   useEffect(() => follow("destinos", "next:destinos", toTrip, remember, setTrips), [remember])
 
   const tripRows = useMemo(() => withPending(trips.rows, tripWrites), [trips.rows, tripWrites])
   const wishRows = useMemo(() => withPending(wishes.rows, wishWrites), [wishes.rows, wishWrites])
-  const settled = containingId !== undefined && trips.status !== "loading"
+  const settled = trips.status !== "loading"
   const trip = settled ? pickTrip(splitTrips(tripRows, todayYmd()), containingId, chosenId) : null
   const tripId = trip?.id ?? null
 
@@ -377,8 +398,8 @@ export function useNextTrip(): {
   const inTrip = view === "trip"
   useEffect(() => {
     if (!tripId || !inTrip) return
-    setLive((prev) => (prev?.tripId === tripId ? prev : { tripId, rows: LOADING_ROWS }))
-    const filter = tripFilter(rawId(pages.current.get(tripId)) ?? tripId)
+    setLive((prev) => (prev?.tripId === tripId ? prev : { tripId, rows: lastRows(tripId) }))
+    const filter = tripFilter(dashedId(tripId))
     const put = <K extends keyof TripRows>(key: K) => (state: TripRows[K]) =>
       setLive((prev) =>
         prev?.tripId === tripId ? { tripId, rows: { ...prev.rows, [key]: state } } : prev,
@@ -396,25 +417,50 @@ export function useNextTrip(): {
         const rows = stale ? state.rows : keepRows(placesKept, state.rows)
         placesKept = rows
         put("places")({ ...state, rows })
+        setExtrasDue(true)
       }, filter),
     ]
     return () => stops.forEach((stop) => stop())
   }, [tripId, inTrip, remember])
 
-  // Names and links wait until the trip is on screen.
-  const tripReady =
-    settled && (!tripId || (live?.tripId === tripId && Object.values(live.rows).every((row) => row.status !== "loading")))
+  const openTrips = useRef(tripRows)
+  openTrips.current = tripRows
+  /** Reads the bookings, places and expenses of every trip: the totals of the past ones, and any trip opened next. */
+  const readAll = useCallback(() => {
+    const put = <K extends keyof PastData>(key: K) => (state: PastData[K]) => setPast((prev) => ({ ...prev, [key]: state }))
+    const share = (key: string, toRow: (item: Item, zone?: string) => unknown) => (items: Item[]) => {
+      for (const entry of openTrips.current) {
+        // The open trip is live, and may be ahead of this.
+        if (entry.id === openTripId.current) continue
+        const zone = placeZone(spotOf(entry))
+        const own = items.filter((item) => relationOf(item.data, "destinos").includes(entry.id))
+        settle(`next:${key}:${entry.id}`, own.map((item) => toRow(item, zone)), false, false, false)
+      }
+    }
+    return Promise.all([
+      readOnce("estadias", toCost("precoTotal"), remember, undefined, undefined, share("estadias", toStay)).then(put("stays")),
+      readOnce("transportes", toCost("custo"), remember, undefined, undefined, share("transportes", toTransport)).then(put("transports")),
+      readOnce("locais", toLinkedPlace, remember, undefined, undefined, share("locais", toPlace)).then(put("places")),
+      readOnce("gastos", toExpense, remember, { key: "viagem", relation: { isNotEmpty: true } }).then(put("expenses")),
+    ])
+  }, [remember])
+
+  // Names, links and the other trips wait until this one has arrived.
   const [extrasDue, setExtrasDue] = useState(false)
-  if (tripReady && !extrasDue) setExtrasDue(true)
+  if (settled && !tripId && !extrasDue) setExtrasDue(true)
   useEffect(() => {
     if (!extrasDue) return
-    void readOnce("wishlist", toWish, remember).then((state) =>
-      setWishes((prev) => (prev.status === "loading" ? state : prev)),
-    )
-    void readOnce("areas", toArea, remember).then((state) =>
-      setAreas(new Map(state.rows.map((area) => [area.id, area.name]))),
-    )
-  }, [extrasDue, remember])
+    void Promise.all([
+      readOnce("wishlist", toWish, remember).then((state) =>
+        setWishes((prev) => (prev.status === "loading" ? state : prev)),
+      ),
+      readOnce("areas", toArea, remember).then((state) =>
+        setAreas(new Map(state.rows.map((area) => [area.id, area.name]))),
+      ),
+    ]).then(() => {
+      if (!known("once:locais")) void readAll()
+    })
+  }, [extrasDue, remember, readAll])
 
   // Read each time the costs of the trip open, not kept live: the trip already has four live queries.
   const openTripId = useRef(tripId)
@@ -424,8 +470,10 @@ export function useNextTrip(): {
     if (!id) return
     const filter: NotionDataSourceFilter = {
       key: "viagem",
-      relation: { contains: rawId(pages.current.get(id)) ?? id },
+      relation: { contains: dashedId(id) },
     }
+    const last = known<Expense>(`once:gastos:${id}`)
+    if (last) setExpenses((prev) => (prev?.tripId === id ? prev : { tripId: id, state: last }))
     void readOnce("gastos", toExpense, remember, filter, `once:gastos:${id}`).then((state) => {
       if (openTripId.current === id) setExpenses({ tripId: id, state })
     })
@@ -438,19 +486,8 @@ export function useNextTrip(): {
 
   // Read again on each visit. The rows of the last visit stay on screen meanwhile.
   useEffect(() => {
-    if (view !== "past") return
-    let stop = false
-    const put = <K extends keyof PastData>(key: K) => (state: PastData[K]) => {
-      if (!stop) setPast((prev) => ({ ...prev, [key]: state }))
-    }
-    void readOnce("estadias", toCost("precoTotal"), remember).then(put("stays"))
-    void readOnce("transportes", toCost("custo"), remember).then(put("transports"))
-    void readOnce("locais", toLinkedPlace, remember).then(put("places"))
-    void readOnce("gastos", toExpense, remember, { key: "viagem", relation: { isNotEmpty: true } }).then(put("expenses"))
-    return () => {
-      stop = true
-    }
-  }, [view, remember])
+    if (view === "past") void readAll()
+  }, [view, readAll])
 
   // These also run when a write is added: the live query may have had the row first, and a row
   // kept here after that would come back once it is deleted in Notion.
@@ -475,8 +512,9 @@ export function useNextTrip(): {
   }, [live])
 
   const rows = useMemo<TripRows>(() => {
-    if (!live || live.tripId !== tripId) return LOADING_ROWS
-    const merged = mergeCreated(live.rows, created, live.tripId, HOME_ZONE)
+    if (!tripId) return lastRows(null)
+    const read = live?.tripId === tripId ? live.rows : lastRows(tripId)
+    const merged = mergeCreated(read, created, tripId, HOME_ZONE)
     const transports = trip
       ? merged.transports.rows.map((row) => ({ ...row, start: ticketStart(row, trip) }))
       : merged.transports.rows
@@ -505,14 +543,14 @@ export function useNextTrip(): {
         })
       setNotice(null)
       setPatches((prev) => new Map(prev).set(id, { ...prev.get(id), ...patch }))
-      const result = await update(pages.current.get(id), properties)
+      const result = await update(await pageOf(id), properties)
       if (result.ok) window.setTimeout(clear, PATCH_LIFE_MS)
       else {
         clear()
         setNotice({ text: result.message, bad: true })
       }
     },
-    [],
+    [pageOf],
   )
 
   /** Shows a confirmed change until the live query has it, or for a while if it never does. */
@@ -542,10 +580,9 @@ export function useNextTrip(): {
     () => ({
       readExpenses,
       create: async (entry) => {
-        const tripPage = tripId ? rawId(pages.current.get(tripId)) : null
-        if (!trip || !tripId || !tripPage) return { ok: false, message: "A viagem ainda não carregou." }
+        if (!trip || !tripId) return { ok: false, message: "A viagem ainda não carregou." }
         setNotice(null)
-        const saved = await insert(createArgs(entry, tripPage, trip, zone))
+        const saved = await insert(createArgs(entry, dashedId(tripId), trip, zone))
         if ("message" in saved) return { ok: false, message: saved.message }
         const id = rememberNew(pages.current, saved.page)
         setCreated((prev) => [...prev, { id, tripId, entry }])
@@ -561,7 +598,7 @@ export function useNextTrip(): {
           const { destino, ...rest } = tripProps(draft, HOME_ZONE)
           // The form starts with the name of the wish. Only a name typed over it renames the trip.
           const renamed = draft.name.trim() !== (wish?.name ?? known.title)
-          const result = await update(pages.current.get(known.id), renamed ? { destino, ...rest } : rest)
+          const result = await update(await pageOf(known.id), renamed ? { destino, ...rest } : rest)
           if (!result.ok) return result
           id = known.id
           const { title, ...dates } = draftTrip(draft)
@@ -578,10 +615,9 @@ export function useNextTrip(): {
         }
         // From here the trip exists. A failed link must not read as a failed trip, or it is made twice.
         let linked = true
-        const raw = rawId(pages.current.get(id))
-        if (wish && raw && !wish.tripIds.includes(id)) {
-          const result = await update(pages.current.get(wish.id), {
-            destinoPlaneado: { type: "relation", relation: [{ id: raw }] },
+        if (wish && !wish.tripIds.includes(id)) {
+          const result = await update(await pageOf(wish.id), {
+            destinoPlaneado: { type: "relation", relation: [{ id: dashedId(id) }] },
           })
           linked = result.ok
           if (linked) holdWish(wish.id, { tripIds: [id] })
@@ -622,12 +658,14 @@ export function useNextTrip(): {
       },
       setWishStatus: (id, status) => {
         setNotice({ text: "A guardar…", bad: false })
-        void update(pages.current.get(id), { estado: { type: "select", select: { name: status } } }).then((result) => {
-          if (result.ok) {
-            holdWish(id, { status })
-            setNotice({ text: `Estado mudado para ${status}.`, bad: false })
-          } else setNotice({ text: result.message, bad: true })
-        })
+        void pageOf(id)
+          .then((page) => update(page, { estado: { type: "select", select: { name: status } } }))
+          .then((result) => {
+            if (result.ok) {
+              holdWish(id, { status })
+              setNotice({ text: `Estado mudado para ${status}.`, bad: false })
+            } else setNotice({ text: result.message, bad: true })
+          })
       },
       move: (id, day) => {
         const place = rows.places.rows.find((row) => row.id === id)
@@ -638,12 +676,12 @@ export function useNextTrip(): {
         const row = rows.places.rows.find((place) => place.id === id)
         if (!row) return { ok: false, message: "Não encontrei essa linha. Recarrega a página." }
         setRemoved((prev) => new Map(prev).set(id, { row, back: false }))
-        const result = await setArchived(pages.current.get(id), true)
+        const result = await setArchived(await pageOf(id), true)
         if (!result.ok) setRemoved((prev) => without(prev, id))
         return result
       },
       unremove: async (id) => {
-        const result = await setArchived(pages.current.get(id), false)
+        const result = await setArchived(await pageOf(id), false)
         if (result.ok) {
           setRemoved((prev) => {
             const entry = prev.get(id)
@@ -657,16 +695,16 @@ export function useNextTrip(): {
         void patchPlace(id, { visited }, { visitado: { type: "checkbox", checkbox: visited } }),
       setPeople: async (count) => {
         if (!tripId) return { ok: false, message: "A viagem ainda não carregou." }
-        const result = await update(pages.current.get(tripId), { pessoas: { type: "number", number: count } })
+        const result = await update(await pageOf(tripId), { pessoas: { type: "number", number: count } })
         if (result.ok) holdTrip(tripId, { people: count })
         return result
       },
       open: (_kind: OpenKind, id) => {
-        const page = pages.current.get(id)
-        if (!page) return
-        void openPage(page, { mode: "side_peek" }).then((result) => {
-          if (result.status === "error") setNotice({ text: "Não foi possível abrir a página.", bad: true })
-        })
+        void pageOf(id)
+          .then((page) => (page ? openPage(page, { mode: "side_peek" }) : null))
+          .then((result) => {
+            if (result?.status !== "success") setNotice({ text: "Não foi possível abrir a página.", bad: true })
+          })
       },
       directions: (url) => {
         void openExternalUrl(url)
@@ -676,7 +714,7 @@ export function useNextTrip(): {
           })
       },
     }),
-    [trip, tripId, zone, rows, tripRows, wishRows, patchPlace, dateTo, holdTrip, holdWish],
+    [trip, tripId, zone, rows, tripRows, wishRows, pageOf, patchPlace, dateTo, holdTrip, holdWish],
   )
 
   const pastData = useMemo<PastData>(() => {
@@ -687,7 +725,7 @@ export function useNextTrip(): {
   return {
     data: {
       trips: settled ? { ...trips, rows: tripRows } : emptySource(),
-      containingId: containingId ?? null,
+      containingId,
       rows,
       expenses: expenses && expenses.tripId === tripId ? expenses.state : emptySource<Expense>(),
       wishes: { ...wishes, rows: wishRows },
@@ -709,7 +747,7 @@ function without(removed: Removed, id: string): Removed {
   return next
 }
 
-/** The id as Notion gave it. Ids without dashes compare well but do not always write well. */
+/** The id as Notion gave it. */
 function rawId(page: NotionPage | undefined): string | null {
   const target = page?.target
   return target && "pageId" in target ? target.pageId : null

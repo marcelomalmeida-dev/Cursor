@@ -1,4 +1,5 @@
-import { photoKey, tilesAround, type Spot } from "../../../shared/cover.ts"
+import { isKeptUrl, photoKey, tilesAround, type Spot } from "../../../shared/cover.ts"
+import { keepPhoto, keptPhoto } from "./kept.ts"
 
 /**
  * Small copies of the photos. They come from Notion as they were uploaded, often several thousand pixels
@@ -7,7 +8,7 @@ import { photoKey, tilesAround, type Spot } from "../../../shared/cover.ts"
  */
 const WIDTH = 480
 const KEEP = 240
-const AT_ONCE = 4
+const AT_ONCE = 8
 
 const ready = new Map<string, ImageBitmap>()
 const pending = new Map<string, Promise<ImageBitmap>>()
@@ -15,11 +16,11 @@ const waiting: Array<() => void> = []
 let running = 0
 let drawing: Promise<unknown> = Promise.resolve()
 
-/** A small picture: how to know it again, and how to make it. */
-export type Picture = { key: string; make: () => Promise<ImageBitmap> }
+/** A small picture: how to know it again, and how to make it. Without a way to make it, only a kept copy will do. */
+export type Picture = { key: string; make: (() => Promise<ImageBitmap>) | null; keep?: boolean }
 
 export function photo(url: string): Picture {
-  return { key: photoKey(url), make: () => reduce(url) }
+  return { key: photoKey(url), make: isKeptUrl(url) ? null : () => reduce(url), keep: true }
 }
 
 export type MapSize = { zoom: number; width: number; height: number }
@@ -55,20 +56,29 @@ export function readyPicture({ key }: Picture): ImageBitmap | null {
   return ready.get(key) ?? null
 }
 
-export function loadPicture({ key, make }: Picture): Promise<ImageBitmap> {
+/** Null when there is no copy and no way to make one yet. */
+export async function loadPicture({ key, make, keep }: Picture): Promise<ImageBitmap | null> {
   const done = ready.get(key)
-  if (done) return Promise.resolve(done)
+  if (done) return done
+  const kept = keep ? await keptPhoto(key) : null
+  if (kept) return remember(key, kept)
+  if (!make) return null
   const started = pending.get(key)
   if (started) return started
   const work = inTurn(make)
     .then((thumb) => {
-      ready.set(key, thumb)
-      if (ready.size > KEEP) ready.delete(ready.keys().next().value!)
-      return thumb
+      if (keep) void keepPhoto(key, thumb)
+      return remember(key, thumb)
     })
     .finally(() => pending.delete(key))
   pending.set(key, work)
   return work
+}
+
+function remember(key: string, thumb: ImageBitmap): ImageBitmap {
+  ready.set(key, thumb)
+  if (ready.size > KEEP) ready.delete(ready.keys().next().value!)
+  return thumb
 }
 
 async function inTurn<T>(task: () => Promise<T>): Promise<T> {

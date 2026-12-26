@@ -9,33 +9,81 @@
 
 .mast {
   flex-wrap: wrap;
-  min-height: 44px;
-  margin-bottom: 0;
+  gap: 4px;
+  margin: 0 0 0 -12px;
 }
 
-.strip {
+.home,
+.sections button {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 4px;
-  margin: 0 -12px 0 auto;
-}
-
-.strip button {
+  align-items: center;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 8px 14px 8px 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 10px;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  text-align: left;
+  font-weight: 500;
   cursor: pointer;
+  transition: background 0.15s var(--ease);
 }
 
-.strip button[aria-current] {
+.home {
+  gap: 10px;
+  margin-right: 20px;
   color: var(--bright);
-  border-radius: 0;
-  box-shadow: inset 0 -2px 0 var(--bright);
+  font-family: Archivo, "Segoe UI", sans-serif;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+
+.sections {
+  display: flex;
+  gap: 4px;
+}
+
+.sections button {
+  gap: 8px;
+}
+
+.home:hover,
+.sections button:is(:hover, [aria-current]) {
+  background: var(--raise);
+}
+
+.sections button:is(:hover, [aria-current]) {
+  color: var(--bright);
+}
+
+.sections button[aria-current]:hover {
+  background: var(--hover);
+}
+
+.app[data-contrast="high"] .sections button[aria-current] {
+  background: var(--bright);
+  color: var(--bg);
+}
+
+.button:is(.new-trip, .back) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.new-trip {
+  margin-left: auto;
+}
+
+.button.new-trip {
+  padding-left: 10px;
+}
+
+.button.back {
+  gap: 4px;
+  padding-left: 8px;
+  margin: 0 0 8px -8px;
 }
 
 .notice {
@@ -298,6 +346,11 @@ h2:focus {
   object-fit: cover;
 }
 
+.cover.hero > canvas + img {
+  position: absolute;
+  inset: 0;
+}
+
 .app[data-theme="light"] .tile {
   filter: saturate(0.6);
 }
@@ -372,29 +425,6 @@ h2:focus {
   background: var(--hover);
 }
 
-/* The same button as "Adicionar ideia", in the same place. */
-.trip-tabs.alone {
-  align-items: start;
-  justify-content: flex-end;
-  /* As tall as the row of trips, so nothing moves when they arrive. */
-  min-height: 72px;
-  margin-inline: 0;
-  padding: 0;
-}
-
-.trip-tabs.alone button {
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--wire);
-  border-radius: 6px;
-  color: var(--bright);
-  font-weight: 500;
-}
-
-.trip-tabs.alone .cover {
-  display: none;
-}
-
 .trip-tab-name,
 .trip-tab-when {
   display: block;
@@ -451,7 +481,7 @@ h2:focus {
 }
 
 /* Nothing to show: the name stands on its own. */
-.trip.no-map:not(:has(> .trip-hero img)) > .trip-hero {
+.trip.no-map:not(:has(> .trip-hero :is(img, canvas))) > .trip-hero {
   display: none;
 }
 
@@ -1659,9 +1689,30 @@ h2:focus {
     padding: 16px 20px 40px;
   }
 
-  .mast .strip {
+  .mast {
+    margin-right: -4px;
+  }
+
+  .home {
+    margin-right: 0;
+  }
+
+  /* A row of its own, shared out equally. */
+  .sections {
+    order: 1;
     width: 100%;
-    margin: 4px 0 0 -12px;
+    padding-left: 4px;
+  }
+
+  .sections button {
+    flex: 1 1 auto;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 4px;
+  }
+
+  .new-trip {
+    margin-right: 4px;
   }
 
   .cover.hero {

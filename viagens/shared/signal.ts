@@ -1,3 +1,5 @@
+import { keptUrl } from "./cover.ts"
+
 export type SourceStatus = "loading" | "ready" | "no-signal"
 
 export type SourceState<T> = {
@@ -37,6 +39,30 @@ export function settle<T>(
   }
   if (!failed) lastGood.set(key, { rows, total: rows.length, capped, hasMore })
   return state
+}
+
+/** The rows of the last good read, to show while they are read again. */
+export function known<T>(key: string): SourceState<T> | null {
+  const state = lastGood.get(key) as Omit<SourceState<T>, "status"> | undefined
+  return state ? { ...state, status: "ready" } : null
+}
+
+/** Everything read so far as text, for the next time the block opens. Addresses that expire are left out. */
+export function packLastGood(): string {
+  return JSON.stringify([...lastGood], (_key, value: unknown) => (typeof value === "string" ? keptUrl(value) : value))
+}
+
+/** Takes back what `packLastGood` wrote. Anything it cannot read counts as nothing. */
+export function unpackLastGood(text: string | null): void {
+  try {
+    const entries: unknown = JSON.parse(text ?? "[]")
+    if (!Array.isArray(entries)) return
+    for (const [key, state] of entries) {
+      if (typeof key === "string" && Array.isArray(state?.rows) && !lastGood.has(key)) lastGood.set(key, state)
+    }
+  } catch {
+    // Written by an older version, or cut short.
+  }
 }
 
 export function resetLastGood(): void {
