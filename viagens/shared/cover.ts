@@ -16,9 +16,21 @@ export function photoKey(url: string): string {
 
 const SIGNED = /^https?:.*[?&](X-Amz-Signature|Signature|signature)=/
 
-/** The address to keep for another day. A signed one will have expired, so only its name stays. */
-export function keptUrl(url: string): string {
-  return SIGNED.test(url) ? `${photoKey(url)}#kept` : url
+/** Left on a signed address for it to be worth using: it still has to load. */
+const SPARE_MS = 5 * 60_000
+
+/** The address to keep for later. A signed one works for about an hour, and after that only its name stays. */
+export function keptUrl(url: string, now = Date.now()): string {
+  return SIGNED.test(url) && expiresAt(url) - now < SPARE_MS ? `${photoKey(url)}#kept` : url
+}
+
+/** 0 when the address does not say. */
+function expiresAt(url: string): number {
+  const [, day, time] = /[?&]X-Amz-Date=(\d{8})T(\d{6})Z/.exec(url) ?? []
+  const [, seconds] = /[?&]X-Amz-Expires=(\d+)/.exec(url) ?? []
+  if (!day || !time || !seconds) return 0
+  const signed = `${day.replace(/(....)(..)(..)/, "$1-$2-$3")}T${time.replace(/(..)(..)(..)/, "$1:$2:$3")}Z`
+  return Date.parse(signed) + Number(seconds) * 1000
 }
 
 /** Names a photo without being able to load it. Only a copy already on this device can stand in for it. */

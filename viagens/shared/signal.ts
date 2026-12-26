@@ -47,15 +47,18 @@ export function known<T>(key: string): SourceState<T> | null {
   return state ? { ...state, status: "ready" } : null
 }
 
-/** Everything read so far as text, for the next time the block opens. Addresses that expire are left out. */
+/** Addresses that have expired, or are about to, are left out. */
+const fresh = (_key: string, value: unknown) => (typeof value === "string" ? keptUrl(value) : value)
+
+/** Everything read so far as text, for the next time the block opens. */
 export function packLastGood(): string {
-  return JSON.stringify([...lastGood], (_key, value: unknown) => (typeof value === "string" ? keptUrl(value) : value))
+  return JSON.stringify([...lastGood], fresh)
 }
 
 /** Takes back what `packLastGood` wrote. Anything it cannot read counts as nothing. */
 export function unpackLastGood(text: string | null): void {
   try {
-    const entries: unknown = JSON.parse(text ?? "[]")
+    const entries: unknown = JSON.parse(text ?? "[]", fresh)
     if (!Array.isArray(entries)) return
     for (const [key, state] of entries) {
       if (typeof key === "string" && Array.isArray(state?.rows) && !lastGood.has(key)) lastGood.set(key, state)

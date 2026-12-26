@@ -61,3 +61,26 @@ export function travelLog(args: {
   for (const year of years) year.spent = sum(year.trips.map((row) => row.spent))
   return years
 }
+
+/** The places of one trip as just read, in the list of all of them. */
+export function placesOfTrip<Row extends Linked & { id: string }>(
+  all: Row[],
+  tripId: string,
+  own: Array<Omit<Row, "tripIds">>,
+): Row[] {
+  const before = new Map(all.map((row) => [row.id, row]))
+  const read = own.map((row) => ({ ...row, tripIds: before.get(row.id as string)?.tripIds ?? [tripId] }) as Row)
+  const ids = new Set(read.map((row) => row.id))
+  return [...all.filter((row) => !ids.has(row.id) && !row.tripIds.includes(tripId)), ...read]
+}
+
+/** Every place with the cost it has now. `priced` has all those with one. */
+export function withCosts<Row extends { id: string; cost: number | null }>(all: Row[], priced: Row[]): Row[] {
+  const costs = new Map(priced.map((row) => [row.id, row]))
+  const rows = all.map((row) => {
+    const cost = costs.get(row.id)?.cost ?? null
+    costs.delete(row.id)
+    return cost === row.cost ? row : { ...row, cost }
+  })
+  return [...rows, ...costs.values()]
+}

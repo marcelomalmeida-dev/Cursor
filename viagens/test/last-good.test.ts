@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test, { beforeEach } from "node:test"
 import { isKeptUrl, keptUrl, photoKey } from "../shared/cover.ts"
+import { placesOfTrip, withCosts } from "../shared/travelLog.ts"
 import { dashedId, normId } from "../shared/ids.ts"
 import { known, packLastGood, resetLastGood, settle, unpackLastGood } from "../shared/signal.ts"
 
@@ -48,4 +49,33 @@ test("an id gets its dashes back", () => {
   const id = "00000000-1111-2222-3333-444444444444"
   assert.equal(dashedId(normId(id)), id)
   assert.equal(dashedId(id), id)
+})
+
+test("a signed address is kept while it still works, and only then", () => {
+  const signed = "https://files.example.com/a.jpg?X-Amz-Date=20270101T100000Z&X-Amz-Expires=3600&X-Amz-Signature=abc"
+  const at = (time: string) => Date.parse(`2027-01-01T${time}Z`)
+  assert.equal(keptUrl(signed, at("10:30:00")), signed)
+  assert.ok(isKeptUrl(keptUrl(signed, at("10:59:00"))))
+  assert.ok(isKeptUrl(keptUrl(signed, at("12:00:00"))))
+})
+
+test("an address that expired while the block was closed keeps only its name", () => {
+  const url = "https://files.example.com/a.jpg?X-Amz-Date=20200101T100000Z&X-Amz-Expires=3600&X-Amz-Signature=abc"
+  unpackLastGood(JSON.stringify([["places", { rows: [{ id: "a", image: url }], total: 1, capped: false, hasMore: false }]]))
+  assert.ok(isKeptUrl(known<{ image: string }>("places")!.rows[0]!.image))
+})
+
+const linked = (id: string, tripIds: string[], cost: number | null = null) => ({ id, tripIds, cost })
+
+test("the live places of one trip replace those kept for it, and leave the others", () => {
+  const all = [linked("a", ["x"]), linked("b", ["x", "y"]), linked("c", ["y"]), linked("gone", ["x"])]
+  const next = placesOfTrip(all, "x", [{ id: "a", cost: 5 }, { id: "b", cost: null }, { id: "new", cost: null }])
+  assert.deepEqual(next, [linked("c", ["y"]), linked("a", ["x"], 5), linked("b", ["x", "y"]), linked("new", ["x"])])
+})
+
+test("a read of the priced places updates every cost, removed ones included", () => {
+  const all = [linked("a", ["x"], 5), linked("b", ["x"], 7), linked("c", ["y"])]
+  assert.deepEqual(withCosts(all, [linked("b", ["x"], 9), linked("d", ["y"], 1)]), [
+    linked("a", ["x"]), linked("b", ["x"], 9), linked("c", ["y"]), linked("d", ["y"], 1),
+  ])
 })

@@ -32,6 +32,7 @@ import { loadSource, QUERY_DEADLINE_MS, ROW_LIMIT, tripFilter } from "../../../s
 import { keepRows, spotOf } from "../../../shared/cover.ts"
 import { emptySource, known, settle, type SourceState } from "../../../shared/signal.ts"
 import type { StayRow } from "../../../shared/stay.ts"
+import { placesOfTrip, withCosts } from "../../../shared/travelLog.ts"
 import {
   parseAmount,
   placeProps,
@@ -99,6 +100,14 @@ function lastPast(): PastData {
     places: lastRead("once:locais"),
     expenses: lastRead("once:gastos"),
   }
+}
+
+const SOURCE_OF: Record<OpenKind, string> = {
+  trip: "destinos",
+  stay: "estadias",
+  transport: "transportes",
+  place: "locais",
+  wish: "wishlist",
 }
 
 type Item = DataSourceQueryItem
@@ -294,16 +303,14 @@ function withDeadline<T>(work: Promise<T>): Promise<T | null> {
   ])
 }
 
-async function update(page: NotionPage | undefined, properties: Parameters<NotionPage["updateByKey"]>[0]["properties"]): Promise<WriteResult> {
-  if (!page) return { ok: false, message: "Não encontrei essa linha. Recarrega a página." }
+async function update(page: NotionPage, properties: Parameters<NotionPage["updateByKey"]>[0]["properties"]): Promise<WriteResult> {
   const result = await withDeadline(page.updateByKey({ properties }))
   if (!result) return { ok: false, message: UNSURE }
   if (result.status === "error") return { ok: false, message: result.error.message || "Não foi possível gravar." }
   return { ok: true }
 }
 
-async function setArchived(page: NotionPage | undefined, archived: boolean): Promise<WriteResult> {
-  if (!page) return { ok: false, message: "Não encontrei essa linha. Recarrega a página." }
+async function setArchived(page: NotionPage, archived: boolean): Promise<WriteResult> {
   const result = await withDeadline(archived ? page.archive() : page.unarchive())
   if (!result) return { ok: false, message: UNSURE }
   if (result.status === "error") return { ok: false, message: result.error.message || (archived ? "Não foi possível arquivar." : "Não foi possível anular.") }
@@ -375,13 +382,12 @@ export function useNextTrip(): {
     for (const item of items) pages.current.set(pageIdOf(item), item.page)
   }, [])
 
-  /** The page behind a row. Rows kept from the last visit show before their pages arrive, so this waits a little. */
-  const pageOf = useCallback(async (id: string) => {
-    for (let waited = 0; !pages.current.has(id) && waited < QUERY_DEADLINE_MS; waited += 100) {
-      await new Promise((resolve) => window.setTimeout(resolve, 100))
-    }
-    return pages.current.get(id)
-  }, [])
+  /** The page behind a row. One kept from the last visit has only its id, which is enough to write to it. */
+  const pageOf = useCallback(
+    (source: string, id: string): NotionPage =>
+      pages.current.get(id) ?? NotionDataSource.fromKey(source).page(dashedId(id)),
+    [],
+  )
 
   useEffect(saveRows, [trips, live, past, wishes, expenses])
 
@@ -396,6 +402,16 @@ export function useNextTrip(): {
   // Read when rows arrive. The queries stay open when only the trip row changes.
   const tripZone = useRef(HOME_ZONE)
   tripZone.current = placeZone(spotOf(trip))
+
+  /** The past trips see the changes made in this one without reading every place again. */
+  const shareLive = useCallback((id: string, state: SourceState<TripPlace>) => {
+    if (state.status !== "ready" || state.hasMore) return
+    setPast((prev) => {
+      if (!known("once:locais")) return prev
+      const rows = placesOfTrip(prev.places.rows, id, state.rows.map(unlinked))
+      return { ...prev, places: settle("once:locais", rows, false, prev.places.hasMore, false) }
+    })
+  }, [])
 
   // Only the open view stays live. The trip keeps its last rows while another view is open.
   const inTrip = view === "trip"
@@ -420,15 +436,20 @@ export function useNextTrip(): {
         const rows = stale ? state.rows : keepRows(placesKept, state.rows)
         placesKept = rows
         put("places")({ ...state, rows })
+        shareLive(tripId, { ...state, rows })
         setExtrasDue(true)
       }, filter),
     ]
     return () => stops.forEach((stop) => stop())
-  }, [tripId, inTrip, remember])
+  }, [tripId, inTrip, remember, shareLive])
 
   const openTrips = useRef(tripRows)
   openTrips.current = tripRows
-  /** Reads the bookings, places and expenses of every trip: the totals of the past ones, and any trip opened next. */
+  /**
+   * Reads the bookings, places and expenses of every trip: the totals of the past ones, and any trip opened next.
+   * Notion signs the photos of these rows ten at a time, in one line for the whole block, and hands the rows over
+   * only after that. A trip opened meanwhile waits for its own, so this runs once and `readPast` does the rest.
+   */
   const allRead = useRef(0)
   const readAll = useCallback(() => {
     allRead.current = Date.now()
@@ -450,6 +471,23 @@ export function useNextTrip(): {
     ])
   }, [remember])
 
+  /** What the past trips need, without the photos: of the places, only those with a price. */
+  const readPast = useCallback(() => {
+    allRead.current = Date.now()
+    const put = <K extends keyof PastData>(key: K) => (state: PastData[K]) => setPast((prev) => ({ ...prev, [key]: state }))
+    void readOnce("estadias", toCost("precoTotal"), remember).then(put("stays"))
+    void readOnce("transportes", toCost("custo"), remember).then(put("transports"))
+    void readOnce("gastos", toExpense, remember, { key: "viagem", relation: { isNotEmpty: true } }).then(put("expenses"))
+    const priced: NotionDataSourceFilter = { key: "custo", number: { isNotEmpty: true } }
+    void readOnce("locais", toLinkedPlace, remember, priced, "once:custos").then((state) => {
+      if (state.status !== "ready" || state.hasMore) return
+      setPast((prev) => {
+        const rows = withCosts(prev.places.rows, state.rows)
+        return { ...prev, places: settle("once:locais", rows, false, prev.places.hasMore, false) }
+      })
+    })
+  }, [remember])
+
   // Names, links and the other trips wait until this one has arrived.
   const [extrasDue, setExtrasDue] = useState(false)
   if (settled && !tripId && !extrasDue) setExtrasDue(true)
@@ -463,7 +501,7 @@ export function useNextTrip(): {
         setAreas(new Map(state.rows.map((area) => [area.id, area.name]))),
       ),
     ]).then(() => {
-      if (!known("once:locais")) void readAll()
+      if (!known("once:locais") && !allRead.current) void readAll()
     })
   }, [extrasDue, remember, readAll])
 
@@ -491,8 +529,10 @@ export function useNextTrip(): {
 
   // Read again on a later visit. The rows of the last one stay on screen meanwhile.
   useEffect(() => {
-    if (view === "past" && Date.now() - allRead.current > AGAIN_MS) void readAll()
-  }, [view, readAll])
+    if (view !== "past" || Date.now() - allRead.current < AGAIN_MS) return
+    if (known("once:locais")) readPast()
+    else void readAll()
+  }, [view, readAll, readPast])
 
   // These also run when a write is added: the live query may have had the row first, and a row
   // kept here after that would come back once it is deleted in Notion.
@@ -548,7 +588,7 @@ export function useNextTrip(): {
         })
       setNotice(null)
       setPatches((prev) => new Map(prev).set(id, { ...prev.get(id), ...patch }))
-      const result = await update(await pageOf(id), properties)
+      const result = await update(pageOf("locais", id), properties)
       if (result.ok) window.setTimeout(clear, PATCH_LIFE_MS)
       else {
         clear()
@@ -603,7 +643,7 @@ export function useNextTrip(): {
           const { destino, ...rest } = tripProps(draft, HOME_ZONE)
           // The form starts with the name of the wish. Only a name typed over it renames the trip.
           const renamed = draft.name.trim() !== (wish?.name ?? known.title)
-          const result = await update(await pageOf(known.id), renamed ? { destino, ...rest } : rest)
+          const result = await update(pageOf("destinos", known.id), renamed ? { destino, ...rest } : rest)
           if (!result.ok) return result
           id = known.id
           const { title, ...dates } = draftTrip(draft)
@@ -621,7 +661,7 @@ export function useNextTrip(): {
         // From here the trip exists. A failed link must not read as a failed trip, or it is made twice.
         let linked = true
         if (wish && !wish.tripIds.includes(id)) {
-          const result = await update(await pageOf(wish.id), {
+          const result = await update(pageOf("wishlist", wish.id), {
             destinoPlaneado: { type: "relation", relation: [{ id: dashedId(id) }] },
           })
           linked = result.ok
@@ -663,14 +703,12 @@ export function useNextTrip(): {
       },
       setWishStatus: (id, status) => {
         setNotice({ text: "A guardar…", bad: false })
-        void pageOf(id)
-          .then((page) => update(page, { estado: { type: "select", select: { name: status } } }))
-          .then((result) => {
-            if (result.ok) {
-              holdWish(id, { status })
-              setNotice({ text: `Estado mudado para ${status}.`, bad: false })
-            } else setNotice({ text: result.message, bad: true })
-          })
+        void update(pageOf("wishlist", id), { estado: { type: "select", select: { name: status } } }).then((result) => {
+          if (result.ok) {
+            holdWish(id, { status })
+            setNotice({ text: `Estado mudado para ${status}.`, bad: false })
+          } else setNotice({ text: result.message, bad: true })
+        })
       },
       move: (id, day) => {
         const place = rows.places.rows.find((row) => row.id === id)
@@ -681,12 +719,12 @@ export function useNextTrip(): {
         const row = rows.places.rows.find((place) => place.id === id)
         if (!row) return { ok: false, message: "Não encontrei essa linha. Recarrega a página." }
         setRemoved((prev) => new Map(prev).set(id, { row, back: false }))
-        const result = await setArchived(await pageOf(id), true)
+        const result = await setArchived(pageOf("locais", id), true)
         if (!result.ok) setRemoved((prev) => without(prev, id))
         return result
       },
       unremove: async (id) => {
-        const result = await setArchived(await pageOf(id), false)
+        const result = await setArchived(pageOf("locais", id), false)
         if (result.ok) {
           setRemoved((prev) => {
             const entry = prev.get(id)
@@ -700,15 +738,15 @@ export function useNextTrip(): {
         void patchPlace(id, { visited }, { visitado: { type: "checkbox", checkbox: visited } }),
       setPeople: async (count) => {
         if (!tripId) return { ok: false, message: "A viagem ainda não carregou." }
-        const result = await update(await pageOf(tripId), { pessoas: { type: "number", number: count } })
+        const result = await update(pageOf("destinos", tripId), { pessoas: { type: "number", number: count } })
         if (result.ok) holdTrip(tripId, { people: count })
         return result
       },
-      open: (_kind: OpenKind, id) => {
-        void pageOf(id)
-          .then((page) => (page ? openPage(page, { mode: "side_peek" }) : null))
+      open: (kind, id) => {
+        void openPage(pageOf(SOURCE_OF[kind], id), { mode: "side_peek" })
+          .catch(() => ({ status: "error" as const }))
           .then((result) => {
-            if (result?.status !== "success") setNotice({ text: "Não foi possível abrir a página.", bad: true })
+            if (result.status !== "success") setNotice({ text: "Não foi possível abrir a página.", bad: true })
           })
       },
       directions: (url) => {
@@ -793,7 +831,10 @@ function createArgs(entry: RowDraft, tripPage: string, trip: Trip, zone: string)
 }
 
 function toLinkedPlace(item: Item): LinkedPlace {
-  const place = toPlace(item)
+  return { ...unlinked(toPlace(item)), tripIds: relationOf(item.data, "destinos") }
+}
+
+function unlinked(place: TripPlace): Omit<LinkedPlace, "tripIds"> {
   return {
     id: place.id,
     name: place.name,
@@ -806,7 +847,6 @@ function toLinkedPlace(item: Item): LinkedPlace {
     lon: place.lon,
     address: place.address,
     image: place.image,
-    tripIds: relationOf(item.data, "destinos"),
     cost: place.cost,
   }
 }

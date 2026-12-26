@@ -17,7 +17,7 @@ A foto de cada viagem é a capa da página no Notion. Sem capa, usa a primeira f
 
 O símbolo e "Viagens", em cima, voltam à próxima viagem. As três vistas ficam no menu ao lado e "Nova viagem" à direita.
 
-O bloco abre com as últimas linhas lidas, guardadas neste browser (`localStorage`), e troca-as pelas do Notion quando chegam. As fotos pequenas ficam no Cache Storage, quando o servidor da imagem deixa ler o ficheiro. Se a forma de uma linha mudar, muda o número da chave em `kept.ts`.
+O bloco abre com as últimas linhas lidas, guardadas neste browser (`localStorage`), e troca-as pelas do Notion quando chegam. As fotos pequenas ficam no Cache Storage, quando o servidor da imagem deixa ler o ficheiro. As fotos carregadas no Notion não deixam: dessas fica o endereço assinado enquanto vale, cerca de uma hora. O Notion assina esses endereços dez a dez, numa só fila para todo o bloco, e só depois entrega as linhas, por isso ler todos os locais atrasa a viagem aberta: faz-se uma vez, e as Passadas leem só os locais com preço. Se a forma de uma linha mudar, muda o número da chave em `kept.ts`.
 
 Antes de mudar a interface, rever contra [How to unslop your UI](https://app.notion.com/p/44169d3ce30a8150a545eb1056825b71).
 

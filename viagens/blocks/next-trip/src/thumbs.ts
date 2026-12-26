@@ -9,6 +9,8 @@ import { keepPhoto, keptPhoto } from "./kept.ts"
 const WIDTH = 480
 const KEEP = 240
 const AT_ONCE = 8
+/** Fewer than can load at once, so a photo that comes into view does not wait. */
+const AHEAD = 4
 
 const ready = new Map<string, ImageBitmap>()
 const pending = new Map<string, Promise<ImageBitmap>>()
@@ -87,7 +89,8 @@ async function inTurn<T>(task: () => Promise<T>): Promise<T> {
   try {
     return await task()
   } finally {
-    const next = waiting.shift()
+    // The last one asked for is what the reader is looking at.
+    const next = waiting.pop()
     if (next) next()
     else running -= 1
   }
@@ -117,19 +120,23 @@ async function reduceAside(url: string): Promise<ImageBitmap | null> {
   return createImageBitmap(file, { resizeWidth: WIDTH, resizeQuality: "medium" }).catch(() => null)
 }
 
-/** Reducing here holds the page for a moment, so it goes one photo at a time, and not while the reader scrolls. */
+/** Pixels a photo can have and still be reduced without the reader noticing. */
+const SMALL = 2_000_000
+
+/** Reducing a big photo here holds the page for a moment, so those go one at a time, and not while the reader scrolls. */
 async function reduceHere(url: string): Promise<ImageBitmap> {
   const image = new Image()
   image.src = url
   await image.decode()
   const scale = Math.min(1, WIDTH / image.naturalWidth)
-  const turn = drawing.then(still).then(() =>
+  const draw = () =>
     createImageBitmap(image, {
       resizeWidth: Math.max(1, Math.round(image.naturalWidth * scale)),
       resizeHeight: Math.max(1, Math.round(image.naturalHeight * scale)),
       resizeQuality: "medium",
-    }),
-  )
+    })
+  if (image.naturalWidth * image.naturalHeight <= SMALL) return draw()
+  const turn = drawing.then(still).then(draw)
   drawing = turn.catch(() => {})
   return turn
 }
@@ -145,24 +152,45 @@ async function still(): Promise<void> {
   while (performance.now() - moved < STILL_MS) await new Promise((resolve) => setTimeout(resolve, STILL_MS))
 }
 
-const callbacks = new WeakMap<Element, () => void>()
+const callbacks = new Map<Element, () => void>()
 let observer: IntersectionObserver | null = null
 
-/** Runs once, when the element is on screen or about to be. Returns the way to stop waiting. */
+function start(element: Element): void {
+  observer!.unobserve(element)
+  const run = callbacks.get(element)
+  callbacks.delete(element)
+  run?.()
+}
+
+const AHEAD_MS = 200
+let ahead: number | undefined
+
+/**
+ * Inside a frame of another site the margin below counts for nothing, so a photo would only start once it shows.
+ * While nothing else loads, the next ones down the page load a few at a time.
+ */
+function loadAhead(): void {
+  ahead ??= window.setTimeout(() => {
+    ahead = undefined
+    if (!running) [...callbacks.keys()].slice(0, AHEAD).forEach(start)
+    if (callbacks.size) loadAhead()
+  }, AHEAD_MS)
+}
+
+/** Runs once, when the element is on screen or about to be, or when nothing else is loading. Returns the way to stop waiting. */
 export function whenNear(element: Element, run: () => void): () => void {
   observer ??= new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue
-        observer!.unobserve(entry.target)
-        callbacks.get(entry.target)?.()
-        callbacks.delete(entry.target)
+        start(entry.target)
       }
     },
     { rootMargin: "400px" },
   )
   callbacks.set(element, run)
   observer.observe(element)
+  loadAhead()
   return () => {
     observer!.unobserve(element)
     callbacks.delete(element)
