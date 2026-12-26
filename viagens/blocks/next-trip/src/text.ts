@@ -41,3 +41,10 @@ export function plural(count: number, one: string, many: string): string {
 export function euro(value: number): string {
   return formatEuro(value).replace(",00", "")
 }
+
+/** "Museu (Porto antigo)" and "Desfile — Praça Central" read as a name with a detail under it. */
+export function nameParts(name: string): { main: string; detail: string | null } {
+  const whole = name.trim()
+  const match = /^([^(]+?)\s*\(([^()]+)\)$/.exec(whole) ?? /^(.+?)\s+[—–]\s+(.+)$/.exec(whole)
+  return match ? { main: match[1]!, detail: match[2]! } : { main: whole, detail: null }
+}

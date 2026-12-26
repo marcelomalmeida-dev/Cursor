@@ -26,6 +26,7 @@ export function Skeleton({ shape, label }: { shape: "trip" | "days" | "cards"; l
       ) : shape === "trip" ? (
         <div className="trip" aria-hidden="true">
           <span className="trip-hero cover hero" />
+          <span className="trip-title bone" />
           {days}
         </div>
       ) : (

@@ -264,17 +264,19 @@ function TripView({
           sources={coverList(trip.cover, ...photosOf(data.rows))}
           spot={places.status === "loading" ? null : spotOf(trip)}
         />
-        <div className="plate">
+      </div>
+      <div className="trip-title">
+        <div>
           <h1>{trip.title || "Viagem"}</h1>
           <p>{tripLine(trip)}</p>
-          {trip.start ? (
-            <p className={`countdown ${status.phase}`}>{status.label}</p>
-          ) : (
-            <button type="button" className="button" onClick={() => actions.open("trip", trip.id)}>
-              Pôr datas
-            </button>
-          )}
         </div>
+        {trip.start ? (
+          <p className={`countdown ${status.phase}`}>{status.label}</p>
+        ) : (
+          <button type="button" className="button" onClick={() => actions.open("trip", trip.id)}>
+            Pôr datas
+          </button>
+        )}
       </div>
       {loading ? (
         <Skeleton shape="days" label="A carregar a viagem…" />

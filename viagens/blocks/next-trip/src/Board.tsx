@@ -9,7 +9,7 @@ import { Cover } from "./Cover.tsx"
 import { PlaceForm, StayForm, TransportForm } from "./forms.tsx"
 import { Icon, type IconName } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
-import { euro, plural, rangeShort } from "./text.ts"
+import { euro, nameParts, plural, rangeShort } from "./text.ts"
 
 type Adding =
   | { kind: "place"; day: string }
@@ -49,7 +49,7 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
   useEffect(() => {
     const board = scroller.current
     const column = board?.querySelector<HTMLElement>(".is-today")
-    if (board && column) board.scrollLeft = column.offsetLeft
+    if (board && column) board.scrollLeft = column.offsetLeft - parseFloat(getComputedStyle(board).paddingLeft)
   }, [trip.id, todayIndex])
 
   const add = (next: Adding) => {
@@ -228,22 +228,25 @@ function Booking({
   icon: IconName
   name: string
   time?: string | null
-  /** One day is narrow: the icon and the time say enough. */
+  /** On its own day: the time leads and the name goes under it. */
   short?: boolean
   left: number
   onClick: () => void
 }) {
+  const { main, detail } = nameParts(name)
+  const under = time && short ? main : detail
   return (
     <button
       type="button"
-      className="booking"
+      className={`booking${short ? " ride" : ""}`}
       title={name}
       aria-label={[time, name, left > 0.004 ? `${euro(left)} por pagar` : null].filter(Boolean).join(", ")}
       onClick={onClick}
     >
       <Icon name={icon} />
       <span className="booking-text">
-        <span className="booking-name">{time && short ? time : [time, name].filter(Boolean).join(" ")}</span>
+        <span className="booking-name">{time && short ? time : [time, main].filter(Boolean).join(" ")}</span>
+        {under ? <span className="booking-detail">{under}</span> : null}
         {left > 0.004 ? <span className="booking-owed">{euro(left)} por pagar</span> : null}
       </span>
     </button>
@@ -299,12 +302,13 @@ function PlaceCard({
     actions.move(place.id, target)
     window.setTimeout(() => document.querySelector<HTMLElement>(`[data-place="${CSS.escape(place.id)}"] .link`)?.focus())
   }
+  const { main, detail } = nameParts(place.name || "Local sem nome")
   let when: ReactNode = null
   if (outside) when = <span className="place-when">{formatDayPt(day)}</span>
   else if (time) when = <span className="place-when">{time}</span>
   return (
     <div
-      className={`place${firm ? "" : " idea"}${place.visited ? " visited" : ""}`}
+      className={`place${place.visited ? " visited" : ""}`}
       data-place={place.id}
       draggable
       onDragStart={(event) => {
@@ -315,7 +319,8 @@ function PlaceCard({
       <Cover size="place" sources={coverList(place.image)} spot={spotOf(place)} />
       <button type="button" className="link" onClick={() => actions.open("place", place.id)}>
         {when}
-        {place.name || "Local sem nome"}
+        {main}
+        {detail ? <span className="place-detail"> {detail}</span> : null}
         {firm ? null : <span className="sr-only"> (ideia)</span>}
       </button>
       <div className="place-tools">

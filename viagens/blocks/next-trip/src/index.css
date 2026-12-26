@@ -3,6 +3,10 @@
 
 /* Page frame ------------------------------------------------------------ */
 
+.app {
+  padding: 24px 40px 56px;
+}
+
 .mast {
   flex-wrap: wrap;
   min-height: 44px;
@@ -13,7 +17,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 4px;
-  margin-left: auto;
+  margin: 0 -12px 0 auto;
 }
 
 .strip button {
@@ -62,12 +66,12 @@ h2:focus {
 }
 
 .after-section {
-  margin-top: 48px;
+  margin-top: 64px;
 }
 
 .after-section h2,
 .loose h2 {
-  margin: 0 0 16px;
+  margin: 0 0 20px;
   font-family: Archivo, "Segoe UI", sans-serif;
   font-weight: 600;
   font-size: 21px;
@@ -300,7 +304,7 @@ h2:focus {
 }
 
 .cover.hero {
-  height: 400px;
+  height: 360px;
 }
 
 .cover.card-cover {
@@ -340,7 +344,7 @@ h2:focus {
 .trip-tabs {
   display: flex;
   gap: 8px;
-  margin: 0 -4px 16px;
+  margin: 16px -4px 24px;
   padding: 4px;
   overflow-x: auto;
 }
@@ -386,12 +390,12 @@ h2:focus {
 
 .trip {
   display: grid;
-  grid-template: "hero map" 400px "main main" auto / minmax(0, 1fr) 360px;
-  gap: 32px 16px;
+  grid-template: "hero map" 360px "title title" auto "main main" auto / minmax(0, 1fr) 340px;
+  gap: 24px;
 }
 
 .trip.no-map {
-  grid-template: "hero" 400px "main" auto / minmax(0, 1fr);
+  grid-template: "hero" auto "title" auto "main" auto / minmax(0, 1fr);
 }
 
 .trip-hero {
@@ -414,8 +418,9 @@ h2:focus {
   display: grid;
   grid-area: main;
   grid-template-columns: minmax(0, 1fr);
-  gap: 40px;
+  gap: 64px;
   min-width: 0;
+  margin-top: 32px;
 }
 
 .trip-main .banner {
@@ -423,42 +428,26 @@ h2:focus {
 }
 
 /* Nothing to show: the name stands on its own. */
-.trip.no-map:not(:has(> .trip-hero img)) {
-  grid-template-rows: auto auto;
-}
-
-.trip.no-map .cover:not(:has(img)) + .plate {
-  position: static;
-}
-
-.trip.no-map .cover:not(:has(img)):has(+ .plate) {
+.trip.no-map:not(:has(> .trip-hero img)) > .trip-hero {
   display: none;
 }
 
-.plate {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  max-width: calc(100% - 48px);
-  padding: 20px 28px 0 0;
-  border-radius: 0 12px 0 0;
-  background: var(--bg);
+.trip-title {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: title;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 32px;
 }
 
-.plate h1 {
-  font-size: 28px;
+.trip-title p {
+  margin: 8px 0 0;
+  color: var(--muted);
 }
 
-.plate p {
-  margin: 6px 0 0;
-  color: var(--soft);
-}
-
-.plate .button {
-  margin-top: 12px;
-}
-
-.plate .countdown {
+.trip-title .countdown {
+  margin: 0;
   font-family: Archivo, "Segoe UI", sans-serif;
   font-weight: 600;
   font-size: 21px;
@@ -468,11 +457,11 @@ h2:focus {
   color: var(--rail-cool);
 }
 
-.plate .countdown.ongoing {
+.trip-title .countdown.ongoing {
   color: var(--rail-pass);
 }
 
-.plate .countdown.past {
+.trip-title .countdown.past {
   color: var(--muted);
 }
 
@@ -540,10 +529,12 @@ h2:focus {
 }
 
 .board {
-  --half-day: 80px;
+  --half-day: 84px;
+  --gutter: 20px;
   position: relative;
-  margin: -4px;
-  padding: 4px;
+  /* The last gutter falls outside the page edge, so both sides line up. */
+  margin: -4px calc(var(--gutter) * -1) -4px -4px;
+  padding: 4px 0 4px 4px;
   overflow-x: auto;
 }
 
@@ -553,18 +544,24 @@ h2:focus {
 
 .board-grid {
   display: grid;
-  gap: 8px 0;
 }
 
 .day-head {
   margin: 0;
-  padding: 0 6px 4px;
+  padding: 0 var(--gutter) 14px 0;
+  border-bottom: 1px solid var(--line);
   font-family: Archivo, "Segoe UI", sans-serif;
   font-weight: 600;
   font-size: 21px;
   line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--bright);
+}
+
+/* The rule under the days stops where the page does. */
+.day-head:last-of-type {
+  margin-right: var(--gutter);
+  padding-right: 0;
 }
 
 .day-head span {
@@ -584,21 +581,21 @@ h2:focus {
 
 .lane {
   display: grid;
-  gap: 4px;
+  gap: 8px;
   align-content: start;
   min-width: 0;
-  padding: 0 4px;
+  padding: 16px var(--gutter) 0 0;
 }
 
 .booking,
 .slot {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   min-width: 0;
-  min-height: 48px;
-  padding: 6px 12px;
+  min-height: 52px;
+  padding: 8px 14px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: var(--raise);
@@ -612,6 +609,29 @@ h2:focus {
   background: var(--line);
 }
 
+/* Getting there is a note on its day; only the bed is a bar. */
+.ride {
+  align-items: start;
+  min-height: 44px;
+  padding: 2px 0;
+  background: transparent;
+}
+
+.ride:hover {
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ride .booking-detail {
+  white-space: normal;
+}
+
+.ride svg {
+  margin-top: 1px;
+  color: var(--muted);
+}
+
 .booking svg,
 .slot svg {
   flex: none;
@@ -621,7 +641,13 @@ h2:focus {
   min-width: 0;
 }
 
-.booking-name,
+/* On a scrolled board a long stay keeps its name in view. */
+.lane .booking:not(.ride) > .booking-text {
+  position: sticky;
+  left: 14px;
+}
+
+.booking-detail,
 .booking-owed {
   display: block;
   overflow: hidden;
@@ -629,17 +655,22 @@ h2:focus {
   white-space: nowrap;
 }
 
-.booking-name {
-  font-weight: 500;
-}
-
 /* A day is narrow, so names take a second line before they are cut. */
-.lane .booking-name {
+.booking-name {
+  overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  font-weight: 500;
   line-height: 1.35;
   white-space: normal;
+}
+
+.booking-detail,
+.place-detail {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .booking-owed {
@@ -667,15 +698,15 @@ h2:focus {
 
 .day-places {
   display: grid;
-  gap: 12px;
+  gap: 24px;
   align-content: start;
   min-width: 0;
-  padding: 8px 4px;
-  border-radius: 10px;
+  padding: 28px var(--gutter) 0 0;
 }
 
-.day-places.over {
+.day-places.over .add-place {
   background: var(--raise);
+  color: var(--bright);
 }
 
 .place {
@@ -692,13 +723,13 @@ h2:focus {
   width: 100%;
   min-height: 0;
   margin: 0;
-  padding: 6px 2px 0;
-  font-weight: 600;
+  padding: 10px 0 0;
   line-height: 1.35;
 }
 
-.place.idea .link {
-  font-weight: 400;
+.place-detail {
+  display: block;
+  margin-top: 2px;
 }
 
 .place.visited .link {
@@ -724,6 +755,13 @@ h2:focus {
 
 .place-tools > * {
   pointer-events: auto;
+}
+
+/* With a mouse the button waits for the pointer, so the photos stay clean. */
+@media (hover: hover) {
+  .place:not(:hover, :focus-within) .tool-button {
+    opacity: 0;
+  }
 }
 
 .tick,
@@ -767,28 +805,30 @@ h2:focus {
 .add-place {
   display: grid;
   place-items: center;
-  width: 100%;
-  min-height: 56px;
-  border: 1px dashed var(--wire);
-  border-radius: 8px;
+  width: 44px;
+  height: 44px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
 }
 
 .add-place:hover {
-  border-color: var(--bright);
+  background: var(--raise);
   color: var(--bright);
 }
 
 .loose {
-  margin-top: 32px;
+  margin-top: 56px;
 }
 
 .loose-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
-  gap: 16px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 28px 20px;
   align-items: start;
 }
 
@@ -797,8 +837,10 @@ h2:focus {
 .costs-panel {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px 48px;
+  gap: 40px 64px;
   align-items: end;
+  padding-top: 40px;
+  border-top: 1px solid var(--line);
 }
 
 .money {
@@ -831,8 +873,8 @@ h2:focus {
 .money-bar {
   display: flex;
   gap: 2px;
-  height: 12px;
-  margin: 12px 0;
+  height: 8px;
+  margin: 20px 0 16px;
 }
 
 .money-bar span {
@@ -857,7 +899,7 @@ h2:focus {
 .money-key {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
+  gap: 8px 28px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -872,12 +914,12 @@ h2:focus {
   display: inline-block;
   width: 10px;
   height: 10px;
-  margin-right: 4px;
+  margin-right: 8px;
   border-radius: 2px;
 }
 
 .people-title {
-  margin: 0 0 6px;
+  margin: 0 0 10px;
   font-size: 13px;
   color: var(--muted);
 }
@@ -888,7 +930,7 @@ h2:focus {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  margin-bottom: 16px;
+  margin: 16px 0 24px;
 }
 
 .title-row .form {
@@ -898,13 +940,13 @@ h2:focus {
 
 .past-map {
   height: 360px;
-  margin-bottom: 32px;
+  margin: 24px 0 40px;
 }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 32px 16px;
+  gap: 48px 24px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -923,7 +965,7 @@ h2:focus {
 }
 
 .card-text {
-  padding-top: 10px;
+  padding-top: 14px;
 }
 
 .card-open {
@@ -936,7 +978,7 @@ h2:focus {
 }
 
 .card-line {
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--muted);
 }
 
@@ -946,7 +988,7 @@ h2:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 10px;
+  margin-top: 14px;
 }
 
 .card .targets {
@@ -1020,13 +1062,18 @@ h2:focus {
 
 .bones {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 20px;
+}
+
+.trip-title.bone {
+  height: 56px;
+  border-radius: 8px;
 }
 
 @media (max-width: 860px) {
   .trip,
   .trip.no-map {
-    grid-template: "hero" auto "main" auto "map" 280px / minmax(0, 1fr);
+    grid-template: "hero" auto "title" auto "main" auto "map" 280px / minmax(0, 1fr);
   }
 
   .cover.hero {
@@ -1034,23 +1081,32 @@ h2:focus {
   }
 
   .trip.no-map {
-    grid-template: "hero" auto "main" auto / minmax(0, 1fr);
+    grid-template: "hero" auto "title" auto "main" auto / minmax(0, 1fr);
+  }
+
+  /* The map is last here, a section of its own. */
+  .trip > .trip-map {
+    margin-top: 32px;
   }
 }
 
 @media (max-width: 480px) {
+  .app {
+    padding: 16px 20px 40px;
+  }
+
   .mast .strip {
     width: 100%;
-    margin-left: -12px;
+    margin: 4px 0 0 -12px;
   }
 
   .cover.hero {
-    height: 340px;
+    height: 240px;
   }
 
   .board {
-    --half-day: 74px;
-    margin-right: -16px;
+    --half-day: 82px;
+    margin-right: -20px;
   }
 
   .past-map {
