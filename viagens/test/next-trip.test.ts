@@ -183,40 +183,75 @@ describe("tripGaps", () => {
 })
 
 describe("costSummary", () => {
-  it("gives total, left to pay and per person, with places in the total only", () => {
+  it("sums each type, with what is left to pay where the booking is", () => {
     const sum = costSummary({
       stays: [stay({ price: 300, paid: 100 })],
       transports: [transport({ cost: 90, paid: 90 })],
-      places: [{ cost: 30 }, { cost: null }],
+      places: [
+        { cost: 30, category: "Comida" },
+        { cost: 12, category: "Mercado" },
+        { cost: 18, category: "Atração" },
+        { cost: 6, category: null },
+        { cost: null, category: "Comida" },
+      ],
       people: 3,
     })
-    assert.deepEqual(sum, {
-      total: 420,
-      left: 200,
-      perPerson: 140,
-      parts: { transport: 90, stay: 300, places: 30 },
-      missing: [],
-    })
+    assert.equal(sum.total, 456)
+    assert.equal(sum.perPerson, 152)
+    assert.deepEqual(sum.groups, [
+      { id: "transport", total: 90, left: 0, missing: [] },
+      { id: "stay", total: 300, left: 200, missing: [] },
+      { id: "food", total: 42, left: 0, missing: [] },
+      { id: "other", total: 24, left: 0, missing: [] },
+    ])
   })
   it("names the bookings with no price, and takes zero as a price", () => {
-    const { missing } = costSummary({
+    const { groups } = costSummary({
       stays: [stay({ id: "s1", name: "Casa", price: null })],
       transports: [transport({ id: "t1", name: "Voo", cost: null }), transport({ id: "t2", cost: 0 })],
-      places: [{ cost: null }],
+      places: [{ cost: null, category: null }],
       people: 1,
     })
-    assert.deepEqual(missing, [
-      { kind: "transport", id: "t1", name: "Voo" },
-      { kind: "stay", id: "s1", name: "Casa" },
-    ])
+    assert.deepEqual(
+      groups.map((group) => group.missing),
+      [[{ kind: "transport", id: "t1", name: "Voo" }], [{ kind: "stay", id: "s1", name: "Casa" }], [], []],
+    )
   })
   it("has no per person until people is set", () => {
     assert.equal(costSummary({ stays: [], transports: [], places: [], people: 0 }).perPerson, null)
   })
   it("rounds left to cents", () => {
     assert.equal(
-      costSummary({ stays: [stay({ price: 0.3, paid: 0.1 })], transports: [], places: [], people: 1 }).left,
+      costSummary({ stays: [stay({ price: 0.3, paid: 0.1 })], transports: [], places: [], people: 1 }).groups[1].left,
       0.2,
     )
+  })
+})
+
+describe("costSummary with expenses", () => {
+  const args = {
+    stays: [stay({ price: 300, paid: 300 })],
+    transports: [transport({ cost: 90, paid: 90 })],
+    places: [{ cost: 30, category: "Comida" }, { cost: 50, category: "Atração" }],
+    people: 2,
+  }
+  const totals = (sum: ReturnType<typeof costSummary>) => sum.groups.map((group) => group.total)
+
+  it("does not count a payment for a booking twice", () => {
+    const sum = costSummary({ ...args, expenses: [{ amount: 300, category: "Viagens" }] })
+    assert.deepEqual(totals(sum), [90, 300, 30, 50])
+  })
+  it("keeps the estimate until more than that was spent", () => {
+    const expenses = [
+      { amount: 20, category: "Restauração" },
+      { amount: 25, category: "Mercearia" },
+      { amount: 12, category: "Outros" },
+      { amount: null, category: "Outros" },
+    ]
+    assert.deepEqual(totals(costSummary({ ...args, expenses })), [90, 300, 45, 50])
+  })
+  it("goes by what was spent once the trip is over, where anything was written down", () => {
+    const expenses = [{ amount: 12, category: null }]
+    assert.deepEqual(totals(costSummary({ ...args, expenses, over: true })), [90, 300, 30, 12])
   })
 })

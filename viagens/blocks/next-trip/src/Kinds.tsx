@@ -7,8 +7,9 @@ import type { Actions, TripPlace } from "./model.ts"
 
 export const TODAY = "hoje"
 export const DAYS = "dias"
+export const COSTS = "gastos"
 
-/** Today while the trip is on, the days, or the places of one type. */
+/** Today while the trip is on, the days, what it costs, or the places of one type. */
 export function KindSwitch({
   today,
   kinds,
@@ -23,7 +24,6 @@ export function KindSwitch({
 }) {
   // With no types filled in there is nothing to tell apart.
   const shown = kinds.some((kind) => kind.value) ? kinds : []
-  if (!shown.length && !today) return null
   return (
     <div className="kinds" role="group" aria-label="Ver a viagem por">
       {today ? (
@@ -33,6 +33,9 @@ export function KindSwitch({
       ) : null}
       <button type="button" aria-pressed={current === DAYS} onClick={() => onChoose(DAYS)}>
         Dias
+      </button>
+      <button type="button" aria-pressed={current === COSTS} onClick={() => onChoose(COSTS)}>
+        Gastos
       </button>
       {shown.map((kind) => (
         <button

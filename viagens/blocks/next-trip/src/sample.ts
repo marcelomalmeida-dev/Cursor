@@ -180,6 +180,19 @@ export function sampleData(scenario: ScenarioId): NextTripData {
     trips: ready(TRIPS),
     containingId: null,
     rows: ROWS[scenario].rows,
+    expenses:
+      scenario === "sinal"
+        ? { ...emptySource(), status: "no-signal" }
+        : ready(
+            ["durante", "passada"].includes(scenario)
+              ? [
+                  { amount: 74.5, category: "Restauração" },
+                  { amount: 21, category: "Mercearia" },
+                  { amount: 360, category: "Viagens" },
+                  { amount: 18, category: "Outros" },
+                ]
+              : [],
+          ),
     wishes: ready(WISHES),
     areas: new Map([["area-bordeus", "Bordéus"], ["area-baiona", "País Basco"]]),
     past: PAST,
@@ -209,4 +222,5 @@ const PAST: PastData = {
   ]),
   transports: ready([{ tripIds: ["sample-porto"], amount: 62.5 }]),
   places: ready(ALL_PLACES),
+  expenses: ready([{ tripIds: ["sample-porto"], amount: 84, category: "Restauração" }]),
 }

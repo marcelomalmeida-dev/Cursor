@@ -9,6 +9,7 @@ import { useContainingPage } from "@notionhq/custom-blocks/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { hasTime, todayYmd } from "../../../shared/dates.ts"
 import { idFromUrl, normId } from "../../../shared/ids.ts"
+import type { Expense } from "../../../shared/expenses.ts"
 import { movePlaceDate } from "../../../shared/itinerary.ts"
 import { pickTrip, splitTrips, type TransportRow, type Trip, type Wish } from "../../../shared/nextTrip.ts"
 import { yearOf } from "../../../shared/placesMap.ts"
@@ -60,6 +61,7 @@ import {
 import type {
   Actions,
   LinkedCost,
+  LinkedExpense,
   LinkedPlace,
   NextTripData,
   OpenKind,
@@ -78,7 +80,12 @@ const WRITE_DEADLINE_MS = 20_000
 
 const LOADING_ROWS: TripRows = { stays: emptySource(), transports: emptySource(), places: emptySource() }
 
-const LOADING_PAST: PastData = { stays: emptySource(), transports: emptySource(), places: emptySource() }
+const LOADING_PAST: PastData = {
+  stays: emptySource(),
+  transports: emptySource(),
+  places: emptySource(),
+  expenses: emptySource(),
+}
 
 type Item = DataSourceQueryItem
 type Notice = { text: string; bad: boolean } | null
@@ -186,6 +193,14 @@ function toCost(key: string): (item: Item) => LinkedCost {
   return (item) => ({ tripIds: relationOf(item.data, "destinos"), amount: numberOf(item.data, key) })
 }
 
+function toExpense(item: Item): LinkedExpense {
+  return {
+    tripIds: relationOf(item.data, "viagem"),
+    amount: numberOf(item.data, "valor"),
+    category: selectOf(item.data, "categoria"),
+  }
+}
+
 type Remember = (items: Item[]) => void
 
 /** Keeps one source live. Past the deadline it says "no signal", and recovers if rows come later. */
@@ -234,13 +249,15 @@ async function readOnce<T>(
   key: string,
   toRow: (item: Item) => T,
   remember: Remember,
+  filter?: NotionDataSourceFilter,
+  cacheKey = `once:${key}`,
 ): Promise<SourceState<T>> {
   try {
-    const loaded = await loadSource(NotionDataSource.fromKey(key))
+    const loaded = await loadSource(NotionDataSource.fromKey(key), filter)
     remember(loaded.items)
-    return settle(`once:${key}`, loaded.items.map(toRow), loaded.capped, loaded.hasMore, loaded.failed)
+    return settle(cacheKey, loaded.items.map(toRow), loaded.capped, loaded.hasMore, loaded.failed)
   } catch {
-    return settle<T>(`once:${key}`, [], false, false, true)
+    return settle<T>(cacheKey, [], false, false, true)
   }
 }
 
@@ -265,7 +282,7 @@ async function setArchived(page: NotionPage | undefined, archived: boolean): Pro
   if (!page) return { ok: false, message: "Não encontrei essa linha. Recarrega a página." }
   const result = await withDeadline(archived ? page.archive() : page.unarchive())
   if (!result) return { ok: false, message: UNSURE }
-  if (result.status === "error") return { ok: false, message: result.error.message || archived ? "Não foi possível arquivar." : "Não foi possível anular." }
+  if (result.status === "error") return { ok: false, message: result.error.message || (archived ? "Não foi possível arquivar." : "Não foi possível anular.") }
   return { ok: true }
 }
 
@@ -323,6 +340,7 @@ export function useNextTrip(): {
   const [live, setLive] = useState<{ tripId: string; rows: TripRows } | null>(null)
   const [wishes, setWishes] = useState<SourceState<Wish>>(emptySource)
   const [areas, setAreas] = useState<ReadonlyMap<string, string>>(new Map())
+  const [expenses, setExpenses] = useState<{ tripId: string; state: SourceState<Expense> } | null>(null)
   const [past, setPast] = useState<PastData>(LOADING_PAST)
   const [view, setView] = useState<View>("trip")
   const [chosenId, setChosenId] = useState<string | null>(null)
@@ -384,6 +402,21 @@ export function useNextTrip(): {
     )
   }, [extrasDue, remember])
 
+  // Read each time the costs of the trip open, not kept live: the trip already has four live queries.
+  const openTripId = useRef(tripId)
+  openTripId.current = tripId
+  const readExpenses = useCallback(() => {
+    const id = openTripId.current
+    if (!id) return
+    const filter: NotionDataSourceFilter = {
+      key: "viagem",
+      relation: { contains: rawId(pages.current.get(id)) ?? id },
+    }
+    void readOnce("gastos", toExpense, remember, filter, `once:gastos:${id}`).then((state) => {
+      if (openTripId.current === id) setExpenses({ tripId: id, state })
+    })
+  }, [remember])
+
   useEffect(() => {
     if (view !== "wishlist") return
     return follow("wishlist", "next:wishlist", toWish, remember, setWishes)
@@ -399,6 +432,7 @@ export function useNextTrip(): {
     void readOnce("estadias", toCost("precoTotal"), remember).then(put("stays"))
     void readOnce("transportes", toCost("custo"), remember).then(put("transports"))
     void readOnce("locais", toLinkedPlace, remember).then(put("places"))
+    void readOnce("gastos", toExpense, remember, { key: "viagem", relation: { isNotEmpty: true } }).then(put("expenses"))
     return () => {
       stop = true
     }
@@ -492,6 +526,7 @@ export function useNextTrip(): {
 
   const actions = useMemo<Actions>(
     () => ({
+      readExpenses,
       create: async (entry) => {
         const tripPage = tripId ? rawId(pages.current.get(tripId)) : null
         if (!trip || !tripId || !tripPage) return { ok: false, message: "A viagem ainda não carregou." }
@@ -640,6 +675,7 @@ export function useNextTrip(): {
       trips: settled ? { ...trips, rows: tripRows } : emptySource(),
       containingId: containingId ?? null,
       rows,
+      expenses: expenses && expenses.tripId === tripId ? expenses.state : emptySource<Expense>(),
       wishes: { ...wishes, rows: wishRows },
       areas,
       past: pastData,

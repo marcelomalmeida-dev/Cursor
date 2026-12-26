@@ -28,12 +28,26 @@ describe("travelLog", () => {
         { tripIds: ["elsewhere"], amount: 999 },
       ],
       places: [
-        { tripIds: ["b"], visited: true, cost: 10, image: null },
-        { tripIds: ["b"], visited: false, cost: null, image: "https://a.example/1.jpg" },
+        { tripIds: ["b"], visited: true, cost: 10, category: "Comida", image: null },
+        { tripIds: ["b"], visited: false, cost: null, category: null, image: "https://a.example/1.jpg" },
       ],
     })
     assert.equal(year?.spent, 160.3)
     assert.deepEqual(year?.trips.map((row) => [row.spent, row.places, row.visited]), [[160.3, 2, 1], [null, 0, 0]])
+  })
+
+  it("takes what was spent over the estimate of a place, and leaves out the bookings already in", () => {
+    const [year] = travelLog({
+      past,
+      costs: [{ tripIds: ["b"], amount: 100 }],
+      places: [{ tripIds: ["b"], visited: true, cost: 10, category: "Comida", image: null }],
+      expenses: [
+        { tripIds: ["b"], amount: 42, category: "Restauração" },
+        { tripIds: ["b"], amount: 100, category: "Viagens" },
+        { tripIds: ["a"], amount: 7, category: "Outros" },
+      ],
+    })
+    assert.deepEqual(year?.trips.map((row) => row.spent), [142, 7])
   })
 
   it("says nothing about cost when nothing was recorded, and nothing about days without an end", () => {
@@ -43,7 +57,7 @@ describe("travelLog", () => {
   })
 
   it("offers the photos of the places, for trips with no cover", () => {
-    const place = (image: string | null) => ({ tripIds: ["b"], visited: true, cost: null, image })
+    const place = (image: string | null) => ({ tripIds: ["b"], visited: true, cost: null, category: null, image })
     const [year] = travelLog({ past, costs: [], places: [place(null), place("https://a.example/1.jpg"), place("https://a.example/2.jpg")] })
     assert.deepEqual(year?.trips.map((row) => row.photos), [["https://a.example/1.jpg", "https://a.example/2.jpg"], []])
   })

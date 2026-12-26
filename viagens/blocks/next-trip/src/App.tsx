@@ -16,14 +16,15 @@ import { tripStatus } from "../../../shared/tripStatus.ts"
 import { nearbyFood, todayPlan } from "../../../shared/today.ts"
 import { placeKinds } from "../../../shared/placeKinds.ts"
 import { Board } from "./Board.tsx"
+import { Costs } from "./Costs.tsx"
 import { Cover } from "./Cover.tsx"
 import { PlanForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, NextTripData, TripRows, View } from "./model.ts"
-import { DAYS, KindSwitch, KindView, TODAY } from "./Kinds.tsx"
+import { COSTS, DAYS, KindSwitch, KindView, TODAY } from "./Kinds.tsx"
 import { Past } from "./Past.tsx"
 import { Skeleton } from "./Skeleton.tsx"
-import { Costs, TripMap } from "./Side.tsx"
+import { TripMap } from "./Side.tsx"
 import { rangeYear } from "./text.ts"
 import { Today } from "./Today.tsx"
 import { Wishlist } from "./Wishlist.tsx"
@@ -255,7 +256,7 @@ function TripView({
     [trip, stays.rows, transports.rows, places.rows, now],
   )
   // The trip opens on today when there is one. Days outside the trip fall back to the board.
-  const current = kind ? kind.value : plan && chosen !== DAYS ? TODAY : DAYS
+  const current = kind ? kind.value : chosen === COSTS ? COSTS : plan && chosen !== DAYS ? TODAY : DAYS
   const dayPlaces = useMemo(() => {
     const ids = new Set([plan?.next, ...(plan?.rest ?? [])].map((item) => item?.id))
     return places.rows.filter((place) => ids.has(place.id))
@@ -281,7 +282,10 @@ function TripView({
     [trip, stays.rows, transports.rows, today],
   )
   const costs = known
-    ? costSummary({ stays: stays.rows, transports: transports.rows, places: places.rows, people: trip.people })
+    ? costSummary({ stays: stays.rows, transports: transports.rows, places: places.rows, people: trip.people,
+        expenses: data.expenses.rows,
+        over: status.phase === "past",
+      })
     : null
   const warnings = [
     silent(stays) ? "As estadias não chegaram." : null,
@@ -343,6 +347,8 @@ function TripView({
                 routes={travelling}
                 actions={actions}
               />
+            ) : current === COSTS ? (
+              <Costs trip={trip} costs={costs} expenses={data.expenses.status} actions={actions} />
             ) : plan && current === TODAY ? (
               <Today
                 plan={plan}
@@ -365,7 +371,6 @@ function TripView({
                 actions={actions}
               />
             )}
-            {current === TODAY ? null : <Costs trip={trip} costs={costs} actions={actions} />}
           </div>
         </>
       )}

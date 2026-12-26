@@ -64,6 +64,7 @@ function Preview() {
   }
 
   const actions: Actions = {
+    readExpenses: () => {},
     create: async (entry) => {
       if (query.has("fail")) return { ok: false, message: "Erro de exemplo ao gravar." }
       setData((prev) => ({ ...prev, rows: addDraft(prev.rows, `new-${next.current++}`, entry, "Europe/Lisbon") }))

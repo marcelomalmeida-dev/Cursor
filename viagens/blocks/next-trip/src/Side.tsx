@@ -2,82 +2,10 @@ import { useMemo, useState } from "react"
 import { coverList, spotOf } from "../../../shared/cover.ts"
 import { formatDayPt, ymd } from "../../../shared/dates.ts"
 import { MapView } from "../../../shared/MapView.tsx"
-import type { CostSummary, Trip } from "../../../shared/nextTrip.ts"
+import type { Trip } from "../../../shared/nextTrip.ts"
 import type { MapPlace } from "../../../shared/placesMap.ts"
 import { Cover } from "./Cover.tsx"
-import { PeoplePicker } from "./forms.tsx"
 import type { Actions, TripPlace } from "./model.ts"
-import { euro } from "./text.ts"
-
-/** `costs` is null when a source did not arrive: a partial sum would read as the real one. */
-export function Costs({ trip, costs, actions }: { trip: Trip; costs: CostSummary | null; actions: Actions }) {
-  const [listing, setListing] = useState(false)
-  const total = costs?.total ?? 0
-  const missing = costs?.missing ?? []
-  return (
-    <section className="costs-panel" aria-labelledby="costs-title">
-      <h2 id="costs-title" className="sr-only">
-        Custos
-      </h2>
-      {costs && (total > 0 || missing.length > 0) ? (
-        <div className="money">
-          {total > 0 ? (
-            <p className="money-total">
-              {euro(total)}
-              {costs.perPerson !== null && trip.people !== 1 ? <span>{euro(costs.perPerson)} por pessoa</span> : null}
-            </p>
-          ) : null}
-          <ul className="money-parts">
-            {(
-              [
-                ["Transporte", costs.parts.transport],
-                ["Estadia", costs.parts.stay],
-                ["Locais", costs.parts.places],
-              ] as const
-            )
-              .filter(([, value]) => value > 0)
-              .map(([name, value]) => (
-                <li key={name}>
-                  {name} <span className="figure">{euro(value)}</span>
-                </li>
-              ))}
-          </ul>
-          {costs.left > 0 || missing.length ? (
-            <p className="money-open">
-              {costs.left > 0 ? <span>{euro(costs.left)} por pagar</span> : null}
-              {missing.length ? (
-                <button
-                  type="button"
-                  className="missing"
-                  aria-expanded={listing}
-                  aria-controls="missing-list"
-                  onClick={() => setListing(!listing)}
-                >
-                  {missing.length} sem preço
-                </button>
-              ) : null}
-            </p>
-          ) : null}
-          {listing && missing.length ? (
-            <ul id="missing-list" className="missing-list">
-              {missing.map((row) => (
-                <li key={row.id}>
-                  <button type="button" className="link" onClick={() => actions.open(row.kind, row.id)}>
-                    {row.name || (row.kind === "stay" ? "Estadia" : "Transporte")}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
-      <div>
-        <p className="people-title">Pessoas</p>
-        <PeoplePicker value={trip.people} setPeople={actions.setPeople} />
-      </div>
-    </section>
-  )
-}
 
 /** The place behind the chosen pin, on top of the map so nothing below moves. */
 export function Picked({ place, actions }: { place: MapPlace; actions: Actions }) {

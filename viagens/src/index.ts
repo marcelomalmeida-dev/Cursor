@@ -99,6 +99,16 @@ const IMAGE_GRANTS = [
   "https://cdn.myvegantown.org.uk",
 ].map((resource) => ({ action: "network.fetch" as const, resource: resource as `https://${string}` }))
 
+const gastos = {
+  name: "Gastos",
+  description: "Despesas ligadas à viagem, para somar às reservas.",
+  properties: {
+    valor: { name: "Valor", type: "number" as const },
+    categoria: { name: "Categoria", type: "select" as const },
+    viagem: { name: "Viagem", type: "relation" as const },
+  },
+}
+
 const wishlist = {
   name: "Wishlist de Destinos",
   description: "Ideias de viagem, com datas e preços vistos.",
@@ -132,6 +142,7 @@ worker.customBlock("nextTrip", {
     locais,
     areas,
     wishlist,
+    gastos,
   },
   pages: {},
   grants: [
@@ -145,6 +156,7 @@ worker.customBlock("nextTrip", {
         "data_source:locais",
         "data_source:areas",
         "data_source:wishlist",
+        "data_source:gastos",
       ],
     },
     {

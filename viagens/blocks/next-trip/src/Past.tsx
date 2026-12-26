@@ -29,6 +29,7 @@ export function Past({
         past: trips,
         costs: [...data.stays.rows, ...data.transports.rows],
         places: data.places.rows,
+        expenses: data.expenses.rows,
       }),
     [trips, data],
   )

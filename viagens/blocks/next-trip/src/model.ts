@@ -1,3 +1,4 @@
+import type { Expense } from "../../../shared/expenses.ts"
 import type { PlaceCard } from "../../../shared/itinerary.ts"
 import type { TransportRow, Trip, Wish } from "../../../shared/nextTrip.ts"
 import type { MapPlace } from "../../../shared/placesMap.ts"
@@ -24,6 +25,8 @@ export type NextTripData = {
   /** The page that holds the block, when it is a trip. */
   containingId: string | null
   rows: TripRows
+  /** Rows of Gastos linked to the open trip. */
+  expenses: SourceState<Expense>
   wishes: SourceState<Wish>
   /** Names of the areas, by id. Empty until they arrive; nothing depends on them. */
   areas: ReadonlyMap<string, string>
@@ -31,6 +34,7 @@ export type NextTripData = {
 }
 
 export type LinkedCost = { tripIds: string[]; amount: number | null }
+export type LinkedExpense = Expense & { tripIds: string[] }
 export type LinkedPlace = MapPlace & { tripIds: string[]; cost: number | null }
 
 /** Every booking and place, read when the past trips are opened. */
@@ -38,6 +42,7 @@ export type PastData = {
   stays: SourceState<LinkedCost>
   transports: SourceState<LinkedCost>
   places: SourceState<LinkedPlace>
+  expenses: SourceState<LinkedExpense>
 }
 
 export type View = "trip" | "wishlist" | "past"
@@ -58,6 +63,8 @@ export type Actions = {
   remove: (placeId: string) => Promise<WriteResult>
   unremove: (placeId: string) => Promise<WriteResult>
   visit: (placeId: string, visited: boolean) => void
+  /** Reads the expenses of the trip again: they are not live. */
+  readExpenses: () => void
   setPeople: (people: number) => Promise<WriteResult>
   open: (kind: OpenKind, id: string) => void
   /** Opens a route in Google Maps, after Notion asks. */
