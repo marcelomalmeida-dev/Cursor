@@ -423,7 +423,7 @@ h2:focus {
 }
 
 /* Nothing to show: the name stands on its own. */
-.trip.no-map:has(> .trip-hero > .cover:not(:has(img))) {
+.trip.no-map:not(:has(> .trip-hero img)) {
   grid-template-rows: auto auto;
 }
 
