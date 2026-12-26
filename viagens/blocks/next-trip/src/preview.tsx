@@ -71,6 +71,7 @@ function Preview() {
         const date = movePlaceDate(row.dateStart, row.dateEnd, day)
         return { dateStart: date?.start ?? null, dateEnd: date?.end ?? null }
       }),
+    restore: (id, dateStart, dateEnd) => patchPlace(id, () => ({ dateStart, dateEnd })),
     visit: (id, visited) => patchPlace(id, () => ({ visited })),
     setPeople: async (people) => {
       const id = chosenId ?? "sample-lucerna"

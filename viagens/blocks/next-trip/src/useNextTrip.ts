@@ -469,6 +469,16 @@ export function useNextTrip(): {
     window.setTimeout(() => setWishWrites((prev) => (prev.get(id)?.row ? prev : release(prev, id))), PATCH_LIFE_MS)
   }, [])
 
+  const dateTo = useCallback(
+    (id: string, date: { start: string; end: string | null } | null) =>
+      void patchPlace(
+        id,
+        { dateStart: date?.start ?? null, dateEnd: date?.end ?? null },
+        { data: { type: "date", date: date && hasTime(date.start) ? { ...date, timeZone: zone } : date } },
+      ),
+    [patchPlace, zone],
+  )
+
   const actions = useMemo<Actions>(
     () => ({
       create: async (entry) => {
@@ -561,14 +571,9 @@ export function useNextTrip(): {
       },
       move: (id, day) => {
         const place = rows.places.rows.find((row) => row.id === id)
-        if (!place) return
-        const date = movePlaceDate(place.dateStart, place.dateEnd, day)
-        void patchPlace(
-          id,
-          { dateStart: date?.start ?? null, dateEnd: date?.end ?? null },
-          { data: { type: "date", date: date && hasTime(date.start) ? { ...date, timeZone: zone } : date } },
-        )
+        if (place) dateTo(id, movePlaceDate(place.dateStart, place.dateEnd, day))
       },
+      restore: (id, start, end) => dateTo(id, start ? { start, end } : null),
       visit: (id, visited) =>
         void patchPlace(id, { visited }, { visitado: { type: "checkbox", checkbox: visited } }),
       setPeople: async (count) => {
@@ -592,7 +597,7 @@ export function useNextTrip(): {
           })
       },
     }),
-    [trip, tripId, zone, rows, tripRows, wishRows, patchPlace, holdTrip, holdWish],
+    [trip, tripId, zone, rows, tripRows, wishRows, patchPlace, dateTo, holdTrip, holdWish],
   )
 
   const pastData = useMemo<PastData>(() => {

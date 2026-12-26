@@ -69,7 +69,7 @@ h2:focus {
 }
 
 .after-section h2,
-.loose h2 {
+.tray h2 {
   margin: 0 0 20px;
   font-family: Archivo, "Segoe UI", sans-serif;
   font-weight: 600;
@@ -725,6 +725,8 @@ h2:focus {
 }
 
 .day-places {
+  position: relative;
+  isolation: isolate;
   display: grid;
   gap: 24px;
   align-content: start;
@@ -732,9 +734,14 @@ h2:focus {
   padding: 28px var(--gutter) 0 0;
 }
 
-.day-places.over .add-place {
-  background: var(--raise);
-  color: var(--bright);
+/* The day under what is being dragged. */
+.day-places.over::before {
+  content: "";
+  position: absolute;
+  inset: 16px 8px 0 -4px;
+  z-index: -1;
+  border-radius: 12px;
+  background: var(--hover);
 }
 
 .place {
@@ -742,7 +749,8 @@ h2:focus {
   min-width: 0;
 }
 
-.place[draggable="true"] {
+.app :is(.place, .chip)[draggable="true"],
+.app :is(.place, .chip)[draggable="true"] .link {
   cursor: grab;
 }
 
@@ -849,6 +857,87 @@ h2:focus {
   color: var(--bright);
 }
 
+/* Up to four buttons fit on one card of the board. */
+.board .place-tools {
+  padding-right: 4px;
+}
+
+.board :is(.tick, .tool-button) {
+  width: 36px;
+}
+
+/* Places with no day yet --------------------------------------------------- */
+
+.tray {
+  margin: 0 -8px 28px;
+  padding: 8px;
+  border-radius: 12px;
+}
+
+.tray.over {
+  background: var(--hover);
+}
+
+.tray-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  margin-bottom: 12px;
+}
+
+.tray .tray-head h2,
+.tray-undo {
+  margin: 0;
+}
+
+.tray-row {
+  display: flex;
+  gap: 12px;
+  padding: 2px;
+  margin: -2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.chip {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: 300px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--raise);
+}
+
+.chip .cover {
+  background: var(--hover);
+}
+
+.chip .link {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 12px;
+  line-height: 1.35;
+}
+
+.chip.visited .link {
+  color: var(--muted);
+}
+
+.chip .route {
+  position: relative;
+  z-index: 1;
+  flex: none;
+}
+
+.chip .route:hover {
+  background: var(--hover);
+}
+
 /* Days, or one type of place. */
 .kinds {
   display: flex;
@@ -877,10 +966,6 @@ h2:focus {
 .kinds button[aria-pressed="true"] {
   background: var(--raise);
   color: var(--bright);
-}
-
-.loose {
-  margin-top: 56px;
 }
 
 .loose-grid {

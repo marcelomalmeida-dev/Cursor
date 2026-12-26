@@ -11,7 +11,9 @@ import { Cover } from "./Cover.tsx"
 import { PlaceForm, StayForm, TransportForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
+import { DayTargets, dragPlace, focusPlace } from "./places.tsx"
 import { nameParts } from "./text.ts"
+import { Tray } from "./Tray.tsx"
 
 type Adding =
   | { kind: "place"; day: string }
@@ -53,6 +55,21 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
     const column = board?.querySelector<HTMLElement>(".is-today")
     if (board && column) board.scrollLeft = column.offsetLeft - parseFloat(getComputedStyle(board).paddingLeft)
   }, [trip.id, todayIndex])
+
+  // Taking a place off its day also clears its time, so what it had is kept until the next change.
+  const [removed, setRemoved] = useState<TripPlace | null>(null)
+  const move = (id: string, day: string | null) => {
+    const place = byId.get(id)
+    if (!place || ymd(place.dateStart) === day) return
+    setRemoved(day === null ? place : null)
+    actions.move(id, day)
+  }
+  const undo = () => {
+    if (!removed) return
+    actions.restore(removed.id, removed.dateStart, removed.dateEnd)
+    setRemoved(null)
+    focusPlace(removed.id)
+  }
 
   const add = (next: Adding) => {
     opener.current = document.activeElement as HTMLElement | null
@@ -106,6 +123,17 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
         onAddStay={(from, to) => add({ kind: "stay", from, to })}
       />
 
+      <Tray
+        places={loose}
+        days={days}
+        routes={routes}
+        // A write that failed puts the place back on its day by itself.
+        removed={removed && byId.get(removed.id)?.dateStart == null ? removed : null}
+        onMove={move}
+        onUndo={undo}
+        actions={actions}
+      />
+
       {days.length ? (
         <div className="board" ref={scroller} tabIndex={0} role="group" aria-label="Dias da viagem">
           <div className="board-grid" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(var(--day), 1fr))` }}>
@@ -135,13 +163,21 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
                   event.preventDefault()
                   setOver(null)
                   const id = event.dataTransfer.getData("text/plain")
-                  if (id) actions.move(id, day)
+                  if (id) move(id, day)
                 }}
               >
                 {[...items.flatMap((item) => (item.kind === "place" ? item.id : [])), ...ideas.map((place) => place.id)]
                   .flatMap((id) => byId.get(id) ?? [])
                   .map((place) => (
-                    <PlaceCard key={place.id} place={place} days={days} today={today} routes={routes} actions={actions} />
+                    <PlaceCard
+                      key={place.id}
+                      place={place}
+                      days={days}
+                      today={today}
+                      routes={routes}
+                      onMove={move}
+                      actions={actions}
+                    />
                   ))}
                 <button
                   type="button"
@@ -158,16 +194,6 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
         </div>
       ) : null}
 
-      {loose.length ? (
-        <section className="loose" aria-labelledby="loose-title">
-          <h2 id="loose-title">Por agendar</h2>
-          <div className="loose-grid">
-            {loose.map((place) => (
-              <PlaceCard key={place.id} place={place} days={days} today={today} routes={routes} actions={actions} />
-            ))}
-          </div>
-        </section>
-      ) : null}
     </section>
   )
 }
@@ -178,6 +204,7 @@ export function PlaceCard({
   showDay = false,
   today,
   routes,
+  onMove,
   actions,
 }: {
   place: TripPlace
@@ -186,6 +213,8 @@ export function PlaceCard({
   showDay?: boolean
   today: string
   routes: boolean
+  /** Set on the board, where a place can be dragged and taken off its day. */
+  onMove?: (id: string, day: string | null) => void
   actions: Actions
 }) {
   const [moving, setMoving] = useState(false)
@@ -196,8 +225,8 @@ export function PlaceCard({
   const firm = place.visited || time !== null || place.status === "Confirmado"
   const moveTo = (target: string | null) => {
     setMoving(false)
-    actions.move(place.id, target)
-    window.setTimeout(() => document.querySelector<HTMLElement>(`[data-place="${CSS.escape(place.id)}"] .link`)?.focus())
+    ;(onMove ?? actions.move)(place.id, target)
+    focusPlace(place.id)
   }
   const route = routes ? directionsUrl(place) : null
   const { main, detail } = nameParts(place.name || "Local sem nome")
@@ -210,11 +239,7 @@ export function PlaceCard({
     <div
       className={`place${place.visited ? " visited" : ""}`}
       data-place={place.id}
-      draggable={!showDay}
-      onDragStart={(event) => {
-        event.dataTransfer.setData("text/plain", place.id)
-        event.dataTransfer.effectAllowed = "move"
-      }}
+      {...(onMove ? dragPlace(place.id) : {})}
     >
       <Cover size="place" sources={coverList(place.image)} spot={spotOf(place)} />
       <button type="button" className="link" onClick={() => actions.open("place", place.id)}>
@@ -255,23 +280,19 @@ export function PlaceCard({
         >
           <Icon name="move" />
         </button>
+        {onMove && day && !place.visited ? (
+          <button
+            type="button"
+            className="tool-button"
+            aria-label={`Tirar do dia: ${place.name}`}
+            title="Tirar do dia"
+            onClick={() => moveTo(null)}
+          >
+            <Icon name="unschedule" />
+          </button>
+        ) : null}
       </div>
-      {moving ? (
-        <div className="targets" role="group" aria-label={`Novo dia para ${place.name}`}>
-          {days
-            .filter((entry) => entry !== day)
-            .map((entry) => (
-              <button key={entry} type="button" className="button" onClick={() => moveTo(entry)}>
-                {formatDayPt(entry)}
-              </button>
-            ))}
-          {day ? (
-            <button type="button" className="button" onClick={() => moveTo(null)}>
-              Por agendar
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {moving ? <DayTargets place={place} days={days} onPick={moveTo} /> : null}
     </div>
   )
 }

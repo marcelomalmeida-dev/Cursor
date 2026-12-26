@@ -52,6 +52,8 @@ export type OpenKind = "trip" | "stay" | "transport" | "place" | "wish"
 export type Actions = {
   create: (entry: RowDraft) => Promise<WriteResult>
   move: (placeId: string, day: string | null) => void
+  /** Puts back the date a place had, time included. */
+  restore: (placeId: string, start: string | null, end: string | null) => void
   visit: (placeId: string, visited: boolean) => void
   setPeople: (people: number) => Promise<WriteResult>
   open: (kind: OpenKind, id: string) => void
