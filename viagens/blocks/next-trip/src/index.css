@@ -742,6 +742,13 @@ h2:focus {
   color: var(--rail-cool);
 }
 
+.place-when.own-line {
+  display: block;
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .place-tools {
   position: absolute;
   top: 0;
@@ -821,6 +828,42 @@ h2:focus {
   color: var(--bright);
 }
 
+/* Days, or one type of place. */
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: -36px;
+}
+
+.kinds button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--wire);
+  border-radius: 22px;
+  background: transparent;
+  color: var(--soft);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kinds button:hover {
+  background: var(--raise);
+}
+
+.kinds button[aria-pressed="true"] {
+  border-color: var(--bright);
+  background: var(--bright);
+  color: var(--bg);
+}
+
+.kind-count {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
 .loose {
   margin-top: 56px;
 }
@@ -830,6 +873,14 @@ h2:focus {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 28px 20px;
   align-items: start;
+}
+
+/* The view is only these places, so they get more room than the leftovers under the days. */
+@media (min-width: 761px) {
+  .kind-grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 36px 20px;
+  }
 }
 
 /* Costs ----------------------------------------------------------------- */
@@ -1111,6 +1162,15 @@ h2:focus {
 
   .past-map {
     height: 260px;
+  }
+
+  /* One line to swipe, so the days stay on the first screen. */
+  .kinds {
+    flex-wrap: nowrap;
+    margin-inline: -20px;
+    padding: 2px 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .card:has(.form) {

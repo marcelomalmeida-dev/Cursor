@@ -8,6 +8,7 @@ import {
   type TripDraft,
   type WishDraft,
 } from "../../../shared/tripDrafts.ts"
+import { PLACE_KINDS } from "../../../shared/placeKinds.ts"
 import type { Actions, WriteResult } from "./model.ts"
 
 const TRANSPORT_KINDS = [
@@ -247,14 +248,18 @@ export function StayForm({
 
 export function PlaceForm({
   day,
+  category = "",
   create,
   onClose,
 }: {
   day: string
+  /** The type already chosen, when adding from the view of one type. */
+  category?: string
   create: Actions["create"]
   onClose: () => void
 }) {
-  const [draft, setDraft] = useState<PlaceDraft>({ name: "", day, time: "", confirmed: false })
+  const kindId = useId()
+  const [draft, setDraft] = useState<PlaceDraft>({ name: "", day, time: "", confirmed: false, category })
   const set = (patch: Partial<PlaceDraft>) => setDraft((prev) => ({ ...prev, ...patch }))
   return (
     <FormShell
@@ -263,7 +268,21 @@ export function PlaceForm({
       save={() => create({ kind: "place", draft })}
       onClose={onClose}
     >
-      <Field label="Nome" wide value={draft.name} onChange={(name) => set({ name })} />
+      <Field label="Nome" value={draft.name} onChange={(name) => set({ name })} />
+      <div className="field">
+        <label htmlFor={kindId}>Tipo</label>
+        <select id={kindId} value={draft.category} onChange={(event) => set({ category: event.target.value })}>
+          <option value="">Sem tipo</option>
+          {PLACE_KINDS.map((kind) => (
+            <option key={kind.value} value={kind.value}>
+              {kind.label}
+            </option>
+          ))}
+          {category && !PLACE_KINDS.some((kind) => kind.value === category) ? (
+            <option value={category}>{category}</option>
+          ) : null}
+        </select>
+      </div>
       <Field label="Dia" type="date" value={draft.day} onChange={(value) => set({ day: value })} />
       <Field label="Hora" type="time" value={draft.time} onChange={(time) => set({ time })} />
       <label className="check wide">

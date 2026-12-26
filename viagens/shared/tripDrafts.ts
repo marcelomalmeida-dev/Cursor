@@ -24,6 +24,8 @@ export type PlaceDraft = {
   day: string
   time: string
   confirmed: boolean
+  /** A type from Locais a Visitar, or empty. */
+  category: string
 }
 
 export type TripDraft = {
@@ -143,6 +145,7 @@ export function placeProps(draft: PlaceDraft, tripId: string, timeZone: string):
       name: title(draft.name.trim()),
       estado: { type: "select", select: { name: draft.confirmed ? "Confirmado" : "Ideia" } },
       destinos: { type: "relation", relation: [{ id: tripId }] },
+      ...(draft.category ? { categoria: { type: "select", select: { name: draft.category } } } : {}),
     },
     { date: ["data", dateValue(draft.day, draft.time, "", "", timeZone)] },
   )

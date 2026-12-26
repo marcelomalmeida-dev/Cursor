@@ -280,14 +280,17 @@ function Bed({ stay, actions }: { stay: StayRow; actions: Actions }) {
   )
 }
 
-function PlaceCard({
+export function PlaceCard({
   place,
   days,
+  showDay = false,
   today,
   actions,
 }: {
   place: TripPlace
   days: string[]
+  /** Outside the board nothing else says which day the place is on. */
+  showDay?: boolean
   today: string
   actions: Actions
 }) {
@@ -304,13 +307,15 @@ function PlaceCard({
   }
   const { main, detail } = nameParts(place.name || "Local sem nome")
   let when: ReactNode = null
-  if (outside) when = <span className="place-when">{formatDayPt(day)}</span>
+  if (day && (outside || showDay)) {
+    when = <span className={`place-when${showDay ? " own-line" : ""}`}>{[formatDayPt(day), showDay ? time : null].filter(Boolean).join(" · ")}</span>
+  }
   else if (time) when = <span className="place-when">{time}</span>
   return (
     <div
       className={`place${place.visited ? " visited" : ""}`}
       data-place={place.id}
-      draggable
+      draggable={!showDay}
       onDragStart={(event) => {
         event.dataTransfer.setData("text/plain", place.id)
         event.dataTransfer.effectAllowed = "move"

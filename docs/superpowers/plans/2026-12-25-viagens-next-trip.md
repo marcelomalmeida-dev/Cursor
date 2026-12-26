@@ -120,3 +120,9 @@ Asked after the first version went live. The closed "Ideias" and "Passadas" list
 - A missing outbound, return or night is a dashed slot in its place on the board. A half-day offset puts a stay between two days.
 - Bookings that fall outside the trip or have no date go under "Por agendar" so they are never hidden.
 - Photo and map share the top. Costs are a total and one bar, hidden at zero.
+
+## Addendum: views by type of place (26 Dec, 00:56)
+
+- Above the board: "Dias" (the default) and one view per `Categoria` the trip has, with its count. Comida is shown as Restauração. Types with no places are not offered.
+- A view shows only those places, dated ones first, and the map shows the same ones. Untyped places go under "Outros".
+- The place form gained "Tipo". Adding from a view fills it in. `categoria` was already bound, so nothing needs rebinding.

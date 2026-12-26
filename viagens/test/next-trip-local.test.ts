@@ -27,7 +27,7 @@ function ready<T>(rows: T[]) {
 }
 
 const empty = (): TripRows => ({ stays: ready([]), transports: ready([]), places: ready([]) })
-const draft = { kind: "place", draft: { name: "Museu", day: "2027-02-15", time: "10:00", confirmed: true } } as const
+const draft = { kind: "place", draft: { name: "Museu", day: "2027-02-15", time: "10:00", confirmed: true, category: "Comida" } } as const
 
 describe("rows created here", () => {
   it("shows a saved form before Notion sends it back", () => {

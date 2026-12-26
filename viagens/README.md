@@ -8,7 +8,7 @@ Leitura de regras: [Soul](https://app.notion.com/p/40669d3ce30a817aae02d34f093cd
 
 **Próxima viagem** (`proxima-viagem`, chave `nextTrip`). O bloco principal, com todas as viagens em três vistas.
 
-- **Próximas**: abre na próxima viagem com datas e, dentro da página de uma viagem, abre nessa. Foto e mapa em cima; por baixo, um quadro com uma coluna por dia: transportes, estadias a atravessar as noites e locais em cartões. O que falta (ida, volta, noites) aparece a tracejado e abre o formulário. Durante a viagem o quadro começa em hoje.
+- **Próximas**: abre na próxima viagem com datas e, dentro da página de uma viagem, abre nessa. Foto e mapa em cima; por baixo, um quadro com uma coluna por dia: transportes, estadias a atravessar as noites e locais em cartões. O que falta (ida, volta, noites) aparece a tracejado e abre o formulário. Durante a viagem o quadro começa em hoje. Há também uma vista por cada `Categoria` com locais (Restauração, Atrações, etc.); aí o mapa mostra só esses.
 - **Wishlist**: cartões com as linhas da Wishlist e os Destinos sem datas, com preço e preço por pessoa e noite. "Marcar viagem" põe as datas no Destino (cria-o se não existir) e liga-o em `Destino Planeado`.
 - **Passadas**: um cartão por viagem, com dias e custo registado, e o mapa de todos os locais. Cada viagem abre no bloco.
 
@@ -16,7 +16,7 @@ A foto de cada viagem é a capa da página no Notion. Sem capa, usa a primeira f
 
 Antes de mudar a interface, rever contra [How to unslop your UI](https://app.notion.com/p/44169d3ce30a8150a545eb1056825b71).
 
-Cria linhas em Destinos, Estadias, Transportes, Locais a Visitar e Wishlist. Grava `Data` e `Visitado` em Locais; `Destino`, `Data` e `Pessoas` em Destinos; `Estado` e `Destino Planeado` na Wishlist. Não apaga nada. Plano e decisões: `docs/superpowers/plans/2026-12-25-viagens-next-trip.md`.
+Cria linhas em Destinos, Estadias, Transportes, Locais a Visitar e Wishlist. Grava `Data`, `Visitado` e, ao criar, `Categoria` em Locais; `Destino`, `Data` e `Pessoas` em Destinos; `Estado` e `Destino Planeado` na Wishlist. Não apaga nada. Plano e decisões: `docs/superpowers/plans/2026-12-25-viagens-next-trip.md`.
 
 Um transporte só conta para a ida ou para a volta se tiver `Data`. Um bilhete de ida e volta é uma linha com início e fim.
 

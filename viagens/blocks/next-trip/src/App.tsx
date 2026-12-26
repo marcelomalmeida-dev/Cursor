@@ -13,11 +13,13 @@ import type { SourceState } from "../../../shared/signal.ts"
 import { Symbol } from "../../../shared/Symbol.tsx"
 import { wishBoard } from "../../../shared/wishlist.ts"
 import { tripStatus } from "../../../shared/tripStatus.ts"
+import { placeKinds } from "../../../shared/placeKinds.ts"
 import { Board } from "./Board.tsx"
 import { Cover } from "./Cover.tsx"
 import { PlanForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, NextTripData, TripRows, View } from "./model.ts"
+import { KindSwitch, KindView } from "./Kinds.tsx"
 import { Past } from "./Past.tsx"
 import { Skeleton } from "./Skeleton.tsx"
 import { Costs, TripMap } from "./Side.tsx"
@@ -233,6 +235,10 @@ function TripView({
   actions: Actions
 }) {
   const { stays, transports, places } = data.rows
+  const [chosen, setChosen] = useState<string | null>(null)
+  const kinds = useMemo(() => placeKinds(places.rows), [places.rows])
+  // The last place of a type can be moved elsewhere while its view is open; the days are always there.
+  const kind = kinds.find((entry) => entry.value === chosen) ?? null
   const sources = [stays, transports, places]
   const loading = sources.some((source) => source.status === "loading")
   const status = tripStatus(trip.start, trip.end, today)
@@ -282,19 +288,24 @@ function TripView({
         <Skeleton shape="days" label="A carregar a viagem…" />
       ) : (
         <>
-          <TripMap trip={trip} places={places.rows} actions={actions} />
+          <TripMap trip={trip} places={kind?.places.some(spotOf) ? kind.places : places.rows} actions={actions} />
           <div className="trip-main">
             {warnings.length ? <p className="banner">{warnings.join(" ")}</p> : null}
-            <Board
-              trip={trip}
-              gaps={gaps}
-              bookingsKnown={!silent(stays) && !silent(transports)}
-              stays={stays.rows}
-              transports={transports.rows}
-              places={places.rows}
-              today={today}
-              actions={actions}
-            />
+            <KindSwitch kinds={kinds} current={kind?.value ?? null} onChoose={setChosen} />
+            {kind ? (
+              <KindView key={kind.value} trip={trip} kind={kind} today={today} actions={actions} />
+            ) : (
+              <Board
+                trip={trip}
+                gaps={gaps}
+                bookingsKnown={!silent(stays) && !silent(transports)}
+                stays={stays.rows}
+                transports={transports.rows}
+                places={places.rows}
+                today={today}
+                actions={actions}
+              />
+            )}
             <Costs trip={trip} costs={costs} actions={actions} />
           </div>
         </>

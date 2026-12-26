@@ -112,11 +112,13 @@ describe("property writes", () => {
     })
   })
   it("writes a place as an idea or confirmed", () => {
-    const idea = placeProps({ name: "Museu", day: "", time: "", confirmed: false }, TRIP, TZ)
+    const idea = placeProps({ name: "Museu", day: "", time: "", confirmed: false, category: "" }, TRIP, TZ)
     assert.deepEqual(idea.estado, { type: "select", select: { name: "Ideia" } })
     assert.equal("data" in idea, false)
-    const set = placeProps({ name: "Museu", day: "2027-02-15", time: "10:00", confirmed: true }, TRIP, TZ)
+    assert.equal("categoria" in idea, false)
+    const set = placeProps({ name: "Museu", day: "2027-02-15", time: "10:00", confirmed: true, category: "Comida" }, TRIP, TZ)
     assert.deepEqual(set.estado, { type: "select", select: { name: "Confirmado" } })
+    assert.deepEqual(set.categoria, { type: "select", select: { name: "Comida" } })
     assert.deepEqual(set.data, {
       type: "date",
       date: { start: "2027-02-15T10:00:00", end: null, timeZone: TZ },
@@ -130,7 +132,7 @@ describe("draftError", () => {
   it("accepts complete drafts", () => {
     assert.equal(draftError({ kind: "stay", draft: stay }), null)
     assert.equal(draftError({ kind: "transport", draft: ride }), null)
-    assert.equal(draftError({ kind: "place", draft: { name: "Museu", day: "", time: "", confirmed: false } }), null)
+    assert.equal(draftError({ kind: "place", draft: { name: "Museu", day: "", time: "", confirmed: false, category: "" } }), null)
   })
   it("refuses a check-out that is not after check-in", () => {
     assert.match(draftError({ kind: "stay", draft: { ...stay, checkOut: "2027-02-14" } }) ?? "", /check-out/i)
@@ -160,6 +162,6 @@ describe("draftError", () => {
     assert.ok(draftError({ kind: "stay", draft: { ...stay, name: " " } }))
     assert.ok(draftError({ kind: "transport", draft: { ...ride, day: "" } }))
     assert.ok(draftError({ kind: "transport", draft: { ...ride, cost: "x" } }))
-    assert.ok(draftError({ kind: "place", draft: { name: "", day: "", time: "", confirmed: false } }))
+    assert.ok(draftError({ kind: "place", draft: { name: "", day: "", time: "", confirmed: false, category: "" } }))
   })
 })

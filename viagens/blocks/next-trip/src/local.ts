@@ -49,7 +49,7 @@ export function addDraft(rows: TripRows, id: string, entry: RowDraft, timeZone: 
     status: draft.confirmed ? "Confirmado" : "Ideia",
     visited: false,
     cost: null,
-    category: null,
+    category: draft.category || null,
     transport: null,
     areaIds: [],
     lat: null,
