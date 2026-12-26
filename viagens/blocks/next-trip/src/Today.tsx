@@ -1,101 +1,158 @@
-import { useRef } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { coverList, spotOf } from "../../../shared/cover.ts"
-import { addDays, formatDayPt } from "../../../shared/dates.ts"
-import type { DayItem } from "../../../shared/dayPlan.ts"
+import { eachDay, formatDayPt, ymd } from "../../../shared/dates.ts"
+import { dayPlans, type DayItem } from "../../../shared/dayPlan.ts"
 import { directionsUrl } from "../../../shared/directions.ts"
-import type { TodayPlan } from "../../../shared/today.ts"
+import type { Trip } from "../../../shared/nextTrip.ts"
+import { dayAgenda, nearbyFood, openingDay, type AgendaEntry } from "../../../shared/today.ts"
+import { tripStatus } from "../../../shared/tripStatus.ts"
 import { PlaceCard } from "./Board.tsx"
 import { TRANSPORT_ICON } from "./Bookings.tsx"
-import { Undo, type PlaceChanges } from "./changes.tsx"
+import { Undo, usePlaceChanges } from "./changes.tsx"
 import { Cover } from "./Cover.tsx"
 import { Icon } from "./Icon.tsx"
-import type { Actions, TripPlace } from "./model.ts"
+import type { Actions, TripPlace, TripRows } from "./model.ts"
+import { VisitTick } from "./places.tsx"
+import { TripMap } from "./Side.tsx"
+import { Skeleton } from "./Skeleton.tsx"
 import { nameParts } from "./text.ts"
 
-type Props = {
-  plan: TodayPlan
-  places: TripPlace[]
-  /** Places to eat near what the day has. */
-  food: TripPlace[]
-  days: string[]
-  today: string
-  changes: PlaceChanges
+/** Everything one day of the trip has, in order: journeys, check-ins and places. It opens on today. */
+export function Today({
+  trip,
+  rows,
+  now,
+  onTrip,
+  actions,
+}: {
+  trip: Trip
+  rows: TripRows
+  /** The reader's clock, as 2027-05-07T10:30. */
+  now: string
+  onTrip: () => void
   actions: Actions
-}
+}) {
+  const { stays, transports, places } = rows
+  const today = now.slice(0, 10)
+  const days = useMemo(() => {
+    const start = ymd(trip.start)
+    return start ? eachDay(start, ymd(trip.end) ?? start) : []
+  }, [trip.start, trip.end])
+  const [chosen, setChosen] = useState<string | null>(null)
+  const day = chosen && days.includes(chosen) ? chosen : openingDay(days, today)
+  const plan = useMemo(
+    () =>
+      dayPlans({ trip, places: places.rows, stays: stays.rows, transports: transports.rows }).days.find(
+        (entry) => entry.day === day,
+      ),
+    [trip, places.rows, stays.rows, transports.rows, day],
+  )
+  const changes = usePlaceChanges(places.rows, actions)
+  const entries = plan ? dayAgenda(plan, now) : []
+  const ids = new Set(entries.map(({ item }) => item.id))
+  const ofDay = places.rows.filter((place) => ids.has(place.id))
+  const food = nearbyFood(places.rows, ofDay)
+  // On the day of the check-in, the list already says where.
+  const bed = plan?.night && !ids.has(plan.night.id) ? plan.night : null
+  const status = tripStatus(trip.start, trip.end, today)
+  const sources = [stays, transports, places]
+  const loading = sources.some((source) => source.status === "loading")
 
-/** During the trip: what is next, the rest of the day and where to sleep. Nothing else. */
-export function Today({ plan, places, food, days, today, changes, actions }: Props) {
-  const title = useRef<HTMLHeadingElement>(null)
-  const { day, next, rest, bed } = plan
-  const placeOf = (item: DayItem) => (item.kind === "place" ? places.find((place) => place.id === item.id) : undefined)
-  // A place that was visited leaves this view, and takes the focus with it.
-  const leaving: Actions = {
-    ...actions,
-    visit: (id, visited) => {
-      actions.visit(id, visited)
-      title.current?.focus()
-    },
-  }
-  const heading = !next ? "Hoje" : day === today ? "A seguir" : day === addDays(today, 1) ? `Amanhã, ${formatDayPt(day).split(", ")[1]}` : formatDayPt(day)
+  // On a phone the days are one line to swipe, and the open one may be past its edge.
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const [row, open] = [strip.current, strip.current?.querySelector<HTMLElement>('[aria-pressed="true"]')]
+    if (row && open) row.scrollLeft = open.offsetLeft - row.offsetLeft - 20
+  }, [])
+
   return (
-    <div className="today">
-      <section aria-labelledby="today-title">
-        <h2 id="today-title" ref={title} tabIndex={-1}>
-          {heading}
-        </h2>
-        {next ? (
-          <Next
-            key={next.id}
-            item={next}
-            place={placeOf(next)}
-            canVisit={day === today}
-            actions={actions}
-            onVisited={() => title.current?.focus()}
-          />
-        ) : (
-          <p className="today-empty">Nada marcado.</p>
-        )}
-        {rest.length ? (
-          <ol className="rest">
-            {rest.map((item) => (
-              <Later key={`${item.kind}-${item.id}`} item={item} place={placeOf(item)} actions={actions} />
-            ))}
-          </ol>
-        ) : null}
-      </section>
-      <div className="today-side">
-        {bed ? (
-          <section aria-labelledby="bed-title">
-            <h2 id="bed-title">{days.includes(today) ? "Esta noite" : "Primeira noite"}</h2>
-            <button type="button" className="link today-name" onClick={() => actions.open("stay", bed.id)}>
-              {bed.name || "Estadia"}
+    <div className="today-view">
+      <div className="trip-title">
+        <div>
+          <h1>Hoje</h1>
+          <p>
+            {status.phase === "ongoing" ? null : "Nada marcado. Próxima viagem: "}
+            <button type="button" className="link" onClick={onTrip}>
+              {trip.title || "Viagem"}
             </button>
-            {bed.address ? <p className="today-address">{bed.address}</p> : null}
-            <Directions url={directionsUrl(bed)} name={bed.name} actions={actions} />
-          </section>
-        ) : null}
-        {food.length || changes.last?.deleted ? (
-          <section aria-labelledby="food-title">
-            <h2 id="food-title">Comer por perto</h2>
-            {changes.last?.deleted ? (
-              <p className="archived" role="status">
-                <Undo changes={changes} />
-              </p>
-            ) : null}
-            <div className="food">
-              {food.map((place) => (
-                <PlaceCard key={place.id} place={place} days={days} showDay routes onRemove={(id) => void changes.remove(id)} actions={leaving} />
-              ))}
-            </div>
-          </section>
-        ) : null}
+          </p>
+        </div>
+        <p className={`countdown ${status.phase}`}>{status.label}</p>
       </div>
+      {days.length > 1 ? (
+        <div ref={strip} className="kinds" role="group" aria-label="Dia">
+          {days.map((entry) => (
+            <button key={entry} type="button" aria-pressed={entry === day} onClick={() => setChosen(entry)}>
+              {entry === today ? "Hoje" : formatDayPt(entry)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {loading ? (
+        <Skeleton shape="agenda" label="A carregar o dia…" />
+      ) : (
+        <div className="today">
+          <section aria-label={day ? formatDayPt(day) : "Dia"}>
+            {sources.some((source) => source.status === "no-signal") ? (
+              <p className="banner">Nem tudo chegou. O dia pode estar incompleto.</p>
+            ) : null}
+            {entries.length ? (
+              <ol className="agenda">
+                {entries.map((entry) => (
+                  <Line
+                    key={`${entry.item.kind}-${entry.item.id}`}
+                    entry={entry}
+                    place={ofDay.find((place) => place.id === entry.item.id)}
+                    actions={actions}
+                  />
+                ))}
+              </ol>
+            ) : (
+              <p className="today-empty">Nada marcado para este dia.</p>
+            )}
+          </section>
+          <div className="today-side">
+            {ofDay.some(spotOf) ? <TripMap key={day} trip={trip} places={ofDay} actions={actions} /> : null}
+            {bed ? (
+              <section aria-labelledby="bed-title">
+                <h2 id="bed-title">{day === today ? "Esta noite" : "Noite"}</h2>
+                <button type="button" className="link today-name" onClick={() => actions.open("stay", bed.id)}>
+                  {bed.name || "Estadia"}
+                </button>
+                {bed.address ? <p className="today-address">{bed.address}</p> : null}
+                <Directions url={directionsUrl(bed)} name={bed.name} actions={actions} />
+              </section>
+            ) : null}
+            {food.length || changes.last?.deleted ? (
+              <section aria-labelledby="food-title">
+                <h2 id="food-title">Comer por perto</h2>
+                {changes.last?.deleted ? (
+                  <p className="archived" role="status">
+                    <Undo changes={changes} />
+                  </p>
+                ) : null}
+                <div className="food">
+                  {food.map((place) => (
+                    <PlaceCard
+                      key={place.id}
+                      place={place}
+                      days={days}
+                      showDay
+                      routes
+                      onRemove={(id) => void changes.remove(id)}
+                      actions={actions}
+                    />
+                  ))}
+                </div>
+              </section>
+            ) : null}
+          </div>
+        </div>
+      )}
+      {/* The map of the day carries its own credit. */}
+      {!ofDay.some(spotOf) && food.length ? <p className="credit">Mapas © OpenStreetMap</p> : null}
     </div>
   )
-}
-
-function open(item: DayItem, actions: Actions) {
-  actions.open(item.kind === "transport" || item.kind === "place" ? item.kind : "stay", item.id)
 }
 
 function nameOf(item: DayItem): { main: string; detail: string | null } {
@@ -104,104 +161,62 @@ function nameOf(item: DayItem): { main: string; detail: string | null } {
   return nameParts(item.name || (item.kind === "place" ? "Local sem nome" : "Transporte"))
 }
 
-function routeTo(item: DayItem, place: TripPlace | undefined): string | null {
-  if (item.kind === "transport") return null
-  return directionsUrl(item.kind === "place" ? (place ?? { address: null }) : item.row)
-}
-
-function Next({
-  item,
+function Line({
+  entry: { item, state },
   place,
-  canVisit,
   actions,
-  onVisited,
 }: {
-  item: DayItem
+  entry: AgendaEntry
   place: TripPlace | undefined
-  canVisit: boolean
   actions: Actions
-  onVisited: () => void
 }) {
   const { main, detail } = nameOf(item)
-  const address = place?.address
+  const url = item.kind === "transport" ? null : directionsUrl(item.kind === "place" ? (place ?? { address: null }) : item.row)
+  const address = item.kind === "place" ? place?.address : item.kind === "transport" ? null : item.row.address
   return (
-    <div className="next">
+    <li className={state}>
+      <span className="agenda-time">{item.time}</span>
       {place && (place.image || spotOf(place)) ? (
-        <Cover size="card" sources={coverList(place.image)} spot={spotOf(place)} />
-      ) : null}
-      <div>
-        {item.time ? (
-          <p className="next-time">
-            {item.kind === "transport" ? <Icon name={TRANSPORT_ICON[item.row.kind ?? ""] ?? "plane"} /> : null}
-            {item.time}
-          </p>
-        ) : null}
-        <button type="button" className="link today-name" onClick={() => open(item, actions)}>
-          {main}
-        </button>
-        {detail ? <p className="today-address">{detail}</p> : null}
-        {address ? <p className="today-address">{address}</p> : null}
-        <div className="inline-actions">
-          <Directions url={routeTo(item, place)} name={main} actions={actions} primary />
-          {place && canVisit ? (
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                actions.visit(place.id, true)
-                onVisited()
-              }}
-            >
-              Já visitei
-            </button>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function Later({ item, place, actions }: { item: DayItem; place: TripPlace | undefined; actions: Actions }) {
-  const { main, detail } = nameOf(item)
-  const url = routeTo(item, place)
-  return (
-    <li>
-      <span className="rest-time">{item.time}</span>
-      <button type="button" className="link" onClick={() => open(item, actions)}>
+        <Cover size="thumb" sources={coverList(place.image)} spot={spotOf(place)} />
+      ) : (
+        <span className="cover thumb">
+          <Icon name={item.kind === "transport" ? (TRANSPORT_ICON[item.row.kind ?? ""] ?? "plane") : item.kind === "place" ? "star" : "bed"} />
+        </span>
+      )}
+      <button
+        type="button"
+        className="link"
+        onClick={() => actions.open(item.kind === "transport" || item.kind === "place" ? item.kind : "stay", item.id)}
+      >
+        {state === "next" ? <span className="agenda-next">A seguir</span> : null}
         {main}
         {detail ? <span className="place-detail">{detail}</span> : null}
+        {address && address !== main ? <span className="place-detail">{address}</span> : null}
       </button>
-      {url ? (
-        <button
-          type="button"
-          className="route"
-          aria-label={`Direções para ${main}`}
-          title="Direções"
-          onClick={() => actions.directions(url)}
-        >
-          <Icon name="route" />
-        </button>
-      ) : null}
+      <span className="agenda-tools">
+        {place ? <VisitTick place={place} actions={actions} /> : null}
+        {url ? (
+          <button
+            type="button"
+            className="route"
+            aria-label={`Direções para ${main}`}
+            title="Direções"
+            onClick={() => actions.directions(url)}
+          >
+            <Icon name="route" />
+          </button>
+        ) : null}
+      </span>
     </li>
   )
 }
 
-function Directions({
-  url,
-  name,
-  actions,
-  primary = false,
-}: {
-  url: string | null
-  name: string
-  actions: Actions
-  primary?: boolean
-}) {
+function Directions({ url, name, actions }: { url: string | null; name: string; actions: Actions }) {
   if (!url) return null
   return (
     <button
       type="button"
-      className={`button with-icon${primary ? " primary" : ""}`}
+      className="button with-icon"
       aria-label={`Direções para ${name}`}
       onClick={() => actions.directions(url)}
     >

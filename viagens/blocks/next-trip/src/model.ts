@@ -45,7 +45,7 @@ export type PastData = {
   expenses: SourceState<LinkedExpense>
 }
 
-export type View = "trip" | "wishlist" | "past"
+export type View = "today" | "trip" | "wishlist" | "past"
 
 /** What a plan starts from: a wish, an undated trip, both, or neither. */
 export type PlanSource = { wishId: string | null; tripId: string | null }

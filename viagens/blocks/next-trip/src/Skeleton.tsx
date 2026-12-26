@@ -1,7 +1,7 @@
 const CELLS = [0, 1, 2, 3]
 
 /** The shape of what is coming, so nothing jumps when it arrives. */
-export function Skeleton({ shape, label }: { shape: "trip" | "days" | "cards"; label: string }) {
+export function Skeleton({ shape, label }: { shape: "trip" | "days" | "cards" | "agenda"; label: string }) {
   const days = (
     <>
       <span className="trip-map bone" />
@@ -41,6 +41,14 @@ export function Skeleton({ shape, label }: { shape: "trip" | "days" | "cards"; l
               <span className="bone bone-text" />
             </div>
           ))}
+        </div>
+      ) : shape === "agenda" ? (
+        <div className="today" aria-hidden="true">
+          <div className="agenda">
+            {CELLS.map((cell) => (
+              <span key={cell} className="bone bone-line" />
+            ))}
+          </div>
         </div>
       ) : shape === "trip" ? (
         <div aria-hidden="true">

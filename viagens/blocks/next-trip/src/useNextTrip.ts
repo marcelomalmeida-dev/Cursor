@@ -414,7 +414,7 @@ export function useNextTrip(): {
   }, [])
 
   // Only the open view stays live. The trip keeps its last rows while another view is open.
-  const inTrip = view === "trip"
+  const inTrip = view === "trip" || view === "today"
   useEffect(() => {
     if (!tripId || !inTrip) return
     setLive((prev) => (prev?.tripId === tripId ? prev : { tripId, rows: lastRows(tripId) }))

@@ -1,77 +1,44 @@
 import { addDays, compareYmd, timeLabel, ymd } from "./dates.ts"
-import { dayPlans, type DayItem, type DayPlan } from "./dayPlan.ts"
+import type { DayItem, DayPlan } from "./dayPlan.ts"
 import type { PlaceCard } from "./itinerary.ts"
-import type { TransportRow, Trip } from "./nextTrip.ts"
-import { coversNight, type StayRow } from "./stay.ts"
+import type { Trip } from "./nextTrip.ts"
 
-export type TodayPlan = {
-  /** The day on screen: today, or tomorrow once today is over. */
-  day: string
-  next: DayItem | null
-  rest: DayItem[]
-  /** Where the coming night is spent. */
-  bed: StayRow | null
-}
-
-/** From this hour on, something with no time no longer holds the day open. */
-const EVENING = "20:00"
+export type AgendaEntry = { item: DayItem; state: "over" | "next" | "later" }
 
 function minutes(clock: string): number {
   return Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))
 }
 
-/** Over when its end passes, or an hour after it starts. */
+/** Over when it was seen, when its end passes, or an hour after it starts. */
 function isOver(item: DayItem, day: string, clock: string): boolean {
+  if (item.kind === "place" && item.row.visited) return true
   if (!item.time) return false
   const end = item.kind === "place" && ymd(item.row.dateEnd) === day ? timeLabel(item.row.dateEnd) : null
   return minutes(clock) >= (end ? minutes(end) : minutes(item.time) + 60)
 }
 
-/** A train pass with no time is something to carry, not something to do next. */
-function isPass(item: DayItem): boolean {
-  return item.kind === "transport" && !item.time && item.row.kind !== "Voos"
-}
-
-/** What can still be done that day. Check-in and check-out only matter here when they have a time. */
-function itemsOf({ items, ideas }: DayPlan): DayItem[] {
-  return [
-    ...items.filter((item) => item.time || (item.kind === "transport" && !isPass(item)) || item.kind === "place"),
-    ...ideas.map((row): DayItem => ({ kind: "place", id: row.id, time: null, name: row.name, row })),
-    ...items.filter(isPass),
-  ].filter((item) => !(item.kind === "place" && item.row.visited))
-}
-
-function leftOf(plan: DayPlan, clock: string): DayItem[] {
-  const left = itemsOf(plan).filter((item) => !isOver(item, plan.day, clock))
-  return left.some((item) => item.time) || clock < EVENING ? left : []
-}
-
-/** What the trip opens on from the day before departure. Null when there is nothing left to say. */
-export function todayPlan(args: {
-  trip: Trip
-  places: PlaceCard[]
-  stays: StayRow[]
-  transports: TransportRow[]
-  /** The reader's clock, as 2027-05-07T10:30. */
-  now: string
-}): TodayPlan | null {
-  const { trip, stays, now } = args
-  const [today, clock] = [now.slice(0, 10), now.slice(11, 16)]
+/** From the day before departure to the last day. */
+export function onTheRoad(trip: Pick<Trip, "start" | "end">, today: string): boolean {
   const first = ymd(trip.start)
-  if (!first) return null
-  const last = ymd(trip.end) ?? first
-  if (compareYmd(today, addDays(first, -1)) < 0 || compareYmd(today, last) > 0) return null
+  if (!first) return false
+  return compareYmd(today, addDays(first, -1)) >= 0 && compareYmd(today, ymd(trip.end) ?? first) <= 0
+}
 
-  const { days } = dayPlans(args)
-  const current = days.find((plan) => plan.day === today)
-  const left = current ? leftOf(current, clock) : []
-  const tomorrow = days.find((plan) => plan.day === addDays(today, 1))
-  const later = !left.length && tomorrow ? itemsOf(tomorrow) : []
-  const day = later.length || !current ? addDays(today, 1) : today
-  const [next = null, ...rest] = left.length ? left : later
-  const night = today < first ? first : today
-  const bed = night < last ? (stays.find((row) => coversNight(row, night)) ?? null) : null
-  return next || bed ? { day, next, rest, bed } : null
+/** Today during the trip. Before it, the day it starts. */
+export function openingDay(days: string[], today: string): string | null {
+  return days.includes(today) ? today : (days[0] ?? null)
+}
+
+/** Everything the day has, in order, with what is over and what comes next. `now` is as 2027-05-07T10:30. */
+export function dayAgenda({ day, items, ideas }: DayPlan, now: string): AgendaEntry[] {
+  const [today, clock] = [now.slice(0, 10), now.slice(11, 16)]
+  const all: DayItem[] = [
+    ...items,
+    ...ideas.map((row): DayItem => ({ kind: "place", id: row.id, time: null, name: row.name, row })),
+  ]
+  const over = (item: DayItem) => day < today || (day === today && isOver(item, day, clock))
+  const next = day === today ? all.find((item) => item.time && !over(item)) : undefined
+  return all.map((item) => ({ item, state: over(item) ? "over" : item === next ? "next" : "later" }))
 }
 
 type Spotted = PlaceCard & { lat: number | null; lon: number | null }

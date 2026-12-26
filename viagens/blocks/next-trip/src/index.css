@@ -1252,48 +1252,25 @@ h2:focus {
   align-content: start;
 }
 
-.next {
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: 24px;
-}
-
-.next:not(:has(> .cover)) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.next-time {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 4px;
-  font-family: Archivo, "Segoe UI", sans-serif;
-  font-weight: 700;
-  font-size: 28px;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
-  font-variant-numeric: tabular-nums;
-  color: var(--bright);
-}
-
 .today .link::after {
   content: none;
 }
 
-.today :is(.place, .next, .rest) .link::after {
+.today :is(.place, .agenda) .link::after {
   content: "";
 }
 
 /* The whole line opens the row; its own buttons stay on top. */
-.next,
-.rest li {
+.agenda li {
   position: relative;
 }
 
-.next .inline-actions,
-.rest .route {
+.agenda-tools {
   position: relative;
   z-index: 1;
+  display: flex;
+  color: var(--bright);
+  --spot: var(--hover);
 }
 
 .today-name {
@@ -1321,29 +1298,86 @@ h2:focus {
   gap: 8px;
 }
 
-.rest {
-  margin: 32px 0 0;
+.agenda {
+  display: grid;
+  gap: 8px;
+  margin: 0;
   padding: 0;
-  border-top: 1px solid var(--line);
   list-style: none;
 }
 
-.rest li {
+.agenda li {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) 44px;
-  gap: 8px;
+  grid-template-columns: 52px 56px minmax(0, 1fr) auto;
+  gap: 16px;
   align-items: center;
-  min-height: 60px;
-  border-bottom: 1px solid var(--line);
+  min-height: 72px;
 }
 
-.rest .link {
+.agenda .link {
+  min-height: 0;
   margin: 0;
+  padding: 0;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
-.rest-time {
+.agenda .place-detail {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.agenda .over :is(.link, .agenda-time) {
+  color: var(--muted);
+}
+
+.agenda-time {
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--rail-cool);
+  color: var(--bright);
+}
+
+.agenda-next {
+  display: block;
+  font-size: 13px;
+  color: var(--rail-pass);
+}
+
+.today-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 16px;
+}
+
+.today-view .trip-title {
+  grid-area: auto;
+}
+
+.today-view .kinds {
+  margin-bottom: 0;
+}
+
+.today-view .trip-title .link {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--wire);
+  text-underline-offset: 4px;
+}
+
+.today-view .trip-title .link::after {
+  content: none;
+}
+
+.today-side .trip-map {
+  grid-area: auto;
+  height: 280px;
+}
+
+.bone-line {
+  height: 72px;
 }
 
 .route {
@@ -1363,12 +1397,12 @@ h2:focus {
   background: var(--raise);
 }
 
-/* Nothing has a time: the names start at the edge. */
-.rest:not(:has(.rest-time:not(:empty))) li {
-  grid-template-columns: minmax(0, 1fr) 44px;
+/* Nothing has a time: the photos start at the edge. */
+.agenda:not(:has(.agenda-time:not(:empty))) li {
+  grid-template-columns: 56px minmax(0, 1fr) auto;
 }
 
-.rest:not(:has(.rest-time:not(:empty))) .rest-time {
+.agenda:not(:has(.agenda-time:not(:empty))) .agenda-time {
   display: none;
 }
 
@@ -1391,7 +1425,7 @@ h2:focus {
 }
 
 .food .place .link {
-  padding: 8px 88px 8px 0;
+  padding: 8px 132px 8px 0;
 }
 
 .food .place > .place-tools {
@@ -1786,24 +1820,13 @@ h2:focus {
     height: 53px;
   }
 
-  /* On the road the day comes first, and the photo stays home. */
-  .trip.live > .trip-hero {
-    display: none;
+  .agenda li {
+    grid-template-columns: 44px 56px minmax(0, 1fr) auto;
+    gap: 10px;
   }
 
-  .live > .trip-main {
-    margin-top: 8px;
-  }
-
-  .next {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-
-  /* Low enough for the time and the way there to stay on the first screen. */
-  .next > .cover {
-    height: 160px;
-    aspect-ratio: auto;
+  .agenda-tools > * {
+    width: 36px;
   }
 
   .board {
@@ -1827,5 +1850,11 @@ h2:focus {
   .card:has(.form) {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .sections svg {
+    display: none;
   }
 }

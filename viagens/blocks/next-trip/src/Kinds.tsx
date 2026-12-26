@@ -7,19 +7,15 @@ import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
 import { useSteady } from "./steady.ts"
 
-export const TODAY = "hoje"
 export const DAYS = "dias"
 export const COSTS = "gastos"
 
-/** Today while the trip is on, the days, what it costs, or the places of one type. */
+/** The days, what it costs, or the places of one type. */
 export function KindSwitch({
-  today,
   kinds,
   current,
   onChoose,
 }: {
-  /** What the view of today is called, when there is one. */
-  today: string | null
   kinds: PlaceKind<TripPlace>[]
   current: string
   onChoose: (view: string) => void
@@ -28,11 +24,6 @@ export function KindSwitch({
   const shown = kinds.some((kind) => kind.value) ? kinds : []
   return (
     <div className="kinds" role="group" aria-label="Ver a viagem por">
-      {today ? (
-        <button type="button" aria-pressed={current === TODAY} onClick={() => onChoose(TODAY)}>
-          {today}
-        </button>
-      ) : null}
       <button type="button" aria-pressed={current === DAYS} onClick={() => onChoose(DAYS)}>
         Dias
       </button>
