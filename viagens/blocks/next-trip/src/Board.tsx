@@ -12,7 +12,7 @@ import { Cover } from "./Cover.tsx"
 import { PlaceForm, StayForm, TransportForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
-import { dragPlace, focusPlace, KindTag, PlaceMenu } from "./places.tsx"
+import { dragPlace, focusPlace, KindTag, PlaceMenu, VisitTick } from "./places.tsx"
 import { nameParts } from "./text.ts"
 import { Tray } from "./Tray.tsx"
 
@@ -157,7 +157,6 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
                       key={place.id}
                       place={place}
                       days={days}
-                      today={today}
                       routes={routes}
                       onMove={changes.move}
                       onRemove={(id) => void changes.remove(id)}
@@ -187,7 +186,6 @@ export function PlaceCard({
   place,
   days,
   showDay = false,
-  today,
   routes,
   onMove,
   onRemove,
@@ -197,7 +195,6 @@ export function PlaceCard({
   days: string[]
   /** Outside the board nothing else says which day the place is on. */
   showDay?: boolean
-  today: string
   routes: boolean
   /** Set on the board, where a place can be dragged and taken off its day. */
   onMove?: (id: string, day: string | null) => void
@@ -207,7 +204,6 @@ export function PlaceCard({
   const day = ymd(place.dateStart)
   const time = timeLabel(place.dateStart)
   const outside = day !== null && !days.includes(day)
-  const canVisit = place.visited || (day !== null && day <= today)
   const firm = place.visited || time !== null || place.status === "Confirmado"
   const moveTo = (target: string | null) => {
     ;(onMove ?? actions.move)(place.id, target)
@@ -236,16 +232,7 @@ export function PlaceCard({
         {firm ? null : <span className="sr-only"> (ideia)</span>}
       </button>
       <div className="place-tools">
-        {canVisit ? (
-          <label className="tick">
-            <input
-              type="checkbox"
-              checked={place.visited}
-              aria-label={`${place.name}: visitado`}
-              onChange={(event) => actions.visit(place.id, event.target.checked)}
-            />
-          </label>
-        ) : null}
+        <VisitTick place={place} actions={actions} />
         {routes && route ? (
           <button
             type="button"

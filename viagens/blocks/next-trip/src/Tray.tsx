@@ -6,7 +6,7 @@ import { Undo, type PlaceChanges } from "./changes.tsx"
 import { Cover } from "./Cover.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
-import { dragPlace, focusPlace, KindTag, PlaceMenu } from "./places.tsx"
+import { dragPlace, focusPlace, KindTag, PlaceMenu, VisitTick } from "./places.tsx"
 import { nameParts, plural } from "./text.ts"
 
 /** Places with no day, in a card like the bookings, open or closed. Dropping a place on it takes its day away. */
@@ -90,6 +90,7 @@ export function Tray({
                     <Icon name="route" />
                   </button>
                 ) : null}
+                <VisitTick place={place} actions={actions} />
                 <PlaceMenu
                   place={place}
                   days={days}

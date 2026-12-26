@@ -1,4 +1,6 @@
 import { ymd } from "./dates.ts"
+import { normId } from "./ids.ts"
+import type { Trip } from "./nextTrip.ts"
 
 export type MapPlace = {
   id: string
@@ -90,13 +92,14 @@ export function fitView(
   width: number,
   height: number,
   padding = 48,
+  step = 1,
 ): { zoom: number; lat: number; lon: number } {
   const lat = (bounds.minLat + bounds.maxLat) / 2
   const lon = (bounds.minLon + bounds.maxLon) / 2
   const usableW = Math.max(width - padding * 2, 80)
   const usableH = Math.max(height - padding * 2, 80)
   let zoom = 2
-  for (let next = 16; next >= 2; next -= 1) {
+  for (let next = 16; next >= 2; next -= step) {
     const a = project(bounds.maxLat, bounds.minLon, next)
     const b = project(bounds.minLat, bounds.maxLon, next)
     if (Math.abs(b.x - a.x) <= usableW && Math.abs(b.y - a.y) <= usableH) {
@@ -132,4 +135,62 @@ export function clusterPins(
     }
   }
   return pins
+}
+
+/** One pin per trip, where the trip says it is or, failing that, at one of its places. */
+export function tripPins(
+  trips: Trip[],
+  places: Array<{ tripIds: string[]; lat: number | null; lon: number | null }>,
+): MapPlace[] {
+  return trips.flatMap((trip) => {
+    const id = normId(trip.id)
+    const hasSpot = (row: { lat: number | null; lon: number | null }) => row.lat !== null && row.lon !== null
+    const spot = hasSpot(trip)
+      ? trip
+      : places.find((place) => hasSpot(place) && place.tripIds.some((entry) => normId(entry) === id))
+    if (!spot) return []
+    return {
+      id: trip.id,
+      name: trip.title || "Viagem",
+      trip: trip.title,
+      year: null,
+      date: null,
+      category: null,
+      visited: true,
+      lat: spot.lat,
+      lon: spot.lon,
+      address: null,
+      image: null,
+    }
+  })
+}
+
+export type LabelSide = "right" | "left"
+
+const PIN_REACH = 9
+const LABEL_REACH = 10
+
+/** The side of each pin where its name fits without covering another name or pin, or null when neither does. */
+export function placeLabels(pins: Array<{ x: number; y: number; name: string }>, width: number): Array<LabelSide | null> {
+  type Box = { left: number; right: number; top: number; bottom: number }
+  const dots = pins.map(({ x, y }): Box => ({ left: x - PIN_REACH, right: x + PIN_REACH, top: y - PIN_REACH, bottom: y + PIN_REACH }))
+  const taken: Box[] = []
+  const hits = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  return pins.map(({ x, y, name }, index) => {
+    // About as wide as the letters get, so a name may be left out but never overlaps.
+    const length = name.length * 7.3 + 10
+    const box = (side: LabelSide): Box => ({
+      left: side === "right" ? x + PIN_REACH : x - PIN_REACH - length,
+      right: side === "right" ? x + PIN_REACH + length : x - PIN_REACH,
+      top: y - LABEL_REACH,
+      bottom: y + LABEL_REACH,
+    })
+    const side = (["right", "left"] as const).find((entry) => {
+      const next = box(entry)
+      if (next.left < 0 || next.right > width) return false
+      return !dots.some((dot, other) => other !== index && hits(next, dot)) && !taken.some((other) => hits(next, other))
+    })
+    if (side) taken.push(box(side))
+    return side ?? null
+  })
 }

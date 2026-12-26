@@ -71,6 +71,11 @@ export function Costs({
           ))}
         </ul>
       ) : null}
+      {costs && !loading && costs.untyped > 0 ? (
+        <p className="untyped">
+          <span className="owed">{euro(costs.untyped)} fora da soma</span>, em gastos sem Tipo de viagem.
+        </p>
+      ) : null}
     </section>
   )
 }

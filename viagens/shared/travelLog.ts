@@ -1,6 +1,6 @@
 import { coverList } from "./cover.ts"
 import { inclusiveDays } from "./dates.ts"
-import { daySpending, type Expense, type PricedPlace } from "./expenses.ts"
+import { tripSpending, type Expense, type PricedPlace } from "./expenses.ts"
 import { normId } from "./ids.ts"
 import type { Trip } from "./nextTrip.ts"
 
@@ -28,7 +28,8 @@ function sum(values: Array<number | null>): number | null {
 /** `past` comes newest first, and stays that way inside each year. */
 export function travelLog(args: {
   past: Trip[]
-  costs: Array<Linked & { amount: number | null }>
+  stays: Array<Linked & { amount: number | null }>
+  transports: Array<Linked & { amount: number | null }>
   places: Array<Linked & PricedPlace & { visited: boolean; image: string | null }>
   expenses?: Array<Linked & Expense>
 }): TravelYear[] {
@@ -37,11 +38,17 @@ export function travelLog(args: {
     const id = normId(trip.id)
     const mine = (row: Linked) => row.tripIds.some((entry) => normId(entry) === id)
     const places = args.places.filter(mine)
-    const { food, other } = daySpending(places, (args.expenses ?? []).filter(mine), true)
+    const { transport, stay, food, other } = tripSpending({
+      transports: args.transports.filter(mine).map((row) => row.amount),
+      stays: args.stays.filter(mine).map((row) => row.amount),
+      places,
+      expenses: (args.expenses ?? []).filter(mine),
+      over: true,
+    })
     const row: PastTrip = {
       trip,
       days: trip.end ? inclusiveDays(trip.start, trip.end) : null,
-      spent: sum([...args.costs.filter(mine).map((cost) => cost.amount), food, other]),
+      spent: sum([transport, stay, food, other]),
       places: places.length,
       visited: places.filter((place) => place.visited).length,
       photos: coverList(...places.map((place) => place.image)),

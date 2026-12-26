@@ -57,7 +57,6 @@ export function KindView({
   cuisine,
   onCuisine,
   days,
-  today,
   routes,
   changes,
   actions,
@@ -66,7 +65,6 @@ export function KindView({
   cuisine: string | null
   onCuisine: (cuisine: string | null) => void
   days: string[]
-  today: string
   routes: boolean
   changes: PlaceChanges
   actions: Actions
@@ -114,7 +112,6 @@ export function KindView({
               place={place}
               days={days}
               showDay
-              today={today}
               routes={routes}
               onRemove={(id) => {
                 setSpot(index)

@@ -186,10 +186,11 @@ export function sampleData(scenario: ScenarioId): NextTripData {
         : ready(
             ["durante", "passada"].includes(scenario)
               ? [
-                  { amount: 74.5, category: "Restauração" },
-                  { amount: 21, category: "Mercearia" },
-                  { amount: 360, category: "Viagens" },
-                  { amount: 18, category: "Outros" },
+                  { amount: 74.5, type: "Restauração", category: "Viagens" },
+                  { amount: 21, type: null, category: "Mercearia" },
+                  { amount: 360, type: "Estadia", category: "Viagens" },
+                  { amount: 18, type: "Atividades e outros", category: "Outros" },
+                  { amount: 9.5, type: null, category: "Viagens" },
                 ]
               : [],
           ),
@@ -222,5 +223,5 @@ const PAST: PastData = {
   ]),
   transports: ready([{ tripIds: ["sample-porto"], amount: 62.5 }]),
   places: ready(ALL_PLACES),
-  expenses: ready([{ tripIds: ["sample-porto"], amount: 84, category: "Restauração" }]),
+  expenses: ready([{ tripIds: ["sample-porto"], amount: 84, type: null, category: "Restauração" }]),
 }

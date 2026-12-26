@@ -10,6 +10,8 @@ import {
   yearOf,
   yearsOf,
   type MapPlace,
+  placeLabels,
+  tripPins,
 } from "../shared/placesMap.ts"
 
 const places: MapPlace[] = [
@@ -80,5 +82,45 @@ describe("places map", () => {
     ])
     assert.equal(focused.some((place) => place.id === "far"), false)
     assert.equal(focused.length, 2)
+  })
+})
+
+describe("tripPins", () => {
+  const trip = (id: string, lat: number | null, lon: number | null) => ({ id, title: id, start: null, end: null, people: null, lat, lon, cover: null })
+  const spot = (tripId: string, lat: number | null, lon: number | null) => ({ tripIds: [tripId], lat, lon })
+
+  it("gives each trip one pin, whatever the places it has", () => {
+    const pins = tripPins([trip("porto", 41.1, -8.6), trip("berlim", 52.5, 13.4)], [spot("porto", 41.2, -8.7), spot("porto", 41, -8.5)])
+    assert.deepEqual(pins.map((pin) => [pin.name, pin.lat, pin.lon]), [["porto", 41.1, -8.6], ["berlim", 52.5, 13.4]])
+  })
+  it("uses a place of the trip when the trip has no spot, and leaves out a trip with neither", () => {
+    const pins = tripPins([trip("porto", null, null), trip("nada", null, null)], [spot("PORTO", null, null), spot("PORTO", 41, -8.5)])
+    assert.deepEqual(pins.map((pin) => [pin.name, pin.lat, pin.lon]), [["porto", 41, -8.5]])
+  })
+})
+
+describe("placeLabels", () => {
+  const pin = (x: number, y: number, name = "Porto") => ({ x, y, name })
+  it("writes the name to the right of the pin", () => {
+    assert.deepEqual(placeLabels([pin(100, 100)], 800), ["right"])
+  })
+  it("writes it on the other side at the edge of the map", () => {
+    assert.deepEqual(placeLabels([pin(780, 100)], 800), ["left"])
+  })
+  it("never writes over another name or pin", () => {
+    assert.deepEqual(placeLabels([pin(100, 100), pin(130, 100)], 800), ["left", "right"])
+  })
+  it("leaves a name out when it fits on neither side", () => {
+    assert.deepEqual(placeLabels([pin(100, 100), pin(200, 100), pin(150, 100)], 800), ["left", "right", null])
+  })
+})
+
+describe("fitView in small steps", () => {
+  it("gets closer than whole zooms allow", () => {
+    const bounds = { minLat: 37, maxLat: 57, minLon: -9, maxLon: 20 }
+    const whole = fitView(bounds, 1200, 360)
+    const fine = fitView(bounds, 1200, 360, 28, 0.25)
+    assert.equal(whole.zoom, 3)
+    assert.ok(fine.zoom > 3 && fine.zoom < 5)
   })
 })

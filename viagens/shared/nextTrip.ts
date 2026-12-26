@@ -1,4 +1,4 @@
-import { daySpending, type Expense, type PricedPlace } from "./expenses.ts"
+import { tripSpending, type Expense, type PricedPlace, type SpendGroup } from "./expenses.ts"
 import { addDays, eachDay, ymd } from "./dates.ts"
 import { normId } from "./ids.ts"
 import { coversNight, type StayRow } from "./stay.ts"
@@ -156,14 +156,20 @@ function leftToPay(stays: StayRow[], transports: TransportRow[]): number {
 }
 
 export type CostGroup = {
-  id: "transport" | "stay" | "food" | "other"
+  id: SpendGroup
   total: number
   left: number
   /** Bookings with no price yet, so the total is not taken for the whole of it. */
   missing: Array<{ kind: "transport" | "stay"; id: string; name: string }>
 }
 
-export type CostSummary = { total: number; perPerson: number | null; groups: CostGroup[] }
+export type CostSummary = {
+  total: number
+  perPerson: number | null
+  groups: CostGroup[]
+  /** Expenses with no type, left out of the total. */
+  untyped: number
+}
 
 /** What the trip costs, by type. Places have no Pago, so they never count as a debt. */
 export function costSummary(args: {
@@ -175,24 +181,29 @@ export function costSummary(args: {
   expenses?: Expense[]
   over?: boolean
 }): CostSummary {
-  const sum = (amounts: Array<number | null>) => cents(amounts.reduce<number>((all, amount) => all + amountOf(amount), 0))
-  const { food, other } = daySpending(args.places, args.expenses ?? [], args.over ?? false)
+  const spending = tripSpending({
+    transports: args.transports.map((row) => row.cost),
+    stays: args.stays.map((row) => row.price),
+    places: args.places,
+    expenses: args.expenses ?? [],
+    over: args.over ?? false,
+  })
   const groups: CostGroup[] = [
     {
       id: "transport",
-      total: sum(args.transports.map((row) => row.cost)),
+      total: spending.transport ?? 0,
       left: leftToPay([], args.transports),
       missing: args.transports.filter((row) => row.cost === null).map(({ id, name }) => ({ kind: "transport", id, name })),
     },
     {
       id: "stay",
-      total: sum(args.stays.map((row) => row.price)),
+      total: spending.stay ?? 0,
       left: leftToPay(args.stays, []),
       missing: args.stays.filter((row) => row.price === null).map(({ id, name }) => ({ kind: "stay", id, name })),
     },
-    { id: "food", total: food ?? 0, left: 0, missing: [] },
-    { id: "other", total: other ?? 0, left: 0, missing: [] },
+    { id: "food", total: spending.food ?? 0, left: 0, missing: [] },
+    { id: "other", total: spending.other ?? 0, left: 0, missing: [] },
   ]
-  const total = sum(groups.map((group) => group.total))
-  return { total, perPerson: args.people && args.people > 0 ? cents(total / args.people) : null, groups }
+  const total = cents(groups.reduce((all, group) => all + group.total, 0))
+  return { total, perPerson: args.people && args.people > 0 ? cents(total / args.people) : null, groups, untyped: spending.untyped }
 }

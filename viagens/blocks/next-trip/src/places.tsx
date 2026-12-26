@@ -3,7 +3,7 @@ import { flushSync } from "react-dom"
 import { formatDayPt, ymd } from "../../../shared/dates.ts"
 import { kindOf } from "../../../shared/placeKinds.ts"
 import { Icon, type IconName } from "./Icon.tsx"
-import type { TripPlace } from "./model.ts"
+import type { Actions, TripPlace } from "./model.ts"
 
 const KIND_ICON: Record<string, IconName> = {
   Comida: "food",
@@ -25,6 +25,20 @@ export function KindTag({ category }: { category: string | null }) {
       {icon ? <Icon name={icon} /> : null}
       {name}
     </span>
+  )
+}
+
+/** Says the place was seen. On every card, also the ones with no day or with a day to come. */
+export function VisitTick({ place, actions }: { place: TripPlace; actions: Actions }) {
+  return (
+    <label className="tick" title="Visitado">
+      <input
+        type="checkbox"
+        checked={place.visited}
+        aria-label={`${place.name}: visitado`}
+        onChange={(event) => actions.visit(place.id, event.target.checked)}
+      />
+    </label>
   )
 }
 

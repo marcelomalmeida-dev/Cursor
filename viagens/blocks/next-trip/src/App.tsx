@@ -153,7 +153,7 @@ export function App({
           actions={actions}
         />
       ) : view === "past" ? (
-        <Past trips={split.past} data={data.past} onChoose={openTrip} actions={actions} />
+        <Past trips={split.past} data={data.past} onChoose={openTrip} />
       ) : (
         <>
           {isPast ? (
@@ -345,7 +345,6 @@ function TripView({
                 cuisine={cuisine}
                 onCuisine={setCuisine}
                 days={days}
-                today={today}
                 routes={travelling}
                 changes={changes}
                 actions={actions}

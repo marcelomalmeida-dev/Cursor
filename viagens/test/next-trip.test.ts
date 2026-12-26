@@ -235,23 +235,34 @@ describe("costSummary with expenses", () => {
     places: [{ cost: 30, category: "Comida" }, { cost: 50, category: "Atração" }],
     people: 2,
   }
+  const spent = (amount: number | null, type: string | null, category: string | null = "Viagens") => ({ amount, type, category })
   const totals = (sum: ReturnType<typeof costSummary>) => sum.groups.map((group) => group.total)
 
-  it("does not count a payment for a booking twice", () => {
-    const sum = costSummary({ ...args, expenses: [{ amount: 300, category: "Viagens" }] })
+  it("goes by the type of the expense, whatever its category", () => {
+    const expenses = [spent(45, "Restauração"), spent(70, "Atividades e outros"), spent(null, "Restauração")]
+    assert.deepEqual(totals(costSummary({ ...args, expenses })), [90, 300, 45, 70])
+  })
+  it("does not count the payment of a booking twice, and adds the tickets bought on the way", () => {
+    const expenses = [spent(300, "Estadia"), spent(90, "Transportes"), spent(8.5, "Transportes")]
+    assert.deepEqual(totals(costSummary({ ...args, expenses })), [98.5, 300, 30, 50])
+  })
+  it("keeps the price of a booking whose payment was not linked, also after the trip", () => {
+    const sum = costSummary({ ...args, expenses: [spent(8.5, "Transportes")], over: true })
     assert.deepEqual(totals(sum), [90, 300, 30, 50])
   })
-  it("keeps the estimate until more than that was spent", () => {
-    const expenses = [
-      { amount: 20, category: "Restauração" },
-      { amount: 25, category: "Mercearia" },
-      { amount: 12, category: "Outros" },
-      { amount: null, category: "Outros" },
-    ]
-    assert.deepEqual(totals(costSummary({ ...args, expenses })), [90, 300, 45, 50])
+  it("reads the category when the type is empty", () => {
+    const expenses = [spent(20, null, "Restauração"), spent(25, null, "Mercearia"), spent(12, null, "Outros")]
+    const sum = costSummary({ ...args, expenses })
+    assert.deepEqual(totals(sum), [90, 300, 45, 50])
+    assert.equal(sum.untyped, 0)
+  })
+  it("says how much has no type instead of guessing, since Viagens can be anything", () => {
+    const sum = costSummary({ ...args, expenses: [spent(300, null), spent(12.5, null)] })
+    assert.deepEqual(totals(sum), [90, 300, 30, 50])
+    assert.equal(sum.untyped, 312.5)
   })
   it("goes by what was spent once the trip is over, where anything was written down", () => {
-    const expenses = [{ amount: 12, category: null }]
+    const expenses = [spent(12, null, null)]
     assert.deepEqual(totals(costSummary({ ...args, expenses, over: true })), [90, 300, 30, 12])
   })
 })

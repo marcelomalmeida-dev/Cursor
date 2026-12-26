@@ -1,63 +1,37 @@
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { coverList, spotOf } from "../../../shared/cover.ts"
 import { MapView } from "../../../shared/MapView.tsx"
 import type { Trip } from "../../../shared/nextTrip.ts"
-import type { MapPlace } from "../../../shared/placesMap.ts"
+import { tripPins } from "../../../shared/placesMap.ts"
 import { travelLog, type PastTrip } from "../../../shared/travelLog.ts"
 import { Cover } from "./Cover.tsx"
-import type { Actions, PastData } from "./model.ts"
-import { Picked } from "./Side.tsx"
+import type { PastData } from "./model.ts"
 import { euro, rangeYear } from "./text.ts"
 
 export function Past({
   trips,
   data,
   onChoose,
-  actions,
 }: {
   trips: Trip[]
   data: PastData
   onChoose: (id: string) => void
-  actions: Actions
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
   const sources = [data.stays, data.transports, data.places]
   const failed = sources.some((source) => source.status === "no-signal")
   const log = useMemo(
     () =>
       travelLog({
         past: trips,
-        costs: [...data.stays.rows, ...data.transports.rows],
+        stays: data.stays.rows,
+        transports: data.transports.rows,
         places: data.places.rows,
         expenses: data.expenses.rows,
       }),
     [trips, data],
   )
-  // Every past trip gets a pin, also the ones with no places written down.
-  const pins = useMemo<MapPlace[]>(() => {
-    const past = new Set(trips.map((trip) => trip.id))
-    const places = data.places.rows.filter((place) => place.tripIds.some((id) => past.has(id)))
-    const covered = new Set(places.filter((place) => spotOf(place)).flatMap((place) => place.tripIds))
-    return [
-      ...places,
-      ...trips
-        .filter((trip) => spotOf(trip) && !covered.has(trip.id))
-        .map((trip) => ({
-          id: trip.id,
-          name: trip.title,
-          trip: trip.title,
-          year: null,
-          date: null,
-          category: null,
-          visited: true,
-          lat: trip.lat,
-          lon: trip.lon,
-          address: null,
-          image: null,
-        })),
-    ]
-  }, [trips, data.places.rows])
-  const selected = pins.find((place) => place.id === selectedId) ?? null
+  // The trips, not their places: each trip has its own map for those.
+  const pins = useMemo(() => tripPins(trips, data.places.rows), [trips, data.places.rows])
 
   if (!trips.length) {
     return (
@@ -74,15 +48,16 @@ export function Past({
       {sources.some((source) => source.hasMore) ? (
         <p className="banner">Há mais de 999 linhas numa das bases. Os números podem estar incompletos.</p>
       ) : null}
-      {pins.some((pin) => spotOf(pin)) ? (
+      {pins.length ? (
         <section className="trip-map past-map" aria-label="Mapa">
           <MapView
             places={pins}
-            selectedId={selected?.id ?? null}
-            onSelect={(id) => (trips.some((trip) => trip.id === id) ? onChoose(id) : setSelectedId(id))}
+            selectedId={null}
+            onSelect={onChoose}
             wheelZoom={false}
+            maxFitZoom={8}
+            named
           />
-          {selected ? <Picked place={selected} actions={actions} /> : null}
         </section>
       ) : null}
       <ul className="cards">

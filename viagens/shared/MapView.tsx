@@ -4,6 +4,7 @@ import {
   clusterPins,
   fitView,
   focusPlaces,
+  placeLabels,
   project,
   unproject,
   type MapPlace,
@@ -19,6 +20,8 @@ type Props = {
   fallback?: { lat: number; lon: number } | null
   /** Closest zoom used when fitting the pins on its own. */
   maxFitZoom?: number
+  /** Writes the name next to each pin, and fits all of them in the first view. For a few pins far apart. */
+  named?: boolean
 }
 
 type View = { zoom: number; lat: number; lon: number }
@@ -30,6 +33,7 @@ export function MapView({
   wheelZoom = true,
   fallback = null,
   maxFitZoom = 16,
+  named = false,
 }: Props) {
   const fallbackLat = fallback?.lat ?? null
   const fallbackLon = fallback?.lon ?? null
@@ -63,7 +67,7 @@ export function MapView({
 
   useEffect(() => {
     if (selectedId) return
-    const bounds = boundsOf(focusPlaces(latest.current))
+    const bounds = boundsOf(named ? latest.current : focusPlaces(latest.current))
     if (!bounds) {
       if (fallbackLat !== null && fallbackLon !== null) {
         setView({ zoom: 11, lat: fallbackLat, lon: fallbackLon })
@@ -71,9 +75,9 @@ export function MapView({
       return
     }
     if (size.width < 40) return
-    const fit = fitView(bounds, size.width, size.height)
+    const fit = named ? fitView(bounds, size.width, size.height, 28, 0.25) : fitView(bounds, size.width, size.height)
     setView({ ...fit, zoom: Math.min(fit.zoom, maxFitZoom) })
-  }, [spots, selectedId, size.width, size.height, fallbackLat, fallbackLon, maxFitZoom])
+  }, [spots, selectedId, size.width, size.height, fallbackLat, fallbackLon, maxFitZoom, named])
 
   useEffect(() => {
     if (!selectedId) return
@@ -88,7 +92,11 @@ export function MapView({
 
   const center = project(view.lat, view.lon, view.zoom)
   const origin = { x: center.x - size.width / 2, y: center.y - size.height / 2 }
-  const pins = clusterPins(pinned, view.zoom)
+  const pins = clusterPins(pinned, view.zoom, named ? 20 : undefined)
+  const labels = pins.map((pin) => pin.places[0]!.name + (pin.places.length > 1 ? ` +${pin.places.length - 1}` : ""))
+  const sides = named
+    ? placeLabels(pins.map((pin, index) => ({ x: pin.x - origin.x, y: pin.y - origin.y, name: labels[index]! })), size.width)
+    : []
   const tiles = useMemo(() => {
     const z = Math.round(view.zoom)
     const scale = 2 ** (view.zoom - z)
@@ -166,33 +174,37 @@ export function MapView({
           style={{ left: tile.left, top: tile.top, width: tile.size, height: tile.size }}
         />
       ))}
-      {pins.map((pin) => {
+      {pins.map((pin, index) => {
         const left = pin.x - origin.x
         const top = pin.y - origin.y
-        const only = pin.places.length === 1 ? pin.places[0] : null
+        const first = pin.places[0]!
+        // Two trips to the same city never come apart, so the pin opens the first one.
+        const together = named && pin.places.every((place) => place.lat === first.lat && place.lon === first.lon)
+        const only = pin.places.length === 1 || together ? first : null
         const selected = pin.places.some((place) => place.id === selectedId)
         const visited = pin.places.every((place) => place.visited)
         return (
           <button
             key={pin.id}
             type="button"
-            className={`pin${selected ? " selected" : ""}${visited ? " visited" : ""}${only ? "" : " cluster"}`}
+            className={`pin${selected ? " selected" : ""}${visited ? " visited" : ""}${only || named ? "" : " cluster"}${named ? " named" : ""}`}
             style={{ left, top }}
-            aria-label={only ? only.name : `${pin.places.length} locais`}
+            aria-label={only ? only.name : named ? pin.places.map((place) => place.name).join(", ") : `${pin.places.length} locais`}
             aria-pressed={selected}
             onClick={() => {
               if (!only) {
                 setView((current) => ({
                   zoom: Math.min(16, current.zoom + 2),
-                  lat: pin.places[0]!.lat!,
-                  lon: pin.places[0]!.lon!,
+                  lat: first.lat!,
+                  lon: first.lon!,
                 }))
                 return
               }
               onSelect(only.id)
             }}
           >
-            {only ? <span className="pin-dot" /> : pin.places.length}
+            {only || named ? <span className="pin-dot" /> : pin.places.length}
+            {named ? <span className={`pin-name ${sides[index] ?? "right tight"}`}>{labels[index]}</span> : null}
           </button>
         )
       })}

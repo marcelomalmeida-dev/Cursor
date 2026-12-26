@@ -59,6 +59,47 @@
   border: 2px solid var(--bright);
 }
 
+.pin.named {
+  font-family: inherit;
+  width: 32px;
+  height: 32px;
+}
+
+.pin.named .pin-dot {
+  margin: 9px;
+}
+
+.pin.named:is(:hover, :focus-visible) {
+  z-index: 2;
+}
+
+.pin-name {
+  position: absolute;
+  top: 50%;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--bright);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.pin-name.right {
+  left: 27px;
+}
+
+.pin-name.left {
+  right: 27px;
+}
+
+/* No room for the name: it shows when the pin is pointed at, or closer in. */
+.pin:not(:hover, :focus-visible) > .pin-name.tight {
+  display: none;
+}
+
 .pin.cluster {
   width: 44px;
   height: 44px;

@@ -104,6 +104,7 @@ const gastos = {
   description: "Despesas ligadas à viagem, para somar às reservas.",
   properties: {
     valor: { name: "Valor", type: "number" as const },
+    tipo: { name: "Tipo de viagem", type: "select" as const },
     categoria: { name: "Categoria", type: "select" as const },
     viagem: { name: "Viagem", type: "relation" as const },
   },

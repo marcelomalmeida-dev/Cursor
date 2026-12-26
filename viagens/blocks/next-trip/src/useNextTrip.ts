@@ -197,6 +197,7 @@ function toExpense(item: Item): LinkedExpense {
   return {
     tripIds: relationOf(item.data, "viagem"),
     amount: numberOf(item.data, "valor"),
+    type: selectOf(item.data, "tipo"),
     category: selectOf(item.data, "categoria"),
   }
 }

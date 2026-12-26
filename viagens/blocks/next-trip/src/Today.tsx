@@ -28,6 +28,14 @@ export function Today({ plan, places, food, days, today, changes, actions }: Pro
   const title = useRef<HTMLHeadingElement>(null)
   const { day, next, rest, bed } = plan
   const placeOf = (item: DayItem) => (item.kind === "place" ? places.find((place) => place.id === item.id) : undefined)
+  // A place that was visited leaves this view, and takes the focus with it.
+  const leaving: Actions = {
+    ...actions,
+    visit: (id, visited) => {
+      actions.visit(id, visited)
+      title.current?.focus()
+    },
+  }
   const heading = !next ? "Hoje" : day === today ? "A seguir" : day === addDays(today, 1) ? `Amanhã, ${formatDayPt(day).split(", ")[1]}` : formatDayPt(day)
   return (
     <div className="today">
@@ -76,7 +84,7 @@ export function Today({ plan, places, food, days, today, changes, actions }: Pro
             ) : null}
             <div className="food">
               {food.map((place) => (
-                <PlaceCard key={place.id} place={place} days={days} showDay today={today} routes onRemove={(id) => void changes.remove(id)} actions={actions} />
+                <PlaceCard key={place.id} place={place} days={days} showDay routes onRemove={(id) => void changes.remove(id)} actions={leaving} />
               ))}
             </div>
           </section>
