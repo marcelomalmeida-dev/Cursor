@@ -3,12 +3,10 @@ import { describe, it } from "node:test"
 import type { StayRow } from "../shared/stay.ts"
 import {
   costSummary,
-  leadOf,
   NEXT,
   pickTrip,
   splitTrips,
   tripGaps,
-  undatedTransports,
   type TransportRow,
   type Trip,
 } from "../shared/nextTrip.ts"
@@ -102,15 +100,6 @@ describe("pickTrip", () => {
   })
 })
 
-describe("leadOf", () => {
-  it("leads with gaps until 15 days out, days from 14, today during", () => {
-    assert.equal(leadOf(trip(), "2027-01-30"), "missing")
-    assert.equal(leadOf(trip(), "2027-01-31"), "days")
-    assert.equal(leadOf(trip(), "2027-02-14"), "today")
-    assert.equal(leadOf(trip(), "2027-02-18"), "done")
-  })
-})
-
 describe("tripGaps", () => {
   const kinds = (gaps: ReturnType<typeof tripGaps>) => gaps.map((gap) => gap.kind)
 
@@ -186,11 +175,10 @@ describe("tripGaps", () => {
     assert.deepEqual(gaps, [{ kind: "dates" }])
   })
 
-  it("does not count a transport without a date, and names it", () => {
+  it("does not count a transport without a date", () => {
     const rows = [transport({ start: null })]
     const gaps = tripGaps({ trip: trip(), stays: [stay()], transports: rows, today: TODAY })
     assert.deepEqual(kinds(gaps), ["transport-out", "transport-back"])
-    assert.deepEqual(undatedTransports(rows).map((row) => row.id), ["t1"])
   })
 })
 

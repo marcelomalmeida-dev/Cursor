@@ -1,7 +1,6 @@
 import { addDays, eachDay, ymd } from "./dates.ts"
 import { normId } from "./ids.ts"
 import { coversNight, type StayRow } from "./stay.ts"
-import { tripStatus } from "./tripStatus.ts"
 
 export type Trip = {
   id: string
@@ -41,9 +40,6 @@ export type Wish = {
 
 export type TripSplit = { upcoming: Trip[]; past: Trip[]; undated: Trip[] }
 
-/** From this many days out, the day plan leads instead of what is missing. */
-export const DAYS_LEAD = 14
-
 function firstDay(trip: Trip): string {
   return ymd(trip.start) ?? ""
 }
@@ -79,15 +75,6 @@ export function pickTrip(
   const find = (id: string | null) =>
     id ? all.find((trip) => normId(trip.id) === normId(id)) : undefined
   return find(chosenId) ?? find(containingId) ?? split.upcoming[0] ?? null
-}
-
-export type Lead = "missing" | "days" | "today" | "done"
-
-export function leadOf(trip: Trip, today: string): Lead {
-  const status = tripStatus(trip.start, trip.end, today)
-  if (status.phase === "past") return "done"
-  if (status.phase === "ongoing") return "today"
-  return status.daysUntil !== null && status.daysUntil <= DAYS_LEAD ? "days" : "missing"
 }
 
 export type Gap =
@@ -144,10 +131,6 @@ export function tripGaps(args: {
   const amount = leftToPay(stays, transports)
   if (amount > 0) gaps.push({ kind: "pay", amount })
   return gaps
-}
-
-export function undatedTransports(transports: TransportRow[]): TransportRow[] {
-  return transports.filter((row) => !ymd(row.start))
 }
 
 function amountOf(value: number | null): number {

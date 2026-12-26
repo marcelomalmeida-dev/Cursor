@@ -113,3 +113,10 @@ Asked after the first version went live. The closed "Ideias" and "Passadas" list
 - Trips are photos with text. Cover order: page cover, first place photo, map, plain panel.
 - Nothing about a trip is folded except days that have gone by. Replaces "ideas folded per day" and "costs split on click".
 - Reviewed against the ten rules in the Notion document "How to unslop your UI": no help text that repeats a label, no state on every row, whole rows and cards open, skeletons shaped like the content, space kept for photos.
+
+## Addendum: a trip board (26 Dec, 00:10)
+
+- One board replaces the "what's missing" list and the day list: a column per day, stays spanning nights, places as photo cards. The order no longer changes with how close the trip is; during the trip the board scrolls to today.
+- A missing outbound, return or night is a dashed slot in its place on the board. A half-day offset puts a stay between two days.
+- Bookings that fall outside the trip or have no date go under "Por agendar" so they are never hidden.
+- Photo and map share the top. Costs are a total and one bar, hidden at zero.

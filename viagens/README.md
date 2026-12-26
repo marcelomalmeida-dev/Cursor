@@ -8,7 +8,7 @@ Leitura de regras: [Soul](https://app.notion.com/p/40669d3ce30a817aae02d34f093cd
 
 **Próxima viagem** (`proxima-viagem`, chave `nextTrip`). O bloco principal, com todas as viagens em três vistas.
 
-- **Próximas**: abre na próxima viagem com datas e, dentro da página de uma viagem, abre nessa. Longe da partida começa pelo que falta; nos últimos 14 dias começa pelo dia a dia; durante a viagem começa por hoje e pela estadia desta noite.
+- **Próximas**: abre na próxima viagem com datas e, dentro da página de uma viagem, abre nessa. Foto e mapa em cima; por baixo, um quadro com uma coluna por dia: transportes, estadias a atravessar as noites e locais em cartões. O que falta (ida, volta, noites) aparece a tracejado e abre o formulário. Durante a viagem o quadro começa em hoje.
 - **Wishlist**: cartões com as linhas da Wishlist e os Destinos sem datas, com preço e preço por pessoa e noite. "Marcar viagem" põe as datas no Destino (cria-o se não existir) e liga-o em `Destino Planeado`.
 - **Passadas**: um cartão por viagem, com dias e custo registado, e o mapa de todos os locais. Cada viagem abre no bloco.
 

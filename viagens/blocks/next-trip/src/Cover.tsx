@@ -2,8 +2,9 @@ import { useState } from "react"
 import { tilesAround, type Spot } from "../../../shared/cover.ts"
 
 const SIZES = {
-  hero: { zoom: 11, width: 760, height: 380 },
+  hero: { zoom: 11, width: 1240, height: 400 },
   card: { zoom: 10, width: 520, height: 400 },
+  place: { zoom: 15, width: 320, height: 220 },
   thumb: { zoom: 9, width: 72, height: 72 },
 }
 
@@ -21,7 +22,7 @@ export function Cover({
   const photo = sources.find((url) => !broken.has(url))
   const { zoom, width, height } = SIZES[size]
   return (
-    <span className={`cover ${size}`} aria-hidden="true">
+    <span className={`cover ${size === "card" ? "card-cover" : size}`} aria-hidden="true">
       {photo ? (
         <img
           key={photo}

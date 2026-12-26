@@ -27,7 +27,7 @@ type ShellProps = {
 /** Filling a gap removes its line, and the focus with it. */
 function focusSomewhere() {
   if (document.activeElement && document.activeElement !== document.body) return
-  document.getElementById("missing-title")?.focus()
+  document.getElementById("board-title")?.focus()
 }
 
 function FormShell({ label, entry, save, onClose, children }: ShellProps) {
