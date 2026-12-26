@@ -77,7 +77,7 @@ function Preview() {
       }),
     restore: (id, dateStart, dateEnd) => patchPlace(id, () => ({ dateStart, dateEnd })),
     remove: async (id) => {
-      if (query.has("fail")) return { ok: false, message: "Erro de exemplo ao apagar." }
+      if (query.has("fail")) return { ok: false, message: "Erro de exemplo ao arquivar." }
       const row = data.rows.places.rows.find((place) => place.id === id)
       if (row) deleted.current.set(id, row)
       setPlaces((rows) => rows.filter((place) => place.id !== id))

@@ -832,11 +832,6 @@ h2:focus {
   grid-area: 1 / 1;
 }
 
-.place .targets {
-  position: relative;
-  z-index: 1;
-}
-
 .add-place {
   display: grid;
   place-items: center;
@@ -863,6 +858,64 @@ h2:focus {
 
 .board :is(.tick, .tool-button) {
   width: 36px;
+}
+
+/* The other things a place can do, over the page. */
+.menu {
+  position: fixed;
+  inset: auto;
+  max-height: calc(100vh - 16px);
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  border: 0;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--bright);
+  box-shadow: 0 0 0 1px var(--line), 0 8px 28px rgb(0 0 0 / 0.22);
+}
+
+.menu > :is(button, label) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu > :is(button, label):hover {
+  background: var(--hover);
+}
+
+.menu > label:focus-within {
+  outline: 2px solid var(--bright);
+  outline-offset: -2px;
+}
+
+/* The row is the control: the list of days opens from anywhere on it. */
+.menu select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu > .fingers {
+    display: none;
+  }
 }
 
 /* What a place is. On a card it sits on the photo, away from the buttons. */
@@ -969,21 +1022,17 @@ h2:focus {
   color: var(--muted);
 }
 
-.chip :is(.route, .targets) {
+.chip :is(.route, .tool-button) {
   position: relative;
   z-index: 1;
 }
 
-.chip .route {
+.chip :is(.route, .tool-button) {
   flex: none;
 }
 
-.chip .route:hover {
+.chip :is(.route, .tool-button):hover {
   background: var(--bg);
-}
-
-.chip .targets {
-  flex-basis: 100%;
 }
 
 /* Days, or one type of place. */
@@ -1229,10 +1278,6 @@ h2:focus {
 .food .place-tools {
   top: 14px;
   left: auto;
-}
-
-.food .targets {
-  grid-column: 1 / -1;
 }
 
 /* Costs ----------------------------------------------------------------- */

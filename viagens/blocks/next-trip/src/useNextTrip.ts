@@ -265,7 +265,7 @@ async function setArchived(page: NotionPage | undefined, archived: boolean): Pro
   if (!page) return { ok: false, message: "Não encontrei essa linha. Recarrega a página." }
   const result = await withDeadline(archived ? page.archive() : page.unarchive())
   if (!result) return { ok: false, message: UNSURE }
-  if (result.status === "error") return { ok: false, message: result.error.message || "Não foi possível apagar." }
+  if (result.status === "error") return { ok: false, message: result.error.message || archived ? "Não foi possível arquivar." : "Não foi possível anular." }
   return { ok: true }
 }
 

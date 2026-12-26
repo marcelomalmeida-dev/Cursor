@@ -5,10 +5,10 @@ import { directionsUrl } from "../../../shared/directions.ts"
 import { Cover } from "./Cover.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
-import { DayTargets, dragPlace, focusPlace, KindTag } from "./places.tsx"
+import { dragPlace, focusPlace, KindTag, PlaceMenu } from "./places.tsx"
 import { nameParts, plural } from "./text.ts"
 
-/** The place that has just lost its day or been deleted, as it was before. */
+/** The place that has just lost its day or been archived, as it was before. */
 export type LastChange = { place: TripPlace; deleted: boolean; problem: string | null }
 
 /** Places with no day, in a card like the bookings, open or closed. Dropping a place on it takes its day away. */
@@ -32,10 +32,8 @@ export function Tray({
   actions: Actions
 }) {
   const [open, setOpen] = useState(false)
-  const [movingId, setMovingId] = useState<string | null>(null)
   const [over, setOver] = useState(false)
   const id = useId()
-  const moving = places.find((place) => place.id === movingId)
   if (!places.length && !last && !days.length) return null
   return (
     <section
@@ -77,7 +75,7 @@ export function Tray({
           ) : (
             <>
               {last.deleted
-                ? `Apagaste ${nameParts(last.place.name || "Local sem nome").main}.`
+                ? `Arquivaste ${nameParts(last.place.name || "Local sem nome").main}.`
                 : `${nameParts(last.place.name || "Local sem nome").main} ficou sem dia.`}{" "}
               <button type="button" className="missing" onClick={onUndo}>
                 Anular
@@ -90,7 +88,7 @@ export function Tray({
         <div className="tray-grid">
           {places.map((place) => {
             const { main, detail } = nameParts(place.name || "Local sem nome")
-            const route = routes ? directionsUrl(place) : null
+            const route = directionsUrl(place)
             const day = ymd(place.dateStart)
             return (
               <div key={place.id} className={`chip${place.visited ? " visited" : ""}`} data-place={place.id} {...dragPlace(place.id)}>
@@ -102,7 +100,7 @@ export function Tray({
                   {day || detail ? <span className="place-detail">{day ? formatDayPt(day) : detail}</span> : null}
                   <KindTag category={place.category} />
                 </div>
-                {route ? (
+                {routes && route ? (
                   <button
                     type="button"
                     className="route"
@@ -113,38 +111,17 @@ export function Tray({
                     <Icon name="route" />
                   </button>
                 ) : null}
-                {days.length ? (
-                  <button
-                    type="button"
-                    className="route"
-                    aria-label={`Escolher o dia: ${place.name}`}
-                    title="Escolher o dia"
-                    aria-expanded={place === moving}
-                    onClick={() => setMovingId(place === moving ? null : place.id)}
-                  >
-                    <Icon name="move" />
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="route"
-                  aria-label={`Apagar ${place.name}`}
-                  title="Apagar"
-                  onClick={() => onRemove(place.id)}
-                >
-                  <Icon name="trash" />
-                </button>
-                {place === moving ? (
-                  <DayTargets
-                    place={moving}
-                    days={days}
-                    onPick={(target) => {
-                      setMovingId(null)
-                      onMove(moving.id, target)
-                      focusPlace(moving.id)
-                    }}
-                  />
-                ) : null}
+                <PlaceMenu
+                  place={place}
+                  days={days}
+                  onOpen={() => actions.open("place", place.id)}
+                  onDirections={!routes && route ? () => actions.directions(route) : undefined}
+                  onPick={(target) => {
+                    onMove(place.id, target)
+                    focusPlace(place.id)
+                  }}
+                  onArchive={() => onRemove(place.id)}
+                />
               </div>
             )
           })}

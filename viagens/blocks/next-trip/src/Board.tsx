@@ -11,7 +11,7 @@ import { Cover } from "./Cover.tsx"
 import { PlaceForm, StayForm, TransportForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
-import { DayTargets, dragPlace, focusPlace, KindTag } from "./places.tsx"
+import { dragPlace, focusPlace, KindTag, PlaceMenu } from "./places.tsx"
 import { nameParts } from "./text.ts"
 import { Tray, type LastChange } from "./Tray.tsx"
 
@@ -234,18 +234,16 @@ export function PlaceCard({
   onRemove?: (id: string) => void
   actions: Actions
 }) {
-  const [moving, setMoving] = useState(false)
   const day = ymd(place.dateStart)
   const time = timeLabel(place.dateStart)
   const outside = day !== null && !days.includes(day)
   const canVisit = place.visited || (day !== null && day <= today)
   const firm = place.visited || time !== null || place.status === "Confirmado"
   const moveTo = (target: string | null) => {
-    setMoving(false)
     ;(onMove ?? actions.move)(place.id, target)
     focusPlace(place.id)
   }
-  const route = routes ? directionsUrl(place) : null
+  const route = directionsUrl(place)
   const { main, detail } = nameParts(place.name || "Local sem nome")
   let when: ReactNode = null
   if (day && (outside || showDay)) {
@@ -278,7 +276,7 @@ export function PlaceCard({
             />
           </label>
         ) : null}
-        {route ? (
+        {routes && route ? (
           <button
             type="button"
             className="tool-button"
@@ -289,29 +287,16 @@ export function PlaceCard({
             <Icon name="route" />
           </button>
         ) : null}
-        <button
-          type="button"
-          className="tool-button"
-          aria-label={`${onRemove ? "Mudar o dia ou apagar" : "Mudar o dia"}: ${place.name}`}
-          title={onRemove ? "Mudar o dia ou apagar" : "Mudar o dia"}
-          aria-expanded={moving}
-          onClick={() => setMoving(!moving)}
-        >
-          <Icon name="move" />
-        </button>
-        {onMove && day && !place.visited ? (
-          <button
-            type="button"
-            className="tool-button"
-            aria-label={`Tirar do dia: ${place.name}`}
-            title="Tirar do dia"
-            onClick={() => moveTo(null)}
-          >
-            <Icon name="unschedule" />
-          </button>
-        ) : null}
+        <PlaceMenu
+          place={place}
+          days={days}
+          drag={Boolean(onMove)}
+          onOpen={() => actions.open("place", place.id)}
+          onDirections={!routes && route ? () => actions.directions(route) : undefined}
+          onPick={moveTo}
+          onArchive={onRemove && (() => onRemove(place.id))}
+        />
       </div>
-      {moving ? <DayTargets place={place} days={days} onPick={moveTo} onRemove={onRemove && (() => onRemove(place.id))} /> : null}
     </div>
   )
 }
