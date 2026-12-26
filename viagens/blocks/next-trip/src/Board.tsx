@@ -7,13 +7,14 @@ import type { Gap, TransportRow, Trip } from "../../../shared/nextTrip.ts"
 import type { StayRow } from "../../../shared/stay.ts"
 import { nightBars, outsideBoard, rideList } from "../../../shared/tripBoard.ts"
 import { Bookings } from "./Bookings.tsx"
+import type { PlaceChanges } from "./changes.tsx"
 import { Cover } from "./Cover.tsx"
 import { PlaceForm, StayForm, TransportForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
 import { dragPlace, focusPlace, KindTag, PlaceMenu } from "./places.tsx"
 import { nameParts } from "./text.ts"
-import { Tray, type LastChange } from "./Tray.tsx"
+import { Tray } from "./Tray.tsx"
 
 type Adding =
   | { kind: "place"; day: string }
@@ -31,11 +32,12 @@ type Props = {
   today: string
   /** The way there only helps once the trip is on. */
   routes: boolean
+  changes: PlaceChanges
   actions: Actions
 }
 
 /** The trip at a glance: how you get there and where you sleep, then a column per day with what you see. */
-export function Board({ trip, gaps, bookingsKnown, stays, transports, places, today, routes, actions }: Props) {
+export function Board({ trip, gaps, bookingsKnown, stays, transports, places, today, routes, changes, actions }: Props) {
   const [adding, setAdding] = useState<Adding | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -55,35 +57,6 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
     const column = board?.querySelector<HTMLElement>(".is-today")
     if (board && column) board.scrollLeft = column.offsetLeft - parseFloat(getComputedStyle(board).paddingLeft)
   }, [trip.id, todayIndex])
-
-  // Taking a place off its day also clears its time, so what it had is kept until the next change.
-  const [last, setLast] = useState<LastChange | null>(null)
-  const move = (id: string, day: string | null) => {
-    const place = byId.get(id)
-    if (!place || ymd(place.dateStart) === day) return
-    setLast(day === null ? { place, deleted: false, problem: null } : null)
-    actions.move(id, day)
-  }
-  const remove = async (id: string) => {
-    const place = byId.get(id)
-    if (!place) return
-    setLast({ place, deleted: true, problem: null })
-    document.getElementById("board-title")?.focus({ preventScroll: true })
-    const result = await actions.remove(id)
-    if (!result.ok) setLast({ place, deleted: true, problem: result.message })
-  }
-  const undo = async () => {
-    if (!last) return
-    const { place, deleted } = last
-    if (deleted) {
-      const result = await actions.unremove(place.id)
-      if (!result.ok) return setLast({ ...last, problem: result.message })
-    } else actions.restore(place.id, place.dateStart, place.dateEnd)
-    setLast(null)
-    focusPlace(place.id)
-  }
-  // A date that could not be cleared comes back by itself, and then there is nothing to undo.
-  const undoable = last && (last.deleted || byId.get(last.place.id)?.dateStart == null) ? last : null
 
   const add = (next: Adding) => {
     opener.current = document.activeElement as HTMLElement | null
@@ -141,10 +114,7 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
         places={loose}
         days={days}
         routes={routes}
-        last={undoable}
-        onMove={move}
-        onRemove={(id) => void remove(id)}
-        onUndo={() => void undo()}
+        changes={changes}
         actions={actions}
       />
 
@@ -177,7 +147,7 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
                   event.preventDefault()
                   setOver(null)
                   const id = event.dataTransfer.getData("text/plain")
-                  if (id) move(id, day)
+                  if (id) changes.move(id, day)
                 }}
               >
                 {[...items.flatMap((item) => (item.kind === "place" ? item.id : [])), ...ideas.map((place) => place.id)]
@@ -189,8 +159,8 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
                       days={days}
                       today={today}
                       routes={routes}
-                      onMove={move}
-                      onRemove={(id) => void remove(id)}
+                      onMove={changes.move}
+                      onRemove={(id) => void changes.remove(id)}
                       actions={actions}
                     />
                   ))}

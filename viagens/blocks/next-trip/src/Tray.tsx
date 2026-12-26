@@ -2,39 +2,31 @@ import { useId, useState } from "react"
 import { coverList, spotOf } from "../../../shared/cover.ts"
 import { formatDayPt, ymd } from "../../../shared/dates.ts"
 import { directionsUrl } from "../../../shared/directions.ts"
+import { Undo, type PlaceChanges } from "./changes.tsx"
 import { Cover } from "./Cover.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
 import { dragPlace, focusPlace, KindTag, PlaceMenu } from "./places.tsx"
 import { nameParts, plural } from "./text.ts"
 
-/** The place that has just lost its day or been archived, as it was before. */
-export type LastChange = { place: TripPlace; deleted: boolean; problem: string | null }
-
 /** Places with no day, in a card like the bookings, open or closed. Dropping a place on it takes its day away. */
 export function Tray({
   places,
   days,
   routes,
-  last,
-  onMove,
-  onRemove,
-  onUndo,
+  changes,
   actions,
 }: {
   places: TripPlace[]
   days: string[]
   routes: boolean
-  last: LastChange | null
-  onMove: (id: string, day: string | null) => void
-  onRemove: (id: string) => void
-  onUndo: () => void
+  changes: PlaceChanges
   actions: Actions
 }) {
   const [open, setOpen] = useState(false)
   const [over, setOver] = useState(false)
   const id = useId()
-  if (!places.length && !last && !days.length) return null
+  if (!places.length && !changes.last && !days.length) return null
   return (
     <section
       className={`drawer tray${over ? " over" : ""}`}
@@ -50,7 +42,7 @@ export function Tray({
         event.preventDefault()
         setOver(false)
         const dropped = event.dataTransfer.getData("text/plain")
-        if (dropped && !places.some((place) => place.id === dropped)) onMove(dropped, null)
+        if (dropped && !places.some((place) => place.id === dropped)) changes.move(dropped, null)
       }}
     >
       <button
@@ -69,20 +61,7 @@ export function Tray({
         {places.length ? <Icon name="down" /> : null}
       </button>
       <p className="tray-undo" role="status">
-        {last ? (
-          last.problem ? (
-            <span className="owed">{last.problem}</span>
-          ) : (
-            <>
-              {last.deleted
-                ? `Arquivaste ${nameParts(last.place.name || "Local sem nome").main}.`
-                : `${nameParts(last.place.name || "Local sem nome").main} ficou sem dia.`}{" "}
-              <button type="button" className="missing" onClick={onUndo}>
-                Anular
-              </button>
-            </>
-          )
-        ) : null}
+        <Undo changes={changes} />
       </p>
       <div id={id} className="drawer-body" hidden={!open || !places.length}>
         <div className="tray-grid">
@@ -117,10 +96,10 @@ export function Tray({
                   onOpen={() => actions.open("place", place.id)}
                   onDirections={!routes && route ? () => actions.directions(route) : undefined}
                   onPick={(target) => {
-                    onMove(place.id, target)
+                    changes.move(place.id, target)
                     focusPlace(place.id)
                   }}
-                  onArchive={() => onRemove(place.id)}
+                  onArchive={() => void changes.remove(place.id)}
                 />
               </div>
             )

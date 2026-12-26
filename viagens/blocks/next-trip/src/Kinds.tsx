@@ -1,6 +1,7 @@
-import { useRef, useState } from "react"
+import { Fragment, useRef, useState } from "react"
 import { cuisinesOf, type PlaceKind } from "../../../shared/placeKinds.ts"
 import { PlaceCard } from "./Board.tsx"
+import { Undo, type PlaceChanges } from "./changes.tsx"
 import { PlaceForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
@@ -58,6 +59,7 @@ export function KindView({
   days,
   today,
   routes,
+  changes,
   actions,
 }: {
   kind: PlaceKind<TripPlace>
@@ -66,12 +68,21 @@ export function KindView({
   days: string[]
   today: string
   routes: boolean
+  changes: PlaceChanges
   actions: Actions
 }) {
   const [adding, setAdding] = useState(false)
+  // The message takes the spot of the archived card, so the others stay where they are.
+  const [spot, setSpot] = useState(0)
   const opener = useRef<HTMLButtonElement>(null)
   const cuisines = cuisinesOf(kind.places)
   const shown = cuisine ? kind.places.filter((place) => place.cuisines.includes(cuisine)) : kind.places
+  const gone = changes.last?.deleted && (changes.last.place.category ?? "") === kind.value ? changes.last : null
+  const undone = gone ? (
+    <p className={`archived${gone.problem ? " wide" : ""}`} role="status">
+      <Undo changes={changes} />
+    </p>
+  ) : null
   const close = () => {
     setAdding(false)
     window.setTimeout(() => opener.current?.focus())
@@ -96,9 +107,24 @@ export function KindView({
         </div>
       ) : null}
       <div className="loose-grid kind-grid">
-        {shown.map((place) => (
-          <PlaceCard key={place.id} place={place} days={days} showDay today={today} routes={routes} actions={actions} />
+        {shown.map((place, index) => (
+          <Fragment key={place.id}>
+            {index === spot ? undone : null}
+            <PlaceCard
+              place={place}
+              days={days}
+              showDay
+              today={today}
+              routes={routes}
+              onRemove={(id) => {
+                setSpot(index)
+                void changes.remove(id)
+              }}
+              actions={actions}
+            />
+          </Fragment>
         ))}
+        {spot >= shown.length ? undone : null}
         <button
           ref={opener}
           type="button"

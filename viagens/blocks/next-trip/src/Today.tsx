@@ -6,6 +6,7 @@ import { directionsUrl } from "../../../shared/directions.ts"
 import type { TodayPlan } from "../../../shared/today.ts"
 import { PlaceCard } from "./Board.tsx"
 import { TRANSPORT_ICON } from "./Bookings.tsx"
+import { Undo, type PlaceChanges } from "./changes.tsx"
 import { Cover } from "./Cover.tsx"
 import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
@@ -18,11 +19,12 @@ type Props = {
   food: TripPlace[]
   days: string[]
   today: string
+  changes: PlaceChanges
   actions: Actions
 }
 
 /** During the trip: what is next, the rest of the day and where to sleep. Nothing else. */
-export function Today({ plan, places, food, days, today, actions }: Props) {
+export function Today({ plan, places, food, days, today, changes, actions }: Props) {
   const title = useRef<HTMLHeadingElement>(null)
   const { day, next, rest, bed } = plan
   const placeOf = (item: DayItem) => (item.kind === "place" ? places.find((place) => place.id === item.id) : undefined)
@@ -64,12 +66,17 @@ export function Today({ plan, places, food, days, today, actions }: Props) {
             <Directions url={directionsUrl(bed)} name={bed.name} actions={actions} />
           </section>
         ) : null}
-        {food.length ? (
+        {food.length || changes.last?.deleted ? (
           <section aria-labelledby="food-title">
             <h2 id="food-title">Comer por perto</h2>
+            {changes.last?.deleted ? (
+              <p className="archived" role="status">
+                <Undo changes={changes} />
+              </p>
+            ) : null}
             <div className="food">
               {food.map((place) => (
-                <PlaceCard key={place.id} place={place} days={days} showDay today={today} routes actions={actions} />
+                <PlaceCard key={place.id} place={place} days={days} showDay today={today} routes onRemove={(id) => void changes.remove(id)} actions={actions} />
               ))}
             </div>
           </section>

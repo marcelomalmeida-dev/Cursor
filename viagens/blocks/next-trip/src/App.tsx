@@ -17,6 +17,7 @@ import { nearbyFood, todayPlan } from "../../../shared/today.ts"
 import { placeKinds } from "../../../shared/placeKinds.ts"
 import { Board } from "./Board.tsx"
 import { Costs } from "./Costs.tsx"
+import { usePlaceChanges } from "./changes.tsx"
 import { Cover } from "./Cover.tsx"
 import { PlanForm } from "./forms.tsx"
 import { Icon } from "./Icon.tsx"
@@ -245,6 +246,7 @@ function TripView({
   actions: Actions
 }) {
   const { stays, transports, places } = data.rows
+  const changes = usePlaceChanges(places.rows, actions)
   const today = now.slice(0, 10)
   const [chosen, setChosen] = useState<string | null>(null)
   const [cuisine, setCuisine] = useState<string | null>(null)
@@ -345,6 +347,7 @@ function TripView({
                 days={days}
                 today={today}
                 routes={travelling}
+                changes={changes}
                 actions={actions}
               />
             ) : current === COSTS ? (
@@ -356,6 +359,7 @@ function TripView({
                 food={nearbyFood(places.rows, dayPlaces)}
                 days={days}
                 today={today}
+                changes={changes}
                 actions={actions}
               />
             ) : (
@@ -368,6 +372,7 @@ function TripView({
                 places={places.rows}
                 today={today}
                 routes={travelling}
+                changes={changes}
                 actions={actions}
               />
             )}

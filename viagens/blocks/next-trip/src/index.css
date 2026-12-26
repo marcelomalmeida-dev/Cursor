@@ -1084,6 +1084,21 @@ h2:focus {
   }
 }
 
+/* Where the archived card was. */
+.archived {
+  align-self: center;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.archived.wide {
+  grid-column: 1 / -1;
+}
+
+.archived .missing {
+  margin: 0;
+}
+
 /* One step quieter than the views above: it only narrows the open one. */
 .cuisines {
   display: flex;
