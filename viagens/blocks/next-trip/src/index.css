@@ -374,7 +374,7 @@ h2:focus {
 }
 
 .trip-tabs button:is(:hover, [aria-pressed="true"]) .cover {
-  background: var(--line);
+  background: var(--hover);
 }
 
 /* The same button as "Adicionar ideia", in the same place. */
@@ -553,7 +553,7 @@ h2:focus {
 }
 
 .board {
-  --half-day: 84px;
+  --day: 168px;
   --gutter: 20px;
   position: relative;
   /* The last gutter falls outside the page edge, so both sides line up. */
@@ -605,121 +605,123 @@ h2:focus {
   color: var(--rail-pass);
 }
 
-.lane {
+/* Getting there and sleeping, folded away above the days. ----------------- */
+
+.bookings {
   display: grid;
-  gap: 8px;
-  align-content: start;
-  min-width: 0;
-  padding: 16px var(--gutter) 0 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 12px 20px;
+  align-items: start;
+  margin-bottom: 32px;
 }
 
-.booking,
-.slot {
+.drawer {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--raise);
+}
+
+.drawer-head,
+.line {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
-  min-width: 0;
-  min-height: 52px;
-  padding: 8px 14px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: var(--raise);
+  border: 0;
+  background: transparent;
   color: var(--bright);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.booking:hover {
-  background: var(--line);
+.drawer-head {
+  min-height: 68px;
+  padding: 10px 16px;
 }
 
-/* Getting there is a note on its day; only the bed is a bar. */
-.ride {
-  align-items: start;
-  min-height: 44px;
-  padding: 2px 0;
-  background: transparent;
+.drawer-head:is(:hover, :focus-visible),
+.line:hover {
+  background: var(--hover);
 }
 
-.ride:hover {
-  background: transparent;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* Inside the card, whose corners would cut an outer ring. */
+.app .drawer button:focus-visible {
+  outline-offset: -2px;
 }
 
-.ride .booking-detail {
-  white-space: normal;
-}
-
-.ride svg {
-  margin-top: 1px;
-  color: var(--muted);
-}
-
-.booking svg,
-.slot svg {
+.drawer svg {
   flex: none;
 }
 
-.booking-text {
+.drawer-head > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform 0.15s var(--ease);
+}
+
+.drawer-head[aria-expanded="true"] > svg:last-child {
+  transform: rotate(180deg);
+}
+
+.drawer-text,
+.line-name {
+  flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-/* On a scrolled board a long stay keeps its name in view. */
-.lane .booking:not(.ride) > .booking-text {
-  position: sticky;
-  left: 14px;
-}
-
-.booking-detail,
-.booking-owed {
+.drawer-title {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 600;
 }
 
-/* A day is narrow, so names take a second line before they are cut. */
-.booking-name {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-weight: 500;
-  line-height: 1.35;
-  white-space: normal;
-}
-
-.booking-detail,
-.place-detail {
-  font-size: 13px;
-  font-weight: 400;
+.drawer-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
   color: var(--muted);
 }
 
-.booking-owed {
+.drawer-body {
+  padding: 0 0 8px;
+}
+
+.line {
+  min-height: 60px;
+  padding: 8px 16px;
+}
+
+.line > svg:first-child {
+  color: var(--muted);
+}
+
+.line-when {
+  flex: none;
+  width: 104px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.line-time {
+  display: block;
+  color: var(--bright);
+}
+
+.line-name {
+  font-weight: 500;
+}
+
+.line-owed {
+  display: block;
   font-size: 13px;
+  font-weight: 400;
+}
+
+.line-owed,
+.line.slot > svg:first-child,
+.drawer-line .owed {
   color: var(--signal-text);
-}
-
-/* Something still to book. */
-.slot {
-  border: 1px dashed var(--signal-text);
-  background: transparent;
-}
-
-.slot:hover {
-  background: var(--raise);
-}
-
-.slot svg:first-child {
-  color: var(--signal-text);
-}
-
-.slot svg:last-child {
-  margin-left: auto;
 }
 
 .day-places {
@@ -1346,6 +1348,11 @@ h2:focus {
   height: 44px;
 }
 
+.bone-drawer {
+  height: 68px;
+  border-radius: 12px;
+}
+
 .bone-day,
 .bone-text {
   height: 45px;
@@ -1424,7 +1431,7 @@ h2:focus {
   }
 
   .board {
-    --half-day: 82px;
+    --day: 164px;
     margin-right: -20px;
   }
 

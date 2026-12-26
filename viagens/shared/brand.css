@@ -32,6 +32,8 @@ body {
   --soft: #42484b;
   --muted: #565c5f;
   --line: #c9cecb;
+  /* A fill, unlike --line: high contrast turns lines dark, and text sits on this. */
+  --hover: #d4d8d5;
   --wire: #a6ada9;
   --led-off: #aeb5b1;
   --signal: #e54400;
@@ -59,6 +61,7 @@ body {
   --soft: #b7beba;
   --muted: #a1a8a6;
   --line: #3c4347;
+  --hover: #353b3f;
   --wire: #596268;
   --led-off: #545d63;
   --signal: #ff5514;

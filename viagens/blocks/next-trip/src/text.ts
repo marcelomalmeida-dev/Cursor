@@ -36,3 +36,12 @@ export function nameParts(name: string): { main: string; detail: string | null }
   const match = /^([^(]+?)\s*\(([^()]+)\)$/.exec(whole) ?? /^(.+?)\s+[—–]\s+(.+)$/.exec(whole)
   return match ? { main: match[1]!, detail: match[2]! } : { main: whole, detail: null }
 }
+
+/** What a closed list of journeys says about itself. */
+export function rideSummary(rides: Array<{ day: string | null; time: string | null }>, days: string[]): string | null {
+  if (!rides.length) return null
+  const out = rides.find((ride) => ride.time && ride.day === days[0])
+  const back = days.length > 1 ? [...rides].reverse().find((ride) => ride.time && ride.day === days[days.length - 1]) : undefined
+  const text = [out && `ida às ${out.time}`, back && `volta às ${back.time}`].filter(Boolean).join(", ")
+  return text ? text[0]!.toUpperCase() + text.slice(1) : plural(rides.length, "reserva", "reservas")
+}

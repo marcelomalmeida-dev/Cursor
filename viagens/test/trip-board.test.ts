@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import type { StayRow } from "../shared/stay.ts"
-import { nightBars, outsideBoard } from "../shared/tripBoard.ts"
+import { dayPlans } from "../shared/dayPlan.ts"
+import { nightBars, outsideBoard, rideList } from "../shared/tripBoard.ts"
 
 const DAYS = ["2027-05-06", "2027-05-07", "2027-05-08", "2027-05-09"]
 
@@ -41,5 +42,28 @@ describe("outsideBoard", () => {
     const left = outsideBoard({ days: DAYS, stays, transports, today: "2026-12-25" })
     assert.deepEqual(left.stays.map((row) => row.id), ["same nights", "no date"])
     assert.deepEqual(left.transports.map((row) => row.id), ["later", "undated"])
+  })
+})
+
+describe("rideList", () => {
+  const ride = (id: string, start: string | null, end: string | null = null) => ({ id, name: id, kind: null, start, end, cost: 50, paid: 10 })
+  const trip = { id: "t", title: "T", start: DAYS[0]!, end: DAYS[3]!, people: 2, lat: null, lon: null, cover: null }
+  const list = (transports: ReturnType<typeof ride>[]) =>
+    rideList({ days: dayPlans({ trip, places: [], stays: [], transports }).days, outside: transports.filter((row) => !row.start) }).map(
+      (entry) => [entry.row.id, entry.day, entry.time, entry.left],
+    )
+
+  it("shows a return ticket on both days, and what is owed only once", () => {
+    assert.deepEqual(list([ride("flight", "2027-05-06T07:30:00", "2027-05-09T18:10:00")]), [
+      ["flight", "2027-05-06", "07:30", 40],
+      ["flight", "2027-05-09", "18:10", 0],
+    ])
+  })
+
+  it("shows a pass with no times once, and what has no date last", () => {
+    assert.deepEqual(list([ride("undated", null), ride("pass", "2027-05-06", "2027-05-09")]), [
+      ["pass", "2027-05-06", null, 40],
+      ["undated", null, null, 40],
+    ])
   })
 })

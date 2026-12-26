@@ -11,13 +11,19 @@ export function Skeleton({ shape, label }: { shape: "trip" | "days" | "cards"; l
             <span key={cell} className="bone bone-kind" />
           ))}
         </div>
-        <div className="bones">
-          {CELLS.map((cell) => (
-            <span key={cell} className="bone bone-day" />
-          ))}
-          {CELLS.map((cell) => (
-            <span key={cell} className="cover place" />
-          ))}
+        <div>
+          <div className="bookings">
+            <span className="bone bone-drawer" />
+            <span className="bone bone-drawer" />
+          </div>
+          <div className="bones">
+            {CELLS.map((cell) => (
+              <span key={cell} className="bone bone-day" />
+            ))}
+            {CELLS.map((cell) => (
+              <span key={cell} className="cover place" />
+            ))}
+          </div>
         </div>
       </div>
     </>

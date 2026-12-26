@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { nameParts, euro, rangeYear } from "../blocks/next-trip/src/text.ts"
+import { nameParts, euro, rangeYear, rideSummary } from "../blocks/next-trip/src/text.ts"
 
 describe("euro", () => {
   it("leaves out the cents only when there are none", () => {
@@ -38,5 +38,21 @@ describe("nameParts", () => {
     assert.deepEqual(nameParts("(por decidir)"), { main: "(por decidir)", detail: null })
     assert.deepEqual(nameParts("Casa (azul) do porto"), { main: "Casa (azul) do porto", detail: null })
     assert.deepEqual(nameParts("  "), { main: "", detail: null })
+  })
+})
+
+describe("rideSummary", () => {
+  const ride = (day: string | null, time: string | null) => ({ day, time })
+  const days = ["2027-05-06", "2027-05-07", "2027-05-09"]
+
+  it("says when you leave and when you come back", () => {
+    assert.equal(rideSummary([ride("2027-05-06", "07:30"), ride("2027-05-06", null), ride("2027-05-09", "18:10")], days), "Ida às 07:30, volta às 18:10")
+    assert.equal(rideSummary([ride("2027-05-06", "07:30")], days), "Ida às 07:30")
+  })
+
+  it("counts the bookings when neither has a time", () => {
+    assert.equal(rideSummary([ride("2027-05-06", null)], days), "1 reserva")
+    assert.equal(rideSummary([ride("2027-05-07", "10:00"), ride(null, null)], days), "2 reservas")
+    assert.equal(rideSummary([], days), null)
   })
 })

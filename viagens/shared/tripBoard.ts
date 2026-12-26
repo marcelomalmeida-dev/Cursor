@@ -1,4 +1,5 @@
-import { addDays, ymd } from "./dates.ts"
+import { addDays, timeLabel, ymd } from "./dates.ts"
+import type { DayPlan } from "./dayPlan.ts"
 import type { TransportRow } from "./nextTrip.ts"
 import { coversNight, type StayRow } from "./stay.ts"
 
@@ -32,4 +33,31 @@ export function outsideBoard(args: {
     stays: args.stays.filter((stay) => !shown.has(stay)),
     transports: args.transports.filter((row) => !drawn(row.start) && !drawn(row.end)),
   }
+}
+
+export type Ride = {
+  row: TransportRow
+  /** Null when the ticket has no date. */
+  day: string | null
+  time: string | null
+  /** A return ticket is listed twice and paid once, so only the first line says what is owed. */
+  left: number
+}
+
+/** Every journey in order. A ticket with no times covers its days in one line. */
+export function rideList(args: { days: DayPlan[]; outside: TransportRow[] }): Ride[] {
+  const seen = new Set<string>()
+  const line = (row: TransportRow, day: string | null, time: string | null): Ride => {
+    const left = seen.has(row.id) ? 0 : Math.max(0, (row.cost ?? 0) - (row.paid ?? 0))
+    seen.add(row.id)
+    return { row, day, time, left }
+  }
+  return [
+    ...args.days.flatMap(({ day, items }) =>
+      items.flatMap((item) =>
+        item.kind === "transport" && (item.time || !seen.has(item.id)) ? line(item.row, day, item.time) : [],
+      ),
+    ),
+    ...args.outside.map((row) => line(row, ymd(row.start), timeLabel(row.start))),
+  ]
 }

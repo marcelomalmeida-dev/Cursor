@@ -160,6 +160,7 @@ function Preview() {
       <App
         key={scenario}
         theme={theme}
+        contrast={query.get("contrast") ?? undefined}
         data={data}
         view={view}
         onView={setView}

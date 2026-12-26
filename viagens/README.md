@@ -8,7 +8,7 @@ Leitura de regras: [Soul](https://app.notion.com/p/40669d3ce30a817aae02d34f093cd
 
 **Travel hub** (`travel-hub`, chave `nextTrip`). Todas as viagens em três vistas. A chave ficou do nome antigo, para o bloco já colocado continuar a funcionar.
 
-- **Próximas**: abre na próxima viagem com datas e, dentro da página de uma viagem, abre nessa. Foto e mapa em cima; por baixo, um quadro com uma coluna por dia: transportes, estadias a atravessar as noites e locais em cartões. O que falta (ida, volta, noites) aparece a tracejado e abre o formulário. Durante a viagem o quadro começa em hoje. Há também uma vista por cada `Categoria` com locais (Restauração, Atrações, etc.); aí o mapa mostra só esses, e a Restauração filtra por `Cozinha`.
+- **Próximas**: abre na próxima viagem com datas e, dentro da página de uma viagem, abre nessa. Foto e mapa em cima; por baixo, dois cartões que abrem, Transporte e Estadia, e um quadro com uma coluna por dia, só com os locais. Fechados, os cartões dizem o essencial e o que falta (ida, volta, noites); abertos, cada linha abre a reserva e cada falta abre o formulário. Durante a viagem o quadro começa em hoje. Há também uma vista por cada `Categoria` com locais (Restauração, Atrações, etc.); aí o mapa mostra só esses, e a Restauração filtra por `Cozinha`.
 - **Hoje**, dentro da viagem: abre sozinho desde a véspera até ao último dia. Mostra o que vem a seguir e a que horas, o resto do dia, onde se dorme e até três restaurantes guardados sem data, a menos de 2 km. Depois do último ponto do dia passa para amanhã. O quadro completo fica em "Dias".
 - **Wishlist**: cartões com as linhas da Wishlist e os Destinos sem datas, com preço e preço por pessoa e noite. "Marcar viagem" põe as datas no Destino (cria-o se não existir) e liga-o em `Destino Planeado`.
 - **Passadas**: um cartão por viagem, com dias e custo registado, e o mapa de todos os locais. Cada viagem abre no bloco.
@@ -40,7 +40,7 @@ npm test
 npm run preview
 ```
 
-Pré-visualização: `/preview.html` na porta 5177. `?theme=dark`, `?trip=vazia|meio|perto|vespera|durante|completa|passada|semdatas|sinal|wishlist|passadas|nenhuma`. Os dados são inventados. `?slow` mostra a página a carregar por passos, para ver se alguma coisa salta.
+Pré-visualização: `/preview.html` na porta 5177. `?theme=dark`, `?contrast=high`, `?trip=vazia|meio|perto|vespera|durante|completa|passada|semdatas|sinal|wishlist|passadas|nenhuma`. Os dados são inventados. `?slow` mostra a página a carregar por passos, para ver se alguma coisa salta.
 
 ## Deploy
 

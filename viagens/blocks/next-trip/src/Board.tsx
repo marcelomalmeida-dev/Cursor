@@ -2,15 +2,16 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { coverList, spotOf } from "../../../shared/cover.ts"
 import { formatDayPt, timeLabel, ymd } from "../../../shared/dates.ts"
 import { directionsUrl } from "../../../shared/directions.ts"
-import { dayPlans, type DayItem } from "../../../shared/dayPlan.ts"
+import { dayPlans } from "../../../shared/dayPlan.ts"
 import type { Gap, TransportRow, Trip } from "../../../shared/nextTrip.ts"
 import type { StayRow } from "../../../shared/stay.ts"
-import { nightBars, outsideBoard } from "../../../shared/tripBoard.ts"
+import { nightBars, outsideBoard, rideList } from "../../../shared/tripBoard.ts"
+import { Bookings } from "./Bookings.tsx"
 import { Cover } from "./Cover.tsx"
 import { PlaceForm, StayForm, TransportForm } from "./forms.tsx"
-import { Icon, type IconName } from "./Icon.tsx"
+import { Icon } from "./Icon.tsx"
 import type { Actions, TripPlace } from "./model.ts"
-import { euro, nameParts, plural, rangeShort } from "./text.ts"
+import { nameParts } from "./text.ts"
 
 type Adding =
   | { kind: "place"; day: string }
@@ -31,9 +32,7 @@ type Props = {
   actions: Actions
 }
 
-export const TRANSPORT_ICON: Record<string, IconName> = { Voos: "plane", Comboio: "train", Carro: "car" }
-
-/** The trip at a glance: a column per day, with how you get there, where you sleep and what you see. */
+/** The trip at a glance: how you get there and where you sleep, then a column per day with what you see. */
 export function Board({ trip, gaps, bookingsKnown, stays, transports, places, today, routes, actions }: Props) {
   const [adding, setAdding] = useState<Adding | null>(null)
   const [over, setOver] = useState<string | null>(null)
@@ -43,7 +42,7 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
   const byId = useMemo(() => new Map(places.map((place) => [place.id, place])), [places])
   const days = plan.days.map((day) => day.day)
   const args = { days, stays, today }
-  const bars = nightBars(args).filter((bar) => bar.stay || bookingsKnown)
+  const nights = nightBars(args).filter((bar) => bar.stay || bookingsKnown)
   const outside = outsideBoard({ ...args, transports })
   const loose = plan.loose.flatMap((place) => byId.get(place.id) ?? [])
 
@@ -66,7 +65,6 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
       target?.focus()
     })
   }
-  const column = (index: number, span = 2) => ({ gridColumn: `${index * 2 + 1} / span ${span}` })
 
   return (
     <section className="board-section" aria-labelledby="board-title">
@@ -91,65 +89,41 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
         </div>
       ) : null}
 
+      <Bookings
+        days={days}
+        rides={rideList({ days: plan.days, outside: outside.transports })}
+        nights={nights}
+        otherStays={outside.stays}
+        gaps={bookingsKnown ? gaps : []}
+        actions={actions}
+        onAddTransport={(day) =>
+          add({
+            kind: "transport",
+            day,
+            backDay: day === days[0] && days.length > 1 ? days[days.length - 1]! : null,
+          })
+        }
+        onAddStay={(from, to) => add({ kind: "stay", from, to })}
+      />
+
       {days.length ? (
         <div className="board" ref={scroller} tabIndex={0} role="group" aria-label="Dias da viagem">
-          <div className="board-grid" style={{ gridTemplateColumns: `repeat(${days.length * 2}, minmax(var(--half-day), 1fr))` }}>
+          <div className="board-grid" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(var(--day), 1fr))` }}>
             {plan.days.map(({ day }, index) => {
               const [weekday, date] = formatDayPt(day).split(", ")
               return (
-                <h3 key={day} className={`day-head${day === today ? " is-today" : ""}`} style={{ ...column(index), gridRow: 1 }}>
+                <h3 key={day} className={`day-head${day === today ? " is-today" : ""}`} style={{ gridColumn: index + 1 }}>
                   <span>{day === today ? "Hoje" : weekday}</span> {date}
                 </h3>
               )
             })}
-
-            {plan.days.map(({ day, items }, index) => {
-              const out = gaps.some((gap) => gap.kind === "transport-out" && gap.day === day)
-              const back = gaps.some((gap) => gap.kind === "transport-back" && gap.day === day)
-              return (
-                <div key={day} className="lane" style={{ ...column(index), gridRow: 2 }}>
-                  {items.map((item) =>
-                    item.kind === "transport" ? <Ride key={item.id} item={item} actions={actions} /> : null,
-                  )}
-                  {bookingsKnown && (out || back) ? (
-                    <Slot
-                      icon="plane"
-                      text={out ? "Ida" : "Volta"}
-                      label={`Adicionar transporte de ${out ? "ida" : "volta"}`}
-                      onClick={() =>
-                        add({ kind: "transport", day, backDay: out && days.length > 1 ? days[days.length - 1]! : null })
-                      }
-                    />
-                  ) : null}
-                </div>
-              )
-            })}
-
-            {bars.map((bar) => (
-              <div
-                key={bar.from}
-                className="lane"
-                style={{ gridColumn: `${bar.first * 2 + 2} / span ${bar.nights * 2}`, gridRow: 3 }}
-              >
-                {bar.stay ? (
-                  <Bed stay={bar.stay} actions={actions} />
-                ) : (
-                  <Slot
-                    icon="bed"
-                    text={plural(bar.nights, "noite", "noites")}
-                    label={`Adicionar estadia de ${rangeShort(bar.from, bar.to)}`}
-                    onClick={() => add({ kind: "stay", from: bar.from, to: bar.to })}
-                  />
-                )}
-              </div>
-            ))}
 
             {plan.days.map(({ day, items, ideas }, index) => (
               <article
                 key={day}
                 className={`day-places${over === day ? " over" : ""}`}
                 aria-label={formatDayPt(day)}
-                style={{ ...column(index), gridRow: 4 }}
+                style={{ gridColumn: index + 1 }}
                 onDragOver={(event) => {
                   event.preventDefault()
                   setOver(day)
@@ -184,22 +158,10 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
         </div>
       ) : null}
 
-      {loose.length || outside.stays.length || outside.transports.length ? (
+      {loose.length ? (
         <section className="loose" aria-labelledby="loose-title">
           <h2 id="loose-title">Por agendar</h2>
           <div className="loose-grid">
-            {outside.transports.map((row) => (
-              <Booking
-                key={row.id}
-                icon={TRANSPORT_ICON[row.kind ?? ""] ?? "plane"}
-                name={row.name || "Transporte"}
-                left={(row.cost ?? 0) - (row.paid ?? 0)}
-                onClick={() => actions.open("transport", row.id)}
-              />
-            ))}
-            {outside.stays.map((stay) => (
-              <Bed key={stay.id} stay={stay} actions={actions} />
-            ))}
             {loose.map((place) => (
               <PlaceCard key={place.id} place={place} days={days} today={today} routes={routes} actions={actions} />
             ))}
@@ -207,79 +169,6 @@ export function Board({ trip, gaps, bookingsKnown, stays, transports, places, to
         </section>
       ) : null}
     </section>
-  )
-}
-
-function Slot({ icon, text, label, onClick }: { icon: IconName; text: string; label: string; onClick: () => void }) {
-  return (
-    <button type="button" className="slot" aria-label={`${text}: ${label}`} onClick={onClick}>
-      <Icon name={icon} />
-      <span>{text}</span>
-      <Icon name="plus" />
-    </button>
-  )
-}
-
-function Booking({
-  icon,
-  name,
-  time,
-  short,
-  left,
-  onClick,
-}: {
-  icon: IconName
-  name: string
-  time?: string | null
-  /** On its own day: the time leads and the name goes under it. */
-  short?: boolean
-  left: number
-  onClick: () => void
-}) {
-  const { main, detail } = nameParts(name)
-  const under = time && short ? main : detail
-  return (
-    <button
-      type="button"
-      className={`booking${short ? " ride" : ""}`}
-      title={name}
-      aria-label={[time, name, left > 0.004 ? `${euro(left)} por pagar` : null].filter(Boolean).join(", ")}
-      onClick={onClick}
-    >
-      <Icon name={icon} />
-      <span className="booking-text">
-        <span className="booking-name">{time && short ? time : [time, main].filter(Boolean).join(" ")}</span>
-        {under ? <span className="booking-detail">{under}</span> : null}
-        {left > 0.004 ? <span className="booking-owed">{euro(left)} por pagar</span> : null}
-      </span>
-    </button>
-  )
-}
-
-function Ride({ item, actions }: { item: Extract<DayItem, { kind: "transport" }>; actions: Actions }) {
-  const { row } = item
-  return (
-    <Booking
-      icon={TRANSPORT_ICON[row.kind ?? ""] ?? "plane"}
-      name={row.name || "Transporte"}
-      time={item.time}
-      short
-      // A return ticket is drawn twice and paid once.
-      left={item.leg === "out" ? (row.cost ?? 0) - (row.paid ?? 0) : 0}
-      onClick={() => actions.open("transport", row.id)}
-    />
-  )
-}
-
-function Bed({ stay, actions }: { stay: StayRow; actions: Actions }) {
-  return (
-    <Booking
-      icon="bed"
-      name={stay.name || "Estadia"}
-      time={timeLabel(stay.checkIn)}
-      left={(stay.price ?? 0) - (stay.paid ?? 0)}
-      onClick={() => actions.open("stay", stay.id)}
-    />
   )
 }
 
